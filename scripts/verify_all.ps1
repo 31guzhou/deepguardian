@@ -35,6 +35,7 @@ function Add-Section($title, $cmd, $argList) {
 
 Push-Location $DG_ROOT
 $env:PYTHONIOENCODING = "utf-8"
+$env:DG_NODE = $node
 Add-Section "1 compileall" $py @("-m", "compileall", "-q", "inference", "scripts", "bench")
 Add-Section "2 unittest (arbiter/metrics/channels/evidence/store/auth/api)" $py @("-m", "unittest", "discover", "-s", "inference/tests", "-t", ".")
 Add-Section "2b bench unit tests" $py @("-m", "unittest", "discover", "-s", "bench/tests", "-t", ".")
@@ -42,6 +43,8 @@ Add-Section "3 contract smoke (stub backend)" $py @("scripts/smoke.py")
 Add-Section "4 gateway route/limit tests" $node @("--test", "gateway/test/")
 Add-Section "5 frontend no-fake-data check" $node @("web/scripts/verify_no_fake.mjs")
 Add-Section "6 bench real-cv2 trad baseline CSV exists" $py @("scripts/measure_trad_baseline.py")
+Add-Section "7 capability mount audit" $py @("scripts/audit_capabilities.py")
+Add-Section "8 docs drift check (live counts + API routes)" $py @("scripts/check_docs.py")
 Pop-Location
 
 $lines.Add("## Pending verification (not measurable on this machine)")
@@ -54,7 +57,11 @@ $lines.Add("- three-channel 4-GT recompute (deep_only/fused): needs torch; trad_
 $lines.Add("- multimodal audio/video/text/deepfake: synthetic-data contract tests pass; external-dataset calibration NOT done")
 $lines.Add("- multimodal external calibration (labeled sets): NOT done; thresholds stay pending")
 $lines.Add("- multimodal task/report persistence + frontend wiring: implemented; smoke 40/40 + no-fake 9/9; tsc/vite/browser still pending")
-$lines.Add("- MinIO two-bucket wiring: store/objects.py unit-tested only; pipeline still uses local dirs (no MinIO service here)")
+$lines.Add("- MinIO two-bucket wiring: experimental (CAPABILITIES.md); prod gate A-10 forces store.minio.enabled=false; pipeline uses local dirs")
+$lines.Add("- production config gate / tenant isolation / schema V2 migrations / multi-instance semantics / metrics / readyz: unit+smoke verified; real MySQL/Redis/Docker runs still pending")
+$lines.Add("- http_e2e (25 -> 27 checks incl P0-0 bypass, readyz, metrics): PASS but needs live 8081/8080; verify_all only runs Flask test-client smoke")
+$lines.Add("- gateway Docker images / docker-compose.app.yml: delivered, not built (no Docker/registry here)")
+$lines.Add("- pg/prod deployment scale-out: compose lists services; k8s/Flux out of scope")
 $lines.Add("")
 [System.IO.File]::WriteAllText($report, ($lines -join $nl), (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ("verification record written: " + $report)

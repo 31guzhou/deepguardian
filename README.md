@@ -122,11 +122,11 @@ Windows 一键启动：`powershell -ExecutionPolicy Bypass -File scripts/start_a
 
 ```bash
 python -m compileall -q inference scripts bench
-python -m unittest discover -s inference/tests -t .   # 197 tests, OK (skipped=2)
+python -m unittest discover -s inference/tests -t .   # 259 tests, OK (skipped=2)
 python -m unittest discover -s bench/tests -t .       # 15 tests, OK (skipped=3)
 python scripts/smoke.py                               # 40/40（Flask test client，stub 后端）
-python scripts/http_e2e.py                            # 23/23（需先起 8081/8080）
-node --test gateway/test/                             # 23/23
+python scripts/http_e2e.py                            # 27/27（需先起 8081/8080）
+node --test gateway/test/                             # 38/38
 node web/scripts/verify_no_fake.mjs                   # 9/9（前端假数据/过时口径清零）
 powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归 + 重生成 VERIFICATION.md
 ```
@@ -166,14 +166,14 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 
 | 项 | 结果 |
 |---|---|
-| unittest | 197 tests, OK (skipped=2) |
+| unittest | 259 tests, OK (skipped=2) |
 | bench unittest | 15 tests, OK (skipped=3) |
 | smoke | 40/40（stub 后端；六件套/仲裁/报告链/四模态落库） |
-| HTTP e2e（经网关） | 23/23（含音频落库链、50 文件批量、20 次 /upload） |
-| gateway `node --test` | 23/23（27 条路由） |
+| HTTP e2e（经网关） | 27/27（含 readyz/metrics、P0-0 旁路回归、音频落库链、50 文件批量、20 次 /upload） |
+| gateway `node --test` | 38/38（28 条路由） |
 | 前端 no-fake | 9/9 计数为 0；esbuild 语法解析 14 文件 0 失败 |
 | 真实 cv2 传统通道 | 4 图跑通（E01 参数族），trad_only macro F1=0.0981，**未标定、无统计效力** |
-| `verify_all.ps1` | 7 段 EXIT 0，原始输出见 [docs/VERIFICATION.md](docs/VERIFICATION.md) |
+| `verify_all.ps1` | 9 段 EXIT 0，原始输出见 [docs/VERIFICATION.md](docs/VERIFICATION.md) |
 
 ## 8. 设计取舍
 
@@ -199,7 +199,9 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 
 - [docs/CONTRACT.md](docs/CONTRACT.md) —— 接口契约（字段/错误/边界）
 - [docs/API.md](docs/API.md) —— 对外接口、错误码、多模态响应差异
-- [docs/DEPLOY.md](docs/DEPLOY.md) —— 部署与启动、服务依赖
+- [docs/DEPLOY.md](docs/DEPLOY.md) —— 部署与启动、服务依赖、生产检查表、迁移顺序、就绪/指标
+- [docs/CAPABILITIES.md](docs/CAPABILITIES.md) —— 能力三态矩阵（mounted/experimental/unsupported）
+- [inference/store/migrations/README.md](inference/store/migrations/README.md) —— schema 迁移顺序与回滚
 - [docs/MULTIMODAL.md](docs/MULTIMODAL.md) —— 四模态方法与边界
 - [docs/PARAMS_E01.md](docs/PARAMS_E01.md) —— E01 参数取证与落地状态
 - [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) —— P0–P8 判据逐条结论

@@ -1,13 +1,13 @@
 'use strict';
 /**
- * routes.js — 路由表与匹配（职责：用纯函数集中定义方案 4.2 的 26 条路由，供网关与 node:test 共用）
+ * routes.js — 路由表与匹配（职责：用纯函数集中定义方案 4.2 的 28 条路由，供网关与 node:test 共用）
  *
  * 约定：
  *  - pattern/target 中的 :name 为路径参数，target 里同名参数在转发时展开为具体值；
  *  - kind 取值只有 5 种：proxy（直通 Flask 同名路径）、proxy_internal（转 Flask /internal/*，
  *    由 proxy.js 追加 X-Internal-Token）、static_evidence（证据图静态代理）、health（网关自聚合）、
  *    not_implemented（恒定 501）。
- *  - 26 条 = 方案 4.2 表格 15 行按方法展开（21 条）+ 4.4/4.11 现行兼容路由 5 条。
+ *  - 28 条 = 方案 4.2 表格 15 行按方法展开（21 条）+ deepfake 1 条 + 4.4/4.11 现行兼容路由 5 条 + /readyz 1 条。
  */
 
 const ROUTE_KINDS = Object.freeze(['proxy', 'proxy_internal', 'static_evidence', 'health', 'ready', 'not_implemented']);
