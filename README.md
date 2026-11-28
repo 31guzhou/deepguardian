@@ -139,9 +139,9 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 | POST | `/upload_pro` | 单请求双通道 + 六件套 + 仲裁，不落库（演示用） |
 | POST | `/v1/detect/image` | 单图同步检测（≤10 MB），返回 report_id/证据/指标 |
 | POST | `/v1/detect/batch` | 批量 202 + task_ids，回调可选 |
-| POST | `/v1/detect/video|audio|text|deepfake` | 四模态基线检测（已落库，报告链 3 步） |
+| POST | `/v1/detect/{video,audio,text,deepfake}` | 四模态基线检测（已落库，报告链 3 步） |
 | GET | `/v1/task/{id}`、`/v1/tasks` | 任务状态/列表 |
-| GET | `/v1/report/{id}?format=json|html` | 报告与存证链（PDF 501，X-16） |
+| GET | `/v1/report/{id}?format=json`（或 `format=html`） | 报告与存证链（PDF 501，X-16） |
 | POST | `/v1/objection`、`/v1/auth/login` | 异议、JWT 登录 |
 | GET | `/v1/agent/capabilities` | 五模态状态 + maturity=baseline_uncalibrated |
 | — | `/internal/*` | 网关专用，X-Internal-Token 保护 |
