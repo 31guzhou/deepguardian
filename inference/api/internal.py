@@ -65,7 +65,7 @@ def _ctx():
     from ..auth.quota import check_and_incr
 
     check_and_incr(deps.cache(), deps.repo(), ctx, deps.cfg())
-    return {"tenant_id": ctx.tenant_id, "api_key_id": ctx.api_key_id}
+    return {"tenant_id": ctx.tenant_id, "api_key_id": ctx.api_key_id, "role": ctx.role}
 
 
 @internal_bp.route("/detect/batch", methods=["POST"])
@@ -138,9 +138,9 @@ def detect_deepfake():
 @internal_bp.route("/task/<task_id>", methods=["GET"])
 def task(task_id: str):
     ctx = _ctx()
-    row = deps.repo().get_task(task_id)
-    if not row or str(row.get("tenant_id")) != str(ctx["tenant_id"]):
-        raise DGError("not_found", "任务不存在")
+    from .access import visible_task
+
+    row = visible_task(deps.repo(), ctx, task_id)
     report = deps.repo().get_report_by_task(task_id)
     return _ok(
         {
@@ -159,9 +159,10 @@ def task(task_id: str):
 
 @internal_bp.route("/report/<report_id>", methods=["GET"])
 def report(report_id: str):
-    row = deps.repo().get_report(report_id)
-    if not row:
-        raise DGError("not_found", "报告不存在")
+    ctx = _ctx()
+    from .access import visible_report
+
+    row = visible_report(deps.repo(), ctx, report_id)
     fmt = (request.args.get("format") or "json").lower()
     if fmt == "html":
         from .v1 import _report_html

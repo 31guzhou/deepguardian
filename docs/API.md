@@ -67,6 +67,8 @@
 - 限流：每 key 每分钟 60 次（可配），超限 429。
 - 客户端身份头（X-Tenant-Id/X-Api-Key-Id）不参与鉴权：网关剥离，租户只由 key/JWT 验签结果派生；
   `X-DG-Quota-Consumed: 1` 只在带合法 X-Internal-Token 的内部调用中被承认（P0-0）。
+- 租户隔离（Phase C）：`/v1/task`、`/v1/report`、`/v1/objection` 先判存在（不存在/孤儿报告 404），
+  再判归属（跨租户 403，admin 可跨租户）；`/evidence` 在 public_evidence=0 时按 key 所属租户校验。
 
 ## 6. 错误码（15 个符号名）
 

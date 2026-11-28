@@ -171,6 +171,9 @@ tests/test_traditional.py
     api/legacy.py: /upload /uploads/<path:filename> /detect /test /upload_pro（原四路由行为逐字保留）
     api/v1.py: 对外 REST（经网关转发，也支持直连；鉴权只认 X-Api-Key 或 Authorization: Bearer，不认 X-Internal-Token）
     api/internal.py: /internal/detect/image|batch|video|audio|text|deepfake|task/<id>|report/<id>|capabilities
+    api/access.py（2026-11-29 Phase C）：任务/报告可见性统一入口——
+      visible_task/visible_report：不存在 404（孤儿报告也按不存在），跨租户 403，admin 跨租户放行；
+      v1 的任务/报告/异议与 internal 的任务/报告全部走它，不再就地手工比较 tenant_id。
     api/health.py: /healthz 聚合 deep/store/cache/legacy 状态
     worker.py: BRPOP 队列 -> 执行任务 -> 写状态 -> 回调（HMAC-SHA256）
 

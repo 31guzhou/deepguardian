@@ -1,5 +1,6 @@
--- DG MySQL 8.0 七张表（方案 4.5 节，逐字段对齐）
+-- DG MySQL 8.0 七张表（方案 4.5 节，逐字段对齐；已含 V2：deepfake 枚举、kind 放宽、5 条外键）
 -- 初始化：mysql -u root -p < schema.sql  或 python scripts/init_db.py --create-db
+-- 已有库升级：python scripts/migrate_db.py --baseline 然后 --apply（见 migrations/README.md）
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
@@ -20,14 +21,15 @@ CREATE TABLE IF NOT EXISTS api_key (
   status      ENUM('active','disabled') NOT NULL DEFAULT 'active',
   created_at  DATETIME(3) NOT NULL,
   UNIQUE KEY uk_prefix (key_prefix),
-  KEY idx_tenant (tenant_id)
+  KEY idx_tenant (tenant_id),
+  CONSTRAINT fk_api_key_tenant FOREIGN KEY (tenant_id) REFERENCES tenant(tenant_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS task (
   task_id      CHAR(36) PRIMARY KEY,
   batch_id     CHAR(36) NULL,
   tenant_id    CHAR(36) NOT NULL,
-  content_type ENUM('image','video','audio','text') NOT NULL,
+  content_type ENUM('image','video','audio','text','deepfake') NOT NULL,   -- V2 补 deepfake
   scene        VARCHAR(32) NOT NULL DEFAULT 'free',
   status       ENUM('pending','running','done','failed') NOT NULL,
   sha256       CHAR(64) NOT NULL,
@@ -41,7 +43,8 @@ CREATE TABLE IF NOT EXISTS task (
   finished_at  DATETIME(3) NULL,
   KEY idx_status (status),
   KEY idx_batch (batch_id),
-  KEY idx_tenant_time (tenant_id, created_at)
+  KEY idx_tenant_time (tenant_id, created_at),
+  CONSTRAINT fk_task_tenant FOREIGN KEY (tenant_id) REFERENCES tenant(tenant_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS report (
@@ -55,17 +58,19 @@ CREATE TABLE IF NOT EXISTS report (
   report_sha256  CHAR(64) NOT NULL,
   chain_json     JSON NOT NULL,
   created_at     DATETIME(3) NOT NULL,
-  UNIQUE KEY uk_task (task_id)
+  UNIQUE KEY uk_task (task_id),
+  CONSTRAINT fk_report_task FOREIGN KEY (task_id) REFERENCES task(task_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS evidence_file (
   id      BIGINT AUTO_INCREMENT PRIMARY KEY,
   task_id CHAR(36) NOT NULL,
-  kind    ENUM('original','deep_mask','deep_heatmap','deep_overlay','trad_mask','trad_lines') NOT NULL,
+  kind    VARCHAR(32) NOT NULL,   -- V2 放宽：允许 upload 及后续证据类型（应用层白名单校验）
   path    VARCHAR(512) NOT NULL,
   bytes   INT NOT NULL,
   sha256  CHAR(64) NOT NULL,
-  KEY idx_task (task_id)
+  KEY idx_task (task_id),
+  CONSTRAINT fk_evidence_task FOREIGN KEY (task_id) REFERENCES task(task_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS objection (
@@ -79,7 +84,8 @@ CREATE TABLE IF NOT EXISTS objection (
   created_at     DATETIME(3) NOT NULL,
   handled_at     DATETIME(3) NULL,
   KEY idx_report (report_id),
-  KEY idx_status (status)
+  KEY idx_status (status),
+  CONSTRAINT fk_objection_report FOREIGN KEY (report_id) REFERENCES report(report_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS audit_log (

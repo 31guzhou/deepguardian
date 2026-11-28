@@ -73,7 +73,8 @@ def main(argv=None) -> int:
         for stmt in statements:
             cur.execute(stmt)
     conn.close()
-    print("OK：7 张表已创建/校验完成")
+    print("OK：7 张表已创建/校验完成（schema.sql 已含 V2：deepfake/kind VARCHAR/5 条外键）")
+    print("下一步：已有库接入迁移机制运行 python scripts/migrate_db.py --baseline；新库由本脚本直接建成。")
     return 0
 
 

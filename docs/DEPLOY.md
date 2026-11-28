@@ -30,11 +30,25 @@
 
 此时结果会明确标注 backend=stub 与"待核查"，不得当作真实推理指标。
 
-## 3. 数据库初始化
+## 3. 数据库初始化与迁移
+
+新库（一次建成最终结构，schema.sql 已含 V2）：
 
     python D:/DG/scripts/init_db.py --create-db
+    python D:/DG/scripts/migrate_db.py --baseline     # 把当前版本记为已应用
 
-脚本会打印待执行语句数；未安装 pymysql 或 MySQL 未启动时输出"[待核查]"并非失败退出（代码与 SQL 已交付）。
+已有库升级（V1 之前创建的库，缺 deepfake 枚举/kind 放宽/5 条外键）：
+
+    # 1) 先备份；2) 看将要执行的 SQL（不需要 MySQL）
+    python D:/DG/scripts/migrate_db.py --dry-run
+    # 3) 维护窗口执行（MySQL 8 ALTER 会锁表；失败不回滚，用备份恢复）
+    python D:/DG/scripts/migrate_db.py --baseline     # 首次接入迁移机制
+    python D:/DG/scripts/migrate_db.py --apply
+    python D:/DG/scripts/migrate_db.py --state        # 确认已应用版本
+
+规则：`schema_migrations(version, applied_at, checksum)` 记账；checksum 不一致拒绝执行，改 SQL 必须新增版本文件；
+检测到“已有表但无迁移记录”时 --apply 会拒绝，要求先 --baseline。详见 inference/store/migrations/README.md。
+脚本在未安装 pymysql 或 MySQL 未启动时输出"[待核查]"并非失败退出（代码与 SQL 已交付）。
 容器方式：docker compose -f D:/DG/deploy/docker-compose.yml up -d 会自动挂载 schema.sql。
 
 ## 4. 现行资产（不复制、不修改）

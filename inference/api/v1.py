@@ -12,6 +12,7 @@ from ..dgcommon.response import ok
 from ..orchestrator import pipeline
 from ..orchestrator.router import capabilities, not_implemented
 from . import deps
+from .access import visible_report, visible_task
 
 __all__ = ["v1_bp"]
 
@@ -146,20 +147,10 @@ def detect_deepfake():
     return _json_ok(data)
 
 
-def _task_visible(task: Dict[str, Any], ctx: Any) -> bool:
-    if getattr(ctx, "role", "viewer") == "admin":
-        return True
-    return str(task.get("tenant_id")) == str(getattr(ctx, "tenant_id", ""))
-
-
 @v1_bp.route("/task/<task_id>", methods=["GET"])
 def get_task(task_id: str):
     ctx = deps.authenticate()
-    row = deps.repo().get_task(task_id)
-    if not row:
-        raise DGError("not_found", "任务不存在: %s" % task_id)
-    if not _task_visible(row, ctx):
-        raise DGError("forbidden", "无权访问该任务")
+    row = visible_task(deps.repo(), ctx, task_id)
     out = {
         "task_id": row.get("task_id"),
         "batch_id": row.get("batch_id"),
@@ -254,12 +245,7 @@ def _report_html(report: Dict[str, Any]) -> str:
 @v1_bp.route("/report/<report_id>", methods=["GET"])
 def get_report(report_id: str):
     ctx = deps.authenticate()
-    row = deps.repo().get_report(report_id)
-    if not row:
-        raise DGError("not_found", "报告不存在: %s" % report_id)
-    task = deps.repo().get_task(row.get("task_id"))
-    if task and not _task_visible(task, ctx):
-        raise DGError("forbidden", "无权访问该报告")
+    row = visible_report(deps.repo(), ctx, report_id)
     fmt = (request.args.get("format") or "json").lower()
     if fmt == "json":
         return _json_ok(
@@ -297,8 +283,7 @@ def create_objection():
     report_id = str(body.get("report_id") or "")
     if not report_id:
         raise DGError("invalid_request", "缺少 report_id")
-    if not deps.repo().get_report(report_id):
-        raise DGError("not_found", "报告不存在: %s" % report_id)
+    visible_report(deps.repo(), ctx, report_id)
     for key in ("contact_method", "contact_info", "reason"):
         if not body.get(key):
             raise DGError("invalid_request", "缺少 %s" % key)

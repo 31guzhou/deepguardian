@@ -1,0 +1,3 @@
+-- V1 baseline：仅用于在已有库上建立迁移记账起点。
+-- 本文件不含 DDL；新库的最终结构由 schema.sql（已含 V2）一次建成。
+-- 用法：python scripts/migrate_db.py --baseline
