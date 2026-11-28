@@ -78,6 +78,10 @@ if report_id:
     s, b, _ = req("GET", "/v1/report/" + report_id + "?format=html", headers={"X-Api-Key": KEY})
     check("报告 HTML 200", s == 200 and b[:15].lower().startswith(b"<!doctype html"), s)
 
+# ---- Phase D：网关 /metrics（须在若干转发请求之后才会有计数） ----
+s, b, _ = req("GET", "/metrics")
+check("gateway /metrics 返回 Prometheus 文本", s == 200 and b"dg_gateway_http_requests_total" in b, b[:120])
+
 imgs = (data.get("evidence") or {}).get("images") or {}
 if imgs:
     url = imgs["deep_mask"]["url"]

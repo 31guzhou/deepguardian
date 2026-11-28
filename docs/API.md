@@ -52,6 +52,7 @@
 | POST | /v1/auth/login、/v1/auth/refresh | 无 | 已实现 | HS256 JWT，8 小时 |
 | GET | /healthz | 无 | 已实现 | 存活：通道/存储/缓存/现行资产/prod_checks；恒 200 |
 | GET | /readyz | 无 | 已实现（Phase B） | 就绪：store/cache/channels/资产/生产门禁；未就绪 503 |
+| GET | /metrics | 无 | 已实现（Phase D，内网 8081） | 零依赖 Prometheus 文本；标签无 tenant/key，路径用模板 |
 | GET | /evidence/{task_id}/{file} | 开发态公开/生产签名 | 已实现 | 六件套 PNG |
 
 ## 4. 内网接口（网关 → Flask，X-Internal-Token）

@@ -11,6 +11,7 @@ const config = require('./config');
 const routes = require('./routes');
 const proxy = require('./proxy');
 const limits = require('./limits');
+const metrics = require('./metrics');
 
 const startedAt = Date.now();
 // 客户端只需鉴权与链路头；租户/配额等身份头由网关内部派生，不允许浏览器自填
@@ -76,6 +77,7 @@ function rateLimitMiddleware(req, res, next) {
   const verdict = limiter.take(limits.clientKey(req.headers, req.socket && req.socket.remoteAddress));
   res.setHeader('X-RateLimit-Limit', String(config.effectiveRatePerMin(config)));
   if (!verdict.allowed) {
+    metrics.inc('dg_gateway_rate_limited_total');
     limits.sendError(
       res,
       429,
@@ -189,6 +191,7 @@ async function collectReady() {
 
 /** 上游不可用统一回 502/504（与 server.js 一致） */
 function upstreamFailure(res, err, requestId) {
+  metrics.inc('dg_gateway_upstream_errors_total', { kind: (err && err.kind) || 'protocol' });
   if (res.headersSent) {
     res.destroy();
     return;
@@ -230,6 +233,19 @@ function createApp(deps) {
 
   app.use(corsMiddleware);
   app.use(requestIdMiddleware);
+  // /metrics（Phase D）：可选内部端点，不进路由表
+  app.get('/metrics', (req, res) => {
+    if (!config.metricsEnabled) {
+      limits.sendError(res, 404, limits.ERROR_MESSAGES.NOT_FOUND, { path: '/metrics' }, req.requestId);
+      return;
+    }
+    metrics.send(res);
+  });
+  app.use((req, res, next) => {
+    if (req.path === '/metrics') return next();
+    res.once('finish', () => metrics.inc('dg_gateway_http_requests_total', { status: String(res.statusCode) }));
+    next();
+  });
   app.use(pathGuardMiddleware);
   app.use(bodyLimitMiddleware);
   // express.json 只解析 JSON；multipart 交给 multer，其余交给逐路由 rawParser 或流式代理

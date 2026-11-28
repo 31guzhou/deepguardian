@@ -12,7 +12,7 @@ import sys
 import time
 from typing import Any
 
-from flask import Flask, g, jsonify, request, send_file
+from flask import Flask, Response, g, jsonify, request, send_file
 
 from .api import register_blueprints
 from .dgcommon.config import load_config
@@ -88,6 +88,7 @@ def create_app(cfg: Any = None, repo: Any = None, cache: Any = None) -> Flask:
     register_blueprints(app)
     _register_cors(app, cfg)
     _register_errors(app)
+    _register_metrics(app, cfg)
     _register_evidence(app, cfg, repo)
 
     @app.before_request
@@ -126,6 +127,47 @@ def _register_cors(app: Flask, cfg: Any) -> None:
         return response
 
     # Flask 对 OPTIONS 自动返回 Allow；CORS 头由上面的 after_request 补齐。
+
+
+_GAUGE_AT = {"at": 0.0}
+APP_VERSION = "1.0.0"
+
+
+def _refresh_gauges(cache: Any, repo: Any) -> None:
+    """/metrics 渲染前刷新动态 gauge（5s 本地缓存，避免每次抓取都 ping 后端）。"""
+    from .observe.metrics import METRICS
+
+    now = time.time()
+    if now - _GAUGE_AT["at"] < 5.0:
+        return
+    _GAUGE_AT["at"] = now
+    try:
+        METRICS.set_gauge("dg_queue_length", float(cache.queue_len()), queue="task")
+    except Exception:  # noqa: BLE001 - 指标渲染不得因后端异常失败
+        pass
+    for name, backend in (("dg_cache_up", cache), ("dg_store_up", repo)):
+        try:
+            ok = bool((backend.health() or {}).get("ok", True))
+        except Exception:  # noqa: BLE001
+            ok = False
+        METRICS.set_gauge(name, 1.0 if ok else 0.0)
+    METRICS.set_gauge("dg_build_info", 1.0, version=APP_VERSION)
+
+
+def _register_metrics(app: Flask, cfg: Any) -> None:
+    """HTTP 指标 + GET /metrics（app.metrics_enabled=false 时只装中间件不暴露端点）。"""
+    from .observe.middleware import install as install_http_metrics
+
+    install_http_metrics(app)
+    if not bool(cfg.get("app.metrics_enabled", True)):
+        return
+
+    from .observe.metrics import render_prometheus
+
+    @app.route("/metrics")
+    def metrics():  # noqa: ANN202
+        _refresh_gauges(app.config["DG_CACHE"], app.config["DG_REPO"])
+        return Response(render_prometheus(), mimetype="text/plain; version=0.0.4; charset=utf-8")
 
 
 def _register_errors(app: Flask) -> None:

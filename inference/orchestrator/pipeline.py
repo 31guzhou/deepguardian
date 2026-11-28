@@ -23,6 +23,7 @@ from ..dgcommon import imaging
 from ..dgcommon.errors import DGError
 from ..dgcommon.logging import get_logger
 from ..dgcommon.types import DeepEvidence, TraditionalEvidence
+from ..observe.metrics import METRICS
 from .callback import RETRY_DELAYS, check_url, envelope, send_once, send_with_retry
 from .router import route_agents
 from .scenes import evidence_keys, get_scene
@@ -133,6 +134,7 @@ def _run_deep_locked(bgr: Any, cfg: Any, cache: Any = None) -> Tuple[Optional[De
         if bool(cfg.get("deep.lock_fail_closed", True)):
             # 锁后端故障时宁可不进 GPU，也不并发（Phase B：fail-closed）
             _log.warning("gpu_lock unavailable (fail-closed -> deep degraded): %s", exc)
+            METRICS.inc("dg_gpu_lock_unavailable_total")
             return None, "gpu_lock_unavailable"
         _log.warning("gpu_lock unavailable (skip cross-process lock): %s", exc)
         return _run_deep(bgr, cfg)
@@ -223,6 +225,9 @@ def analyze_image(
 
     arb = arbitrate(deep, trad, cfg, image_shape=(h, w))
     timings["arb_ms"] = round(float(arb.timings.get("arb_ms", 0.0)), 3)
+    if bool(getattr(arb, "degraded", False)):
+        METRICS.inc("dg_detect_degraded_total",
+                    reason=str(getattr(arb, "degraded_reason", None) or "unknown"))
 
     # 证据出图（B-E1）
     t_evi = time.perf_counter()
@@ -323,21 +328,24 @@ def analyze_image(
     return result
 
 
-def _persist_result(data: Dict[str, Any], tenant_id: str, api_key_id: Optional[str], repo: Any, cfg: Any) -> Dict[str, Any]:
-    """写 report、evidence_file、chain，更新 task。返回补全后的 data。"""
+def _persist_result(data: Dict[str, Any], tenant_id: str, api_key_id: Optional[str], repo: Any, cfg: Any,
+                    request_id: Optional[str] = None) -> Dict[str, Any]:
+    """写 report、evidence_file、chain，更新 task。返回补全后的 data（chain 带 request_id）。"""
     arb = data.pop("_arb")
     scene = data.pop("_scene")
     timings = data.pop("_timings", {})
     task_id = data["task_id"]
     report_id = str(uuid.uuid4())
     chain = [
-        {"step": "ingest", "at": data["created_at"], "sha256": data["file_sha256"]},
+        {"step": "ingest", "at": data["created_at"], "sha256": data["file_sha256"],
+         "request_id": request_id},
         {
             "step": "detect",
             "at": now_iso(),
             "model_ver": (data.get("deep") or {}).get("model_ver", {}),
             "device": data["metrics"].get("device"),
             "backend": data["metrics"].get("backend"),
+            "request_id": request_id,
         },
         {
             "step": "arbiter",
@@ -347,13 +355,15 @@ def _persist_result(data: Dict[str, Any], tenant_id: str, api_key_id: Optional[s
             "w": arb.w,
             "stage": arb.stage,
             "branch": arb.branch,
+            "request_id": request_id,
         },
     ]
     report_json = dict(data)
     report_json["report_id"] = report_id
+    report_json["request_id"] = request_id
     report_json["scene_config"] = {k: scene.get(k) for k in ("name", "label", "report_template", "hash_chain")}
     report_sha = _json_sha256(report_json)
-    chain.append({"step": "report", "at": now_iso(), "report_sha256": report_sha})
+    chain.append({"step": "report", "at": now_iso(), "report_sha256": report_sha, "request_id": request_id})
 
     row = {
         "report_id": report_id,
@@ -397,6 +407,8 @@ def _persist_result(data: Dict[str, Any], tenant_id: str, api_key_id: Optional[s
             evidence_json=data["evidence"],
             finished_at=now_iso(),
         )
+        METRICS.inc("dg_detect_total", content_type="image", verdict=str(data.get("verdict")))
+        METRICS.inc("dg_task_total", content_type="image", status="done")
     except Exception as exc:  # noqa: BLE001
         _log.exception("update_task failed: %s", exc)
 
@@ -524,7 +536,7 @@ def run_single(
     try:
         data = analyze_image(image_bytes, safe_name, cfg, scene, task_id=task_id, cache=cache)
         data["created_at"] = created
-        data = _persist_result(data, tenant_id, api_key_id, repo, cfg)
+        data = _persist_result(data, tenant_id, api_key_id, repo, cfg, request_id=request_id)
         if cache_key:
             _store_result_cache(cache, cfg, cache_key, data, tenant_id, scene)
         return data
@@ -537,11 +549,14 @@ def run_single(
         raise DGError("internal_error", str(exc))
 
 
-def _safe_update_task(repo: Any, task_id: str, status: str, error_code: Optional[str]) -> None:
+def _safe_update_task(repo: Any, task_id: str, status: str, error_code: Optional[str],
+                      content_type: str = "image") -> None:
     try:
         repo.update_task(task_id, status=status, error_code=error_code, finished_at=now_iso())
     except Exception:  # noqa: BLE001
         pass
+    if status in ("failed", "done"):
+        METRICS.inc("dg_task_total", content_type=str(content_type or "image"), status=status)
 
 
 def _persist_multimodal(
@@ -552,6 +567,7 @@ def _persist_multimodal(
     cfg: Any,
     scene_name: str,
     file_path: str,
+    request_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """多模态结果落库（报告 + 存证链 + evidence_file 原始件），与图像报告同形。"""
     task_id = data["task_id"]
@@ -561,16 +577,19 @@ def _persist_multimodal(
     content_type = str(data.get("content_type") or "")
     chain = [
         {"step": "ingest", "at": data["created_at"], "sha256": data.get("file_sha256", ""),
-         "content_type": content_type, "filename": data.get("filename"), "bytes": int(data.get("file_bytes") or 0)},
+         "content_type": content_type, "filename": data.get("filename"),
+         "bytes": int(data.get("file_bytes") or 0), "request_id": request_id},
         {"step": "detect", "at": now_iso(), "modality": content_type,
-         "method": metrics.get("method"), "backend": metrics.get("backend"), "model_ver": {}},
+         "method": metrics.get("method"), "backend": metrics.get("backend"), "model_ver": {},
+         "request_id": request_id},
     ]
     report_json = dict(data)
     report_json["report_id"] = report_id
+    report_json["request_id"] = request_id
     scene_config = {k: scene.get(k) for k in ("name", "label", "report_template", "hash_chain")}
     report_json["scene_config"] = scene_config
     report_sha = _json_sha256(report_json)
-    chain.append({"step": "report", "at": now_iso(), "report_sha256": report_sha})
+    chain.append({"step": "report", "at": now_iso(), "report_sha256": report_sha, "request_id": request_id})
 
     try:
         repo.create_report(
@@ -605,6 +624,9 @@ def _persist_multimodal(
             evidence_json=data["evidence"],
             finished_at=now_iso(),
         )
+        METRICS.inc("dg_detect_total", content_type=content_type or "unknown",
+                    verdict=str(data.get("verdict")))
+        METRICS.inc("dg_task_total", content_type=content_type or "unknown", status="done")
     except Exception as exc:  # noqa: BLE001
         _log.exception("multimodal update_task failed: %s", exc)
 
@@ -629,6 +651,7 @@ def run_multimodal(
     scene_name: str,
     repo: Any,
     cfg: Any,
+    request_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """多模态同步检测（A 线基线智能体）：建任务 -> analyze -> 报告/存证落库。"""
     from ..agents import analyze
@@ -673,14 +696,15 @@ def run_multimodal(
         data["file_sha256"] = digest
         data["file_bytes"] = len(raw)
         data["persisted"] = True
-        data.update(_persist_multimodal(data, tenant_id, api_key_id, repo, cfg, scene_name, file_path))
+        data.update(_persist_multimodal(data, tenant_id, api_key_id, repo, cfg, scene_name,
+                                        file_path, request_id=request_id))
         return data
     except DGError as exc:
-        _safe_update_task(repo, task_id, "failed", exc.code)
+        _safe_update_task(repo, task_id, "failed", exc.code, content_type=ct)
         raise
     except Exception as exc:  # noqa: BLE001
         _log.exception("run_multimodal failed: %s", exc)
-        _safe_update_task(repo, task_id, "failed", "internal_error")
+        _safe_update_task(repo, task_id, "failed", "internal_error", content_type=ct)
         raise DGError("internal_error", str(exc))
 
 
@@ -845,12 +869,15 @@ def pump_callbacks(cache: Any, repo: Any, cfg: Any, now: Optional[float] = None)
         if result.get("ok"):
             meta["callback_status"] = "delivered"
             summary["delivered"] += 1
+            METRICS.inc("dg_callback_total", status="delivered")
         elif attempts < CALLBACK_MAX_ATTEMPTS:
             meta["callback_status"] = "retrying"
             cache.callback_schedule(batch_id, now_ts + RETRY_DELAYS[attempts - 1])
+            METRICS.inc("dg_callback_total", status="retrying")
         else:
             meta["callback_status"] = "failed"
             summary["failed"] += 1
+            METRICS.inc("dg_callback_total", status="failed")
         meta["callback_updated_at"] = now_iso()
         try:
             cache.set_json(key, meta, ttl=_BATCH_TTL)

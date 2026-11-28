@@ -111,6 +111,7 @@ def _multimodal(content_type: str):
         req["scene"],
         deps.repo(),
         deps.cfg(),
+        request_id=request.headers.get("X-Request-Id"),
     )
     return _ok(data)
 

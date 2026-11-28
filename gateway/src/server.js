@@ -8,6 +8,7 @@ const config = require('./config');
 const routes = require('./routes');
 const proxy = require('./proxy');
 const limits = require('./limits');
+const metrics = require('./metrics');
 
 const startedAt = Date.now();
 // 进程内令牌桶：多实例时按副本数折算（Phase B：ceil(perMin/instances)）
@@ -105,6 +106,12 @@ async function handleRequest(req, res) {
     return;
   }
 
+  // /metrics（Phase D）：可选内部端点，直接短路，不进路由表、不计自身请求
+  if (path === '/metrics' && config.metricsEnabled) {
+    metrics.send(res);
+    return;
+  }
+
   // 3) 路由匹配（未知路径统一 404；audio/text 恒 501）
   const resolved = routes.resolve(req.method, path);
   if (resolved.kind === 'not_found') {
@@ -139,11 +146,12 @@ async function handleRequest(req, res) {
     const verdict = limiter.take(limits.clientKey(req.headers, req.socket && req.socket.remoteAddress));
     res.setHeader('X-RateLimit-Limit', String(config.effectiveRatePerMin(config)));
     if (!verdict.allowed) {
+      metrics.inc('dg_gateway_rate_limited_total');
       limits.sendError(
         res,
         429,
         limits.ERROR_MESSAGES.RATE_LIMITED,
-        { per_min: config.ratePerMin, burst: config.rateBurst },
+        { per_min: config.effectiveRatePerMin(config), burst: config.effectiveBurst(config) },
         requestId,
         { 'Retry-After': String(verdict.retry_after_s) }
       );
@@ -178,8 +186,10 @@ async function handleRequest(req, res) {
     proxy.writeResponse(res, upstream, { requestId, method: req.method });
   } catch (err) {
     // Flask 不可达 -> 502/503；超时 -> 504；两种都不会让进程崩溃
+    metrics.inc('dg_gateway_upstream_errors_total', { kind: (err && err.kind) || 'protocol' });
     proxy.sendUpstreamError(res, err, requestId);
   } finally {
+    metrics.inc('dg_gateway_http_requests_total', { status: String(res.statusCode) });
     if (config.logRequests) {
       const elapsed = Date.now() - startedMs;
       console.log('[gateway] ' + req.method + ' ' + path + ' -> ' + res.statusCode + ' ' + elapsed + 'ms');

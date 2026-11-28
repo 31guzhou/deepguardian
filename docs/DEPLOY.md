@@ -119,6 +119,18 @@ ResNet50 ImageNet 权重下载）。
 镜像：`deploy/Dockerfile.inference`（Flask+worker）、`deploy/Dockerfile.gateway`（零依赖网关）；
 tag 需按内网仓库固定版本替换，禁 latest。
 
+### 5.3 指标（Phase D）
+
+- `GET /metrics`（Flask 8081，内网）：`dg_http_requests_total`、`dg_http_request_duration_seconds`、
+  `dg_detect_total`、`dg_detect_degraded_total`、`dg_task_total`、`dg_callback_total`、
+  `dg_queue_length`、`dg_gpu_lock_unavailable_total`、`dg_cache_up`/`dg_store_up`、`dg_build_info`。
+- 网关 `DG_METRICS_ENABLED=1` 时暴露 `/metrics`（dg_gateway_* 三类），直接短路、不进路由表。
+- 抓取方式：Prometheus 直接抓 `inference:8081/metrics`（集群内），**不要经公网网关**；
+  多副本时各实例单独被抓取，由 Prometheus 聚合。
+- 标签禁止 tenant_id/api_key/task_id；路径一律用 Flask 路由模板（`/v1/task/<task_id>`）。
+- 报告存证链（ingest/detect/arbiter/report 或多模态 3 步）与 report_json 顶层均带 `request_id`，
+  与网关 `X-Request-Id` 对齐，便于一次请求全链排查。
+
 ## 6. 启动后自检
 
     curl http://127.0.0.1:8081/test                     # {"message": "后端运行正常"}

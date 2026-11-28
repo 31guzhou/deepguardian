@@ -35,6 +35,7 @@
 - GET /evidence/:task/:file 证据图代理
 - GET /healthz 网关自聚合（存活恒 200）
 - GET /readyz 就绪聚合（上游 /readyz；未就绪 503）
+- GET /metrics 指标（DG_METRICS_ENABLED=1；直接短路，不进路由表；默认开）
 
 转发规则：白名单头仅透传 Content-Type/Content-Length/X-Api-Key/Authorization/X-Request-Id；
 身份头（X-Tenant-Id/X-Api-Key-Id/X-DG-Quota-Consumed）由网关内部派生，客户端自填一律剥离（P0-0）；

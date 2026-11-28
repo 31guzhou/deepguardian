@@ -7,3 +7,4 @@ require('./routes.test.js');
 require('./limits.test.js');
 require('./proxy.test.js');
 require('./config.test.js');
+require('./metrics.test.js');

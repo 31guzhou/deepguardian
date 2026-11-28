@@ -116,6 +116,7 @@ def _multimodal(content_type: str, ctx: Any) -> Dict[str, Any]:
         req["scene"],
         deps.repo(),
         deps.cfg(),
+        request_id=deps.request_id(),
     )
 
 
