@@ -1,0 +1,18 @@
+# DG 推理服务依赖（Flask 3 + torch）
+# 安装：pip install -r DG/inference/requirements.txt
+flask>=3.0,<4
+numpy>=1.24
+PyYAML>=6.0
+Pillow>=9.0
+# 传统通道 SIFT/ZNCC/出图
+opencv-python-headless>=4.8
+# 深度双模型（沿用现行资产 models/mvssnet.py 与 models/resfcn.py）
+torch>=2.1
+torchvision>=0.16
+# 存储层
+pymysql>=1.1
+cryptography>=41
+redis>=5.0
+minio>=7.2
+# 生产 WSGI（Windows 用 waitress）
+waitress>=3.0

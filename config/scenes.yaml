@@ -1,0 +1,26 @@
+# 场景配置：决定是否启用传统通道、返回哪些证据、报告模板（§4.3 orchestrator 职责 2）
+scenes:
+  free:
+    label: 免费体验
+    traditional: true
+    evidence: [original, deep_mask, deep_heatmap, deep_overlay, trad_mask, trad_lines]
+    report_template: basic
+    hash_chain: false
+  judicial:
+    label: 司法鉴定
+    traditional: true
+    evidence: [original, deep_mask, deep_heatmap, deep_overlay, trad_mask, trad_lines]
+    report_template: detailed
+    hash_chain: true
+  financial:
+    label: 金融风控
+    traditional: true
+    evidence: [original, deep_mask, deep_heatmap, deep_overlay]
+    report_template: detailed
+    hash_chain: true
+  ticket:
+    label: 票据核验
+    traditional: true
+    evidence: [original, trad_mask, trad_lines]
+    report_template: basic
+    hash_chain: false

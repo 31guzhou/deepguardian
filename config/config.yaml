@@ -1,0 +1,191 @@
+# DG 统一配置（B 线「明鉴秋毫」+ A 线 DeepGuardian）
+# 所有"待标定"参数在此集中管理；值为方案初值，不是文档给出的确定值。
+app:
+  name: dg
+  env: dev
+  # 现行资产根目录（不复制、不改动）：相对 DG 根目录解析；也可用 DG_LEGACY_ROOT 覆盖
+  legacy_root: D:/all/2-DG/ImageTampering/ImageTampering
+  data_dir: ./var
+  cors_origins:
+    - "http://localhost:5173"
+    - "http://127.0.0.1:5173"
+    - "http://127.0.0.1:8080"
+  # 网关上写死的内部令牌；生产必须换
+  internal_token: dg-internal-dev-token
+  # 证据图访问：1=开发态公开（便于 <img> 直接引用），0=必须签名或有效 api_key（生产）
+  public_evidence: 1
+  request_timeout_s: 120
+  # 批回调重投：true=失败落 dg:cb:retry 由 worker 按 1s/10s/60s 续投；false=同步重试（41 §4.6）
+  callback_retry_enabled: true
+  # 结果缓存 dg:res（同图同模型复用报告；命中返回首次 task_id，见 CONTRACT 第 6 节）
+  result_cache_enabled: false
+  result_cache_ttl_s: 604800
+  # 资产缺失启动即失败（生产）；/healthz 异常返回 503（生产）
+  fail_fast_assets: false
+  health_strict: false
+
+server:
+  inference_host: 127.0.0.1
+  inference_port: 8081
+  gateway_port: 8080
+  # 现行契约：500 MB，不得改动
+  max_content_length: 524288000
+  max_form_memory: 33554432
+  debug: false
+
+deep:
+  enabled: true
+  weights:
+    mvssnet: 0.7   # B03 3.2
+    resfcn: 0.3    # B03 3.2
+  # 融合开关（P1 验收项）：false 时只加载/前向 MVSS-Net（等价单模型基线，便于逐像素对照）
+  fusion_enabled: true
+  input_size: [512, 512]   # 现有 infer.py:22
+  device: auto             # auto | cuda | cpu
+  allow_stub_by_env: false
+  mask_threshold: 0.50     # 待标定
+  peak_threshold: 0.50     # 待标定
+  min_area_ratio: 0.001    # 待标定
+  warmup: true
+  gpu_lock_timeout_s: 30
+  # 跨进程 GPU 互斥（dg:lock:gpu，需 Redis）；未接 Redis 时勿开
+  cross_process_lock: false
+  max_side: 8192
+  max_pixels: 40000000
+  backend: auto      # auto | torch | stub（stub 仅用于无 GPU/torch 的联调，结果标待核查）
+  allow_stub: false  # 默认禁止；显式 DG_DEVICE 或配置打开才走 stub
+
+traditional:
+  enabled: true
+  backend: auto      # auto | cv2 | stub
+  allow_stub: false
+  s_std: 3000              # E01：s=3000/max(M,N)（仅当 max>3000 才缩放，否则 s=1）
+  gray_levels: 13          # A18 4.2.1
+  contrast_threshold: 0.01 # 待标定
+  edge_threshold: 10       # 待标定
+  sigma: 1.6               # 待标定
+  g2nn_k: 10
+  r_ratio: 0.5             # 待标定（文档未给）
+  max_pairs: 20000
+  min_keypoints: 10
+  tendency:
+    mode: affine_hypothesis  # affine_hypothesis | direction_bin
+    k: 500                   # E01 τ=500（循环次数）
+    t_res: 5.0               # E01 Ts=5（像素残差阈值）
+    rho: 0.5                 # E01 稀疏度阈值 0.5（1 占比低于 0.5 剔除）
+    s_min: 2                 # 待标定
+    neighbors: 12            # E01 w=12（近邻点数）
+    sample_distance: 200     # E01 D_dis=200（采样距离约束）
+  spectral:
+    alpha: 5                 # E01 α=5（预设簇数）
+    sigma: 0.2               # E01 高斯核 σ=0.2
+    max_clusters: 20
+    min_pairs: 3
+    merge:
+      t_t: 2.0               # 待标定 px（E01 T_e=20 的语义/单位待核查，暂未接线）
+      t_r: 1.0               # 待标定 deg
+      t_s: 0.02              # 待标定
+  ransac:
+    reproj_threshold: 3.0    # 待标定
+    max_iters: 2000
+    confidence: 0.99
+    min_inliers: 3
+  zncc:
+    window: 5                # E01 5×5 ZNCC 窗口
+    threshold: 0.55          # E01 T_zncc=0.55
+    sigma_factor: 20         # E01 ξ=20（可疑区半径系数，语义为假设实现）
+    suspect_mask: true       # 只对可疑区（ξ×尺度的圆盘并集）计 ZNCC
+
+# A 线多模态基线智能体（全部阈值未标定，calibrated=false；见 docs/MULTIMODAL.md）
+multimodal:
+  video:
+    max_frames: 6              # 待标定（X-14：帧抽样参数未定）
+    sample_fps: 1.0
+  audio:
+    frame: 1024
+    hop: 64                # 细 hop 保证任意复制位移能落在整数帧偏移上（代价：相似矩阵变大）
+    max_seconds: 8.0       # 只分析前 8 秒（控制相似矩阵规模；超出部分标 note）
+    dup_threshold: 0.90        # 待标定
+    splice_z: 8.0              # 待标定
+    min_lag_s: 0.10
+    max_lag_s: 5.0
+    min_hits: 5
+  text:
+    ngram: 8
+    span_min: 40               # 待标定（fake 阈值，字符数）
+    span_review: 20            # 待标定
+    dup_ratio: 0.30            # 待标定
+  deepfake:
+    min_face_px: 48
+    hf_tolerance: 0.5          # 待标定
+    block_tolerance: 0.35      # 待标定
+    chroma_tolerance: 0.6      # 待标定
+
+arbiter:
+  s1: {pixel: 0.6, peak: 0.4}       # B03 3.4.1
+  s2: {density: 0.65, area: 0.35}   # B03 3.4.1
+  w_curve: linear                   # linear | smoothstep（X-03 待确认）
+  w_range: [0.15, 0.80]             # B03 3.4.2
+  w_pairs: [5, 30]                  # B03 3.4.2
+  stage_thresholds: {consistent: 0.20, conflict: 0.45}  # B03 3.4.3
+  conflict: {min_pairs: 10, a_small: 0.10}             # min_pairs B03 3.4.3；a_small 待标定
+  tau_weight: 0.5                   # B03 3.4.4
+  thr_prob: 0.50                    # 方案取值
+  m_sat: 60.0                       # 待标定（对/百万像素）
+  calibrated: false                 # 未做置信度校准（A23 3.5 需要复核回流，暂无）
+
+evidence:
+  overlay_alpha: 0.45
+  heat_low_cut: 0.05
+  box_min_area_ratio: 0.0005
+  box_max: 20
+  fusion_png: false
+
+api:
+  max_batch_files: 50             # A18 4.1.2.2 / p-api_doc:215
+  max_image_bytes: 10485760       # 10 MB（A18 4.1.2.1）
+  max_audio_bytes: 52428800       # 50 MB
+  max_video_bytes: 209715200      # 200 MB
+  max_text_chars: 10000           # A18 4.1.2.1 / p-free_detect:168
+  quota_default: 10000            # p-api_manage:26 现状默认
+  rate_per_min: 60                # 方案取值
+  jwt_ttl_hours: 8
+  jwt_secret: dg-jwt-dev-secret-change-me
+  webhook_secret: dg-webhook-dev-secret-change-me
+  admin_user: admin
+  admin_password: dg-admin-dev-change-me
+  callback_timeout_s: 5
+  default_tenant: 00000000-0000-0000-0000-000000000001
+  default_key: dgk_dev_00000000000000000000000000000000
+
+store:
+  driver: auto                    # auto | mysql | memory
+  mysql:
+    host: 127.0.0.1
+    port: 3306
+    user: dg
+    password: dg
+    database: dg
+    pool_size: 5
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    db: 0
+    prefix: "dg:"
+    enabled: true
+  minio:
+    endpoint: 127.0.0.1:9000
+    access_key: minioadmin
+    secret_key: minioadmin
+    secure: false
+    bucket_upload: dg-upload
+    bucket_evidence: dg-evidence
+    enabled: true
+  local_fallback: true            # MySQL/Redis/MinIO 不可用时回退本地实现
+
+bench:
+  gt_dir: ""                      # 默认 legacy_root/data_example
+  out_dir: ./bench/results
+  thresholds: [0.3, 0.4, 0.5, 0.6, 0.7]
+  scan_weights: 21
+  scan_thresholds: 10

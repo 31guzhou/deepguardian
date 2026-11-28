@@ -1,0 +1,220 @@
+'use strict';
+/**
+ * server.js — 零依赖网关运行器（职责：只用 node:http 实现与 express_app.js 等价的 8080 网关，供离线环境真实启动验收）
+ */
+
+const http = require('http');
+const config = require('./config');
+const routes = require('./routes');
+const proxy = require('./proxy');
+const limits = require('./limits');
+
+const startedAt = Date.now();
+// 进程内令牌桶：perMin=60、burst=20（方案 4.7 初值）
+const limiter = new limits.TokenBucketLimiter({ perMin: config.ratePerMin, burst: config.rateBurst });
+
+// CORS 允许的请求头与方法（前端 services/api.ts 只用这些）
+const ALLOW_HEADERS =
+  'Content-Type, X-Api-Key, Authorization, X-Request-Id, X-Tenant-Id, X-Api-Key-Id, X-DG-Quota-Consumed';
+const ALLOW_METHODS = 'GET, POST, DELETE, OPTIONS';
+
+/** 按白名单回 CORS 头；预检请求统一 204（origin 不在白名单时不回 ACAO，由浏览器拦截） */
+function applyCors(req, res) {
+  const origin = req.headers.origin;
+  if (!origin) return;
+  res.setHeader('Vary', 'Origin');
+  if (config.corsOrigins.indexOf(origin) >= 0) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+  }
+}
+
+/** 取原始查询串（含 ?），转发时原样带上 */
+function queryOf(url) {
+  const index = typeof url === 'string' ? url.indexOf('?') : -1;
+  return index >= 0 ? url.slice(index) : '';
+}
+
+/** 聚合健康信息：并行取上游 /healthz 与网关自身信息，任一失败标 degraded */
+async function buildHealth() {
+  const gateway = {
+    port: config.port,
+    uptime_ms: Date.now() - startedAt,
+    version: config.version
+  };
+  const upstream = await proxy.fetchJson(config.inferenceUrl + '/healthz', config.healthTimeoutMs);
+  let inference;
+  let status = 'ok';
+  if (upstream.ok) {
+    // 上游 JSON 整体作为摘要，尽量保留 Flask /healthz 的通道/存储/资产字段
+    inference = Object.assign({}, upstream.json, { reachable: true });
+    if (!inference.status) inference.status = 'ok';
+  } else {
+    status = 'degraded';
+    inference = {
+      status: 'unreachable',
+      reachable: false,
+      upstream_url: config.inferenceUrl + '/healthz',
+      upstream_http_status: upstream.status || null,
+      error: upstream.error || { kind: 'protocol', message: 'invalid upstream health payload' }
+    };
+  }
+  return { status, gateway, inference };
+}
+
+/** 处理一次请求：CORS -> 路径穿越 -> 体量上限 -> 路由 -> 限流 -> 读体 -> 转发 */
+async function handleRequest(req, res) {
+  const requestId = limits.requestIdOf(req);
+  const startedMs = Date.now();
+  res.setHeader('X-Request-Id', requestId);
+  applyCors(req, res);
+
+  // 预检请求直接 204（不必进入路由与限流）
+  if (req.method === 'OPTIONS') {
+    res.statusCode = 204;
+    res.setHeader('Access-Control-Max-Age', '600');
+    if (req.headers['access-control-request-method']) {
+      res.setHeader('Access-Control-Allow-Methods', ALLOW_METHODS);
+      res.setHeader('Access-Control-Allow-Headers', ALLOW_HEADERS);
+    }
+    res.end();
+    return;
+  }
+
+  // 1) 路径规范化 + 路径穿越拦截（..、反斜杠、NUL）
+  const guarded = limits.guardPath(req.url);
+  if (!guarded.ok) {
+    limits.sendError(res, guarded.status, guarded.message, guarded.details, requestId);
+    return;
+  }
+  const path = guarded.path;
+  const query = queryOf(req.url);
+
+  // 2) 请求体上限：Content-Length 超限立即 413，不读体
+  const tooLarge = limits.checkContentLength(req.headers, config.maxContentLength);
+  if (tooLarge) {
+    limits.sendError(res, tooLarge.status, tooLarge.message, tooLarge.details, requestId, {
+      Connection: 'close'
+    });
+    res.once('finish', () => {
+      // 响应写完后主动断开，避免客户端继续上传 500MB
+      if (!req.destroyed) req.destroy();
+    });
+    return;
+  }
+
+  // 3) 路由匹配（未知路径统一 404；audio/text 恒 501）
+  const resolved = routes.resolve(req.method, path);
+  if (resolved.kind === 'not_found') {
+    limits.sendError(res, 404, limits.ERROR_MESSAGES.NOT_FOUND, { method: req.method, path }, requestId);
+    return;
+  }
+  if (resolved.kind === 'health') {
+    const health = await buildHealth();
+    // HTTP 恒 200，依赖状态体现在 body.status（ok|degraded），便于运维脚本稳定解析
+    limits.sendJson(res, 200, health, { 'Cache-Control': 'no-store' });
+    return;
+  }
+  if (resolved.kind === 'not_implemented') {
+    limits.sendError(
+      res,
+      501,
+      limits.ERROR_MESSAGES.NOT_IMPLEMENTED,
+      { method: req.method, path, reason: 'modality_not_implemented', route: resolved.route.pattern },
+      requestId
+    );
+    return;
+  }
+
+  // 4) /v1 业务路径每 key 每分钟令牌桶（进程内；多实例不共享，Redis dg:rl 待核查）
+  if (routes.isApiPath(path)) {
+    const verdict = limiter.take(limits.clientKey(req.headers, req.socket && req.socket.remoteAddress));
+    res.setHeader('X-RateLimit-Limit', String(config.ratePerMin));
+    if (!verdict.allowed) {
+      limits.sendError(
+        res,
+        429,
+        limits.ERROR_MESSAGES.RATE_LIMITED,
+        { per_min: config.ratePerMin, burst: config.rateBurst },
+        requestId,
+        { 'Retry-After': String(verdict.retry_after_s) }
+      );
+      return;
+    }
+    res.setHeader('X-RateLimit-Remaining', String(verdict.remaining));
+  }
+
+  // 5) 读请求体（流式累加，超过上限 413；零依赖版不解析 multipart，批量数量校验交给 Flask）
+  let body = null;
+  const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
+  if (hasBody) {
+    const read = await limits.readBody(req, config.maxContentLength);
+    if (!read.ok) {
+      limits.sendError(res, read.status, read.message, read.details, requestId);
+      return;
+    }
+    body = read.body;
+  }
+
+  // 6) 转发（proxy_internal 由 proxy.js 追加 X-Internal-Token；响应状态/头/体原样回传）
+  try {
+    const upstream = await proxy.proxyRequest(config, {
+      method: req.method,
+      path: resolved.target,
+      query,
+      headers: req.headers,
+      body,
+      internal: resolved.kind === 'proxy_internal',
+      requestId
+    });
+    proxy.writeResponse(res, upstream, { requestId, method: req.method });
+  } catch (err) {
+    // Flask 不可达 -> 502/503；超时 -> 504；两种都不会让进程崩溃
+    proxy.sendUpstreamError(res, err, requestId);
+  } finally {
+    if (config.logRequests) {
+      const elapsed = Date.now() - startedMs;
+      console.log('[gateway] ' + req.method + ' ' + path + ' -> ' + res.statusCode + ' ' + elapsed + 'ms');
+    }
+  }
+}
+
+/** 创建 http.Server（不自动 listen，便于测试与复用） */
+function createServer() {
+  return http.createServer((req, res) => {
+    handleRequest(req, res).catch((err) => {
+      if (res.writableEnded) return;
+      limits.sendError(
+        res,
+        500,
+        limits.ERROR_MESSAGES.INTERNAL_ERROR,
+        { error: (err && err.message) || 'unknown' },
+        limits.requestIdOf(req)
+      );
+    });
+  });
+}
+
+/** 启动监听并打印一行启动信息 */
+function start() {
+  const server = createServer();
+  server.listen(config.port, config.host, () => {
+    console.log(
+      '[gateway] 零依赖 http 实现已启动 http://' +
+        config.host +
+        ':' +
+        config.port +
+        '（上游 ' +
+        config.inferenceUrl +
+        '，version ' +
+        config.version +
+        '）'
+    );
+  });
+  return server;
+}
+
+if (require.main === module) {
+  start();
+}
+
+module.exports = { createServer, start, buildHealth };
