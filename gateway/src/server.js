@@ -196,6 +196,12 @@ function createServer() {
 
 /** 启动监听并打印一行启动信息 */
 function start() {
+  // DG_ENV=prod 时先过生产门禁（A-14），违规直接退出
+  const verdict = config.validateConfig(config);
+  if (!verdict.ok) {
+    console.error('[gateway] 生产配置门禁未通过（DG_ENV=' + verdict.env + '）: ' + verdict.failed.join(', '));
+    process.exit(1);
+  }
   const server = createServer();
   server.listen(config.port, config.host, () => {
     console.log(

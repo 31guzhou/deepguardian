@@ -55,10 +55,42 @@ ResNet50 ImageNet 权重下载）。
 见 D:/DG/.env.example。优先级：环境变量 > config.yaml。
 关键项：DG_LEGACY_ROOT、DG_INTERNAL_TOKEN、DG_DEVICE、DG_STORE_DRIVER、DG_MYSQL_*、DG_REDIS_*、DG_MINIO_*。
 
+### 5.1 生产上线检查表（DG_ENV=prod 时强制，违规拒绝启动）
+
+先跑一次“如果上生产”的评估（只打印规则 id/配置路径，不打印 secret 值）：
+
+    set DG_ENV=prod
+    python -m inference.app --check-prod     # 通过 exit 0；违规 exit 2
+    # 网关侧
+    set DG_INTERNAL_TOKEN=<强随机>
+    set DG_INFERENCE_URL=http://inference:8081
+    node -e "console.log(require('./gateway/src/config').validateConfig())"
+
+| 规则 | 检查 | 生产期望 |
+|---|---|---|
+| A-01 | app.env | dev 或 prod |
+| A-02 | api.default_key | 空或非 dgk_dev_* |
+| A-03 | app.internal_token | 非空且非 dg-internal-dev-token |
+| A-04 | JWT/webhook/admin 口令 | 非空且不含 dev-change-me/dev-secret |
+| A-05 | app.public_evidence | 0 |
+| A-06 | deep/traditional allow_stub 与 backend | 均 false / 非 stub |
+| A-07 | store.driver | mysql |
+| A-08 | store.redis.enabled | true |
+| A-09 | store.local_fallback | false |
+| A-10 | store.minio.enabled | false（本轮两桶未接线） |
+| A-11 | deep.cross_process_lock | true |
+| A-12 | app.fail_fast_assets、app.health_strict | true |
+| A-13 | server.debug | false |
+| A-14 | 网关 DG_INTERNAL_TOKEN、DG_INFERENCE_URL | 显式设置且非开发默认 |
+
+可用 `DG_INSTANCES` 声明副本数（Phase B 用于预算折算）；本轮生产必须配 MySQL+Redis。
+`app.production_checks=false` 可临时绕过（不推荐），排障后必须恢复。
+
 ## 6. 启动后自检
 
     curl http://127.0.0.1:8081/test                     # {"message": "后端运行正常"}
-    curl http://127.0.0.1:8081/healthz                  # 通道/存储/资产状态
+    curl http://127.0.0.1:8081/healthz                  # 通道/存储/资产状态 + prod_checks
+    python -m inference.app --check-prod                # 生产配置门禁预估（dev 违规 exit 2 属预期）
     curl http://127.0.0.1:8080/healthz                  # 网关聚合
     curl -X POST http://127.0.0.1:8081/upload_pro -F "file=@a.jpg" -F "scene=free"
     curl -X POST http://127.0.0.1:8080/v1/detect/image -H "X-Api-Key: <key>" -F "file=@a.jpg"

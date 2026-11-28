@@ -373,6 +373,12 @@ function createApp(deps) {
 
 /** 启动 Express 网关 */
 function start() {
+  // DG_ENV=prod 时先过生产门禁（A-14），违规直接退出
+  const verdict = config.validateConfig(config);
+  if (!verdict.ok) {
+    console.error('[gateway] 生产配置门禁未通过（DG_ENV=' + verdict.env + '）: ' + verdict.failed.join(', '));
+    process.exit(1);
+  }
   const server = createApp().listen(config.port, config.host, () => {
     console.log(
       '[gateway] Express 4 实现已启动 http://' +

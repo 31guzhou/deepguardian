@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 import time
@@ -44,11 +45,18 @@ def _bootstrap(repo: Any, cfg: Any) -> None:
 
 def create_app(cfg: Any = None, repo: Any = None, cache: Any = None) -> Flask:
     cfg = cfg or load_config()
+    prod = _check_prod_config(cfg)
+    if prod["failed"] and bool(cfg.get("app.production_checks", True)):
+        raise RuntimeError(
+            "生产配置门禁未通过（app.env=%s）：%s\n%s"
+            % (prod["env"], ",".join(prod["failed"]), _format_failures(prod))
+        )
     setup_logging(str(cfg.get("app.log_level", "INFO")))
     _ensure_dirs(cfg)
 
     app = Flask(__name__)
     app.config["DG_CFG"] = cfg
+    app.config["DG_PROD_CHECK"] = prod
     app.config["MAX_CONTENT_LENGTH"] = int(cfg.get("server.max_content_length", 524288000))
     app.config["MAX_FORM_MEMORY_SIZE"] = int(cfg.get("server.max_form_memory", 33554432))
 
@@ -183,6 +191,31 @@ def _evidence_allowed(cfg: Any, repo: Any, task_id: str) -> bool:
         return False
 
 
+def _check_prod_config(cfg: Any) -> Any:
+    from .dgcommon.prodcheck import check_prod_config
+
+    return check_prod_config(cfg)
+
+
+def _format_failures(result: Any) -> str:
+    from .dgcommon.prodcheck import format_failures
+
+    return format_failures(result)
+
+
+def _check_prod_gate(cfg: Any) -> int:
+    """--check-prod：按“如果上生产”评估当前配置；通过 0，违规 2（与 --check-assets 同风格）。"""
+    try:
+        from .dgcommon.prodcheck import check_prod_config
+
+        result = check_prod_config(cfg, force_prod=True)
+    except Exception as exc:  # noqa: BLE001
+        print("prod check failed: %s" % exc)
+        return 2
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0 if result["ok"] else 2
+
+
 def _check_assets_gate(cfg: Any) -> int:
     """--check-assets / fail-fast：资产齐返回 0，缺失或不可读返回 2（3.1.4）。"""
     try:
@@ -209,6 +242,8 @@ def _check_assets_gate(cfg: Any) -> int:
 
 def main() -> None:
     cfg = load_config()
+    if "--check-prod" in sys.argv[1:]:
+        raise SystemExit(_check_prod_gate(cfg))
     if "--check-assets" in sys.argv[1:]:
         raise SystemExit(_check_assets_gate(cfg))
     if bool(cfg.get("app.fail_fast_assets", False)) and _check_assets_gate(cfg) != 0:

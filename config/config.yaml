@@ -2,7 +2,11 @@
 # 所有"待标定"参数在此集中管理；值为方案初值，不是文档给出的确定值。
 app:
   name: dg
-  env: dev
+  env: dev                       # dev | prod（prod 触发生产配置门禁）
+  instances: 1                   # 本服务副本数语义；>1 时共享状态必须走 Redis（Phase B）
+  production_checks: true        # prod 下强制门禁；dev 恒为 warn，生产不建议关闭
+  metrics_enabled: true          # /metrics（Phase D，零依赖 Prometheus 文本）
+  require_shared_store: auto     # auto=prod 强制 mysql+redis；也可 true/false 显式覆盖
   # 现行资产根目录（不复制、不改动）：相对 DG 根目录解析；也可用 DG_LEGACY_ROOT 覆盖
   legacy_root: D:/all/2-DG/ImageTampering/ImageTampering
   data_dir: ./var

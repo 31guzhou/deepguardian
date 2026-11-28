@@ -192,7 +192,8 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 4. **无 npm registry**：真 Express 4 依赖未装（零依赖实现已跑）；前端未做 `tsc`/`vite build`/浏览器点击验证。
 5. **PDF 导出**（X-16）与**自定义算法上传**（X-09）明确 501；API 管理页部分表格仍为静态演示数据。
 6. video 帧抽样参数未定（X-14），现取 1fps/最多 6 帧以适配 120s 超时；不是视频级模型。
-7. 配置内 `dg-*-dev-change-me` 类默认口令/密钥仅供开发联调，部署前必须通过环境变量/配置覆盖。
+7. 配置内 `dg-*-dev-change-me` 类默认口令/密钥仅供开发联调，部署前必须通过环境变量/配置覆盖；
+   生产由门禁强制拒绝启动（`DG_ENV=prod` / `python -m inference.app --check-prod`，规则 A-01–A-14 见 docs/DEPLOY.md §5.1）。
 
 ## 10. 文档索引
 

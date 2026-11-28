@@ -64,6 +64,13 @@ def healthz():
         report["checks"]["legacy_assets"] = {"ok": False, "detail": str(exc)}
         degraded = True
 
+    prod = current_app.config.get("DG_PROD_CHECK") or {}
+    report["prod_checks"] = {
+        "env": prod.get("env", "dev"),
+        "ok": bool(prod.get("ok", True)),
+        "failed": list(prod.get("failed") or []),
+    }
+
     report["degraded"] = degraded
     report["status"] = "degraded" if degraded else "ok"
     strict = bool(cfg.get("app.health_strict", False))
