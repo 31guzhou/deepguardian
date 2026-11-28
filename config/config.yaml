@@ -54,6 +54,8 @@ deep:
   gpu_lock_timeout_s: 30
   # 跨进程 GPU 互斥（dg:lock:gpu，需 Redis）；未接 Redis 时勿开
   cross_process_lock: false
+  # 锁后端异常时 fail-closed：宁可深度通道降级，也不并发进 GPU（Phase B，生产必须 true）
+  lock_fail_closed: true
   max_side: 8192
   max_pixels: 40000000
   backend: auto      # auto | torch | stub（stub 仅用于无 GPU/torch 的联调，结果标待核查）

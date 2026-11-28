@@ -154,7 +154,10 @@ tests/test_traditional.py
     guard.py: AuthContext dataclass(tenant_id, api_key_id, role, key_prefix)
              authenticate(headers, repo, cfg) -> AuthContext  # 先 X-Api-Key 再 Bearer
              require_role(ctx, "admin") -> None  # 越权抛 DGError("forbidden")
-    quota.py: check_and_incr(cache, repo, api_key_row, cfg) -> dict  # 超额抛 DGError("quota_exceeded") + retry_after
+    quota.py: check_and_incr(cache, repo, ctx, cfg) -> dict  # 超额抛 DGError("quota_exceeded") + retry_after
+              # 降级（Phase B）：多实例无共享存储/计数异常 -> fail-open，dict.degraded=quota_unavailable
+              #                 限流后端异常 -> 本地分钟桶，limit 按 instances 折算
+    dgcommon/config.py: instance_count(cfg) / requires_shared(cfg) / shared_store_error(cfg, cache, repo)
 
 ### 4.11 orchestrator/pipeline.py  [D]
     def run_single(image_bytes: bytes, filename: str, tenant_id: str, api_key_id: str | None,
@@ -170,6 +173,7 @@ tests/test_traditional.py
     /healthz：app.health_strict=false 恒 200（status 字段区分），true 时降级 503
     api/legacy.py: /upload /uploads/<path:filename> /detect /test /upload_pro（原四路由行为逐字保留）
     api/v1.py: 对外 REST（经网关转发，也支持直连；鉴权只认 X-Api-Key 或 Authorization: Bearer，不认 X-Internal-Token）
+    api/health.py: /healthz 存活恒 200；/readyz 就绪（store/cache/channels/资产/prod_checks），未就绪 503
     api/internal.py: /internal/detect/image|batch|video|audio|text|deepfake|task/<id>|report/<id>|capabilities
     api/access.py（2026-11-29 Phase C）：任务/报告可见性统一入口——
       visible_task/visible_report：不存在 404（孤儿报告也按不存在），跨租户 403，admin 跨租户放行；

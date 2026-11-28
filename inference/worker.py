@@ -96,11 +96,18 @@ def main(argv: Any = None) -> int:
 
     cfg = load_config()
     setup_logging(str(cfg.get("app.log_level", "INFO")))
+    from .dgcommon.config import instance_count, requires_shared, shared_store_error
     from .store.redis_store import get_cache
     from .store.repo import get_repo
 
     repo = get_repo(cfg)
     cache = get_cache(cfg)
+    queue_error = shared_store_error(cfg, cache)
+    if queue_error:
+        print("ERROR: %s；worker 拒绝启动（多实例下队列/GPU 锁必须共享）" % queue_error)
+        return 2
+    if instance_count(cfg) > 1 and not requires_shared(cfg):
+        _log.warning("app.instances=%d 但 require_shared_store=false：worker 队列仅本进程可见", instance_count(cfg))
     if args.drain_callbacks:
         summary = pump_callbacks(cache, repo, cfg)
         print("drained=%d delivered=%d failed=%d pending=%d"

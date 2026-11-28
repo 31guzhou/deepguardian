@@ -7,9 +7,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const routes = require('../src/routes');
 
-const VALID_KINDS = new Set(['proxy', 'proxy_internal', 'static_evidence', 'health', 'not_implemented']);
+const VALID_KINDS = new Set(['proxy', 'proxy_internal', 'static_evidence', 'health', 'ready', 'not_implemented']);
 
-// 27 条期望表：4.2 表格按方法展开 21 条 + deepfake 1 条 + 4.4/4.11 现行兼容路由 5 条
+// 28 条期望表：4.2 表格按方法展开 21 条 + deepfake 1 条 + 4.4/4.11 现行兼容路由 5 条 + /readyz 1 条
 const EXPECTED = [
   'POST /upload',
   'GET /uploads/:file',
@@ -37,12 +37,13 @@ const EXPECTED = [
   'POST /v1/auth/login',
   'POST /v1/auth/refresh',
   'GET /evidence/:task/:file',
-  'GET /healthz'
+  'GET /healthz',
+  'GET /readyz'
 ];
 
-test('路由表恰好 27 条且与方案 4.2 期望表逐条一致', () => {
+test('路由表恰好 28 条且与方案 4.2 期望表逐条一致', () => {
   const table = routes.routeTable();
-  assert.equal(table.length, 27);
+  assert.equal(table.length, 28);
   const actual = table.map((item) => item.method + ' ' + item.pattern).sort();
   assert.deepEqual(actual, EXPECTED.slice().sort());
 });
@@ -56,7 +57,7 @@ test('每条路由字段完整，kind 仅取 5 种合法值', () => {
     assert.equal(typeof item.pattern, 'string');
     assert.ok(item.pattern.startsWith('/'), 'pattern 必须以 / 开头: ' + item.pattern);
     assert.ok(VALID_KINDS.has(item.kind), '非法 kind: ' + item.kind);
-    if (item.kind === 'health' || item.kind === 'not_implemented') {
+    if (item.kind === 'health' || item.kind === 'ready' || item.kind === 'not_implemented') {
       assert.equal(item.target, null, item.pattern + ' 不该有转发目标');
     } else {
       assert.equal(typeof item.target, 'string');

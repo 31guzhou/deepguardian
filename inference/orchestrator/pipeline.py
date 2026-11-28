@@ -130,6 +130,10 @@ def _run_deep_locked(bgr: Any, cfg: Any, cache: Any = None) -> Tuple[Optional[De
     try:
         acquired = bool(cache.gpu_lock(timeout_s=timeout_s))
     except Exception as exc:  # noqa: BLE001
+        if bool(cfg.get("deep.lock_fail_closed", True)):
+            # 锁后端故障时宁可不进 GPU，也不并发（Phase B：fail-closed）
+            _log.warning("gpu_lock unavailable (fail-closed -> deep degraded): %s", exc)
+            return None, "gpu_lock_unavailable"
         _log.warning("gpu_lock unavailable (skip cross-process lock): %s", exc)
         return _run_deep(bgr, cfg)
     if not acquired:
@@ -725,6 +729,15 @@ def run_batch(
         raise DGError("invalid_request", "未收到文件")
     if callback_url:
         check_url(callback_url)
+    from ..dgcommon.config import instance_count, requires_shared
+
+    if (instance_count(cfg) > 1 and requires_shared(cfg)
+            and str(getattr(cache, "driver", "")) != "redis"):
+        raise DGError(
+            "detector_unavailable",
+            "多实例下任务队列必须使用 Redis（cache.driver=%s）" % getattr(cache, "driver", "unknown"),
+            details={"instances": instance_count(cfg)},
+        )
     batch_id = str(uuid.uuid4())
     created = now_iso()
     task_ids: List[str] = []

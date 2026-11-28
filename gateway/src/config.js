@@ -92,6 +92,19 @@ const config = Object.freeze({
  * @param {object} cfg 可注入配置对象（测试用）；缺省用本模块的 config
  * @returns {{env:string, ok:boolean, failed:string[], warned:string[]}}
  */
+/** 多实例折算（Phase B）：每副本限流 = ceil(perMin/instances)，burst 同理 */
+function effectiveRatePerMin(cfg) {
+  const c = cfg || config;
+  const instances = Math.max(1, Number(c.instances) || 1);
+  return Math.max(1, Math.ceil((Number(c.ratePerMin) || 60) / instances));
+}
+
+function effectiveBurst(cfg) {
+  const c = cfg || config;
+  const instances = Math.max(1, Number(c.instances) || 1);
+  return Math.max(1, Math.ceil((Number(c.rateBurst) || 20) / instances));
+}
+
 function validateConfig(cfg) {
   const c = cfg || config;
   const env = String(c.env || 'dev').toLowerCase();
@@ -106,4 +119,9 @@ function validateConfig(cfg) {
   return { env, ok: failed.length === 0, failed, warned };
 }
 
-module.exports = Object.assign({}, config, { validateConfig, DEV_INTERNAL_TOKEN });
+module.exports = Object.assign({}, config, {
+  validateConfig,
+  effectiveRatePerMin,
+  effectiveBurst,
+  DEV_INTERNAL_TOKEN
+});

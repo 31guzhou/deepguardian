@@ -10,7 +10,7 @@
  *  - 26 条 = 方案 4.2 表格 15 行按方法展开（21 条）+ 4.4/4.11 现行兼容路由 5 条。
  */
 
-const ROUTE_KINDS = Object.freeze(['proxy', 'proxy_internal', 'static_evidence', 'health', 'not_implemented']);
+const ROUTE_KINDS = Object.freeze(['proxy', 'proxy_internal', 'static_evidence', 'health', 'ready', 'not_implemented']);
 
 /** 构造一条只读路由描述 */
 function route(method, pattern, target, kind) {
@@ -59,7 +59,9 @@ const ROUTES = Object.freeze([
   route('GET', '/evidence/:task/:file', '/evidence/:task/:file', 'static_evidence'),
 
   // ---- 健康聚合（方案 4.2 第 16 行）----
-  route('GET', '/healthz', null, 'health')
+  route('GET', '/healthz', null, 'health'),
+  // ---- 就绪探针（Phase B）：聚合上游 /readyz，未就绪回 503 ----
+  route('GET', '/readyz', null, 'ready')
 ]);
 
 /** 正则转义，防止 pattern 里的字面量被当成元字符 */
@@ -162,8 +164,8 @@ function resolve(method, path) {
     };
   }
   const item = hit.route;
-  if (item.kind === 'health') {
-    return { status: 200, kind: 'health', route: item, params: hit.params, target: null };
+  if (item.kind === 'health' || item.kind === 'ready') {
+    return { status: 200, kind: item.kind, route: item, params: hit.params, target: null };
   }
   if (item.kind === 'not_implemented') {
     return { status: 501, kind: 'not_implemented', route: item, params: hit.params, target: null };

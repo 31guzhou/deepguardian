@@ -100,12 +100,32 @@ ResNet50 ImageNet 权重下载）。
 可用 `DG_INSTANCES` 声明副本数（Phase B 用于预算折算）；本轮生产必须配 MySQL+Redis。
 `app.production_checks=false` 可临时绕过（不推荐），排障后必须恢复。
 
+### 5.2 多实例与就绪语义（Phase B）
+
+- `app.instances` / `DG_INSTANCES` 声明副本数（默认 1）；多副本时：
+  - 网关每副本限流 = ceil(perMin / instances)（单测 `effectiveRatePerMin`）；
+  - Flask 本地限流（Redis 故障兜底）同样按副本折算；
+  - 配额在"多实例 + 无共享存储/计数异常"时 fail-open，响应头带 `X-DG-Degraded: quota_unavailable`（非安全边界）；
+  - 队列/回调/GPU 锁必须走 Redis：worker 启动时检测到非 Redis 队列直接拒绝启动（exit 2），批任务入队同样拒绝。
+- `app.require_shared_store`：auto（prod 必须共享）/ true / false；多实例 + 内存驱动启动即失败（dev 可显式 false 豁免）。
+- GPU 锁后端异常时 `deep.lock_fail_closed=true`（默认）让深度通道降级，不并发进 GPU。
+- 探针：`/healthz` 存活恒 200（降级看 body）；`/readyz` 就绪（store/cache/channels/资产/生产门禁），
+  未就绪 503。容器 healthcheck 与负载均衡都指向 `/readyz`；prometheus/网关聚合仍用 `/healthz`。
+
+应用服务编排（本机无 Docker，未构建/未运行 —— 待核查）：
+
+    docker compose -f DG/deploy/docker-compose.yml -f DG/deploy/docker-compose.app.yml --env-file DG/.env up -d
+
+镜像：`deploy/Dockerfile.inference`（Flask+worker）、`deploy/Dockerfile.gateway`（零依赖网关）；
+tag 需按内网仓库固定版本替换，禁 latest。
+
 ## 6. 启动后自检
 
     curl http://127.0.0.1:8081/test                     # {"message": "后端运行正常"}
     curl http://127.0.0.1:8081/healthz                  # 通道/存储/资产状态 + prod_checks
     python -m inference.app --check-prod                # 生产配置门禁预估（dev 违规 exit 2 属预期）
-    curl http://127.0.0.1:8080/healthz                  # 网关聚合
+    curl http://127.0.0.1:8080/healthz                  # 网关聚合（存活）
+    curl -f http://127.0.0.1:8080/readyz                # 就绪（未就绪 503）
     curl -X POST http://127.0.0.1:8081/upload_pro -F "file=@a.jpg" -F "scene=free"
     curl -X POST http://127.0.0.1:8080/v1/detect/image -H "X-Api-Key: <key>" -F "file=@a.jpg"
 

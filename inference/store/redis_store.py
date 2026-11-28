@@ -13,10 +13,13 @@ from __future__ import annotations
 
 import collections
 import json
+import math
 import threading
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
+
+from ..dgcommon.config import instance_count
 
 __all__ = ["Cache", "MemoryCache", "get_cache", "reset_cache", "QUOTA_TTL", "RESULT_TTL"]
 
@@ -151,6 +154,7 @@ class MemoryCache(Cache):
     def __init__(self, cfg=None, detail=None, ok=None):
         Cache.__init__(self, cfg)
         self._lock = threading.RLock()  # 可重入：_cond 与 _get/_set 会嵌套持锁
+        self.instances = max(1, int(instance_count(cfg) if cfg is not None else 1))
         self.detail = detail or "内存缓存（未连接 redis，进程内有效，待核查）"
         self.ok = (detail is None) if ok is None else bool(ok)
         self._data = {}
@@ -160,7 +164,9 @@ class MemoryCache(Cache):
         self._cb = {}
 
     def health(self):
-        return {"driver": "memory", "ok": bool(self.ok), "detail": self.detail}
+        return {"driver": "memory", "ok": bool(self.ok), "instances": self.instances,
+                "detail": self.detail + ("；多实例模式：本进程计数按 instances=%d 折算" % self.instances
+                                         if self.instances > 1 else "")}
 
     def _set(self, key, value, ttl=None):
         expires = time.time() + float(ttl) if ttl else None
@@ -221,15 +227,17 @@ class MemoryCache(Cache):
             return count
 
     def rate_hit(self, api_key_id, limit, window=60):
+        """本地令牌桶：多实例时 limit 按副本数折算（ceil(limit/instances)）。"""
         limit = int(limit or 0)
         if limit <= 0:
             return True
+        effective = max(1, int(math.ceil(float(limit) / self.instances)))
         window = max(1, int(window or 60))
         key = self._k("rl:%s:%s" % (api_key_id, int(time.time() // window)))
         with self._lock:
             count = int(self._get(key) or 0) + 1
             self._data[key] = (time.time() + window, str(count))
-            return count <= limit
+            return count <= effective
 
     def gpu_lock(self, timeout_s=30):
         now = time.time()

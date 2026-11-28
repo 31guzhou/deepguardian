@@ -74,7 +74,7 @@ function bodyLimitMiddleware(req, res, next) {
 /** /v1 每 key 令牌桶限流（超限 429 + Retry-After） */
 function rateLimitMiddleware(req, res, next) {
   const verdict = limiter.take(limits.clientKey(req.headers, req.socket && req.socket.remoteAddress));
-  res.setHeader('X-RateLimit-Limit', String(config.ratePerMin));
+  res.setHeader('X-RateLimit-Limit', String(config.effectiveRatePerMin(config)));
   if (!verdict.allowed) {
     limits.sendError(
       res,
@@ -175,6 +175,18 @@ async function collectHealth() {
   };
 }
 
+/** 就绪聚合（Phase B）：上游 /readyz ready 才算 ready */
+async function collectReady() {
+  const upstream = await proxy.fetchJson(config.inferenceUrl + '/readyz', config.healthTimeoutMs);
+  const ready = Boolean(upstream.ok && upstream.json && upstream.json.status === 'ready');
+  return {
+    status: ready ? 'ready' : 'not_ready',
+    gateway: { port: config.port, uptime_ms: Date.now() - startedAt, version: config.version,
+               instances: config.instances },
+    inference: upstream.json || { status: 'unreachable', reachable: false }
+  };
+}
+
 /** 上游不可用统一回 502/504（与 server.js 一致） */
 function upstreamFailure(res, err, requestId) {
   if (res.headersSent) {
@@ -184,8 +196,11 @@ function upstreamFailure(res, err, requestId) {
   proxy.sendUpstreamError(res, err, requestId);
 }
 
-// 进程内限流器（与 server.js 各自一份，Express 版只在单进程内生效）
-const limiter = new limits.TokenBucketLimiter({ perMin: config.ratePerMin, burst: config.rateBurst });
+// 进程内限流器（与 server.js 各自一份，Express 版只在单进程内生效；多实例按副本数折算）
+const limiter = new limits.TokenBucketLimiter({
+  perMin: config.effectiveRatePerMin(config),
+  burst: config.effectiveBurst(config)
+});
 
 /**
  * 创建 Express app。
@@ -304,9 +319,15 @@ function createApp(deps) {
     limits.sendJson(res, 200, health, { 'Cache-Control': 'no-store' });
   });
 
-  // 逐条注册 routeTable（/healthz 上面已单独注册，这里跳过）
+  /** /readyz 就绪（Phase B） */
+  app.get('/readyz', async (req, res) => {
+    const ready = await collectReady();
+    limits.sendJson(res, ready.status === 'ready' ? 200 : 503, ready, { 'Cache-Control': 'no-store' });
+  });
+
+  // 逐条注册 routeTable（/healthz 与 /readyz 上面已单独注册，这里跳过）
   for (const route of routes.routeTable()) {
-    if (route.kind === 'health') continue;
+    if (route.kind === 'health' || route.kind === 'ready') continue;
     const method = route.method.toLowerCase();
     let chain;
     if (route.kind === 'not_implemented') {
@@ -395,4 +416,4 @@ function start() {
   return server;
 }
 
-module.exports = { createApp, start, collectHealth };
+module.exports = { createApp, start, collectHealth, collectReady };

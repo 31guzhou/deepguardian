@@ -64,7 +64,7 @@ def _ctx():
         )
     from ..auth.quota import check_and_incr
 
-    check_and_incr(deps.cache(), deps.repo(), ctx, deps.cfg())
+    deps.mark_degraded(check_and_incr(deps.cache(), deps.repo(), ctx, deps.cfg()))
     return {"tenant_id": ctx.tenant_id, "api_key_id": ctx.api_key_id, "role": ctx.role}
 
 

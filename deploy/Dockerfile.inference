@@ -1,0 +1,21 @@
+# DG 推理服务/worker 镜像（Phase B；本机无 Docker/registry，未构建验证 —— 标“待核查”）
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+COPY inference/requirements.txt /app/inference/requirements.txt
+RUN pip install -r /app/inference/requirements.txt
+
+COPY inference /app/inference
+COPY config /app/config
+COPY scripts /app/scripts
+
+EXPOSE 8081
+# 就绪探针指向 /readyz（存活用 /healthz；容器编排只应据此摘流）
+HEALTHCHECK --interval=15s --timeout=5s --retries=5 --start-period=20s \
+  CMD python -c "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8081/readyz', timeout=3).status == 200 else 1)"
+
+CMD ["python", "-m", "inference.app"]

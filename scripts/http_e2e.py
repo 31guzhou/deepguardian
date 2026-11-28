@@ -56,6 +56,10 @@ h = json.loads(b)
 check("gateway /healthz 200 且上游可达", s == 200 and h.get("inference", {}).get("reachable") is True, b[:200])
 check("gateway healthz 聚合字段", "gateway" in h and "inference" in h, str(h)[:200])
 
+s, b, _ = req("GET", "/readyz")
+r = json.loads(b) if b else {}
+check("gateway /readyz 200 且 ready", s == 200 and r.get("status") == "ready", b[:200])
+
 body, ct = multipart({"scene": "judicial"}, {"file": ("e2e.png", png, "image/png")})
 s, b, _ = req("POST", "/v1/detect/image", body, {"X-Api-Key": KEY}, ct)
 d = json.loads(b) if b else {}

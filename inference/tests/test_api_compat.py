@@ -287,27 +287,37 @@ class TestHealthStrict(unittest.TestCase):
         return _cfg(**dict({"app.legacy_root": os.path.join(tempfile.mkdtemp(prefix="dg-h-"), "missing")},
                            **overrides))
 
-    def test_strict_503_when_degraded(self):
+    def test_healthz_always_200_even_when_degraded(self):
         from inference.app import create_app
 
         app = create_app(self._broken_assets_cfg(**{"app.health_strict": True}))
         app.config["TESTING"] = True
         r = app.test_client().get("/healthz")
-        self.assertEqual(r.status_code, 503)
+        # Phase B：health_strict 不再改 HTTP 码（存活探针恒 200），严格判定交给 /readyz
+        self.assertEqual(r.status_code, 200)
         body = json.loads(r.data)
         self.assertTrue(body["degraded"])
         self.assertTrue(body["strict"])
 
-    def test_default_200_when_degraded(self):
+    def test_readyz_503_when_deep_assets_missing(self):
+        from inference.app import create_app
+
+        cfg = self._broken_assets_cfg(**{"deep.backend": "auto", "deep.allow_stub": False})
+        app = create_app(cfg)
+        app.config["TESTING"] = True
+        client = app.test_client()
+        r = client.get("/readyz")
+        self.assertEqual(r.status_code, 503, r.data[:300])
+        self.assertIn("legacy_assets", json.loads(r.data)["checks"])
+        self.assertEqual(client.get("/healthz").status_code, 200)
+
+    def test_readyz_200_with_stub_backend(self):
         from inference.app import create_app
 
         app = create_app(self._broken_assets_cfg())
         app.config["TESTING"] = True
-        r = app.test_client().get("/healthz")
-        self.assertEqual(r.status_code, 200)
-        body = json.loads(r.data)
-        self.assertTrue(body["degraded"])
-        self.assertFalse(body["strict"])
+        r = app.test_client().get("/readyz")
+        self.assertEqual(r.status_code, 200, r.data[:300])
 
 
 class TestErrorCodes(ApiTestBase):

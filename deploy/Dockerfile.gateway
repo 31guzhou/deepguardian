@@ -1,0 +1,15 @@
+# DG 网关镜像（Phase B；零依赖 server.js，本机无 Docker/registry，未构建验证 —— 标“待核查”）
+FROM node:22-slim
+
+ENV NODE_ENV=production
+
+WORKDIR /app
+COPY gateway/package.json /app/package.json
+COPY gateway/src /app/src
+
+EXPOSE 8080
+# 就绪探针指向网关 /readyz（聚合上游 /readyz，未就绪回 503）
+HEALTHCHECK --interval=15s --timeout=5s --retries=5 --start-period=10s \
+  CMD node -e "fetch('http://127.0.0.1:8080/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
+CMD ["node", "src/server.js"]

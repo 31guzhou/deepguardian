@@ -27,18 +27,20 @@
 | DG_CORS_ORIGINS | http://localhost:5173,http://127.0.0.1:5173 | CORS 白名单 |
 | DG_RATE_PER_MIN / DG_RATE_BURST | 60 / 20 | 每 key 令牌桶 |
 
-## 路由（26 条，src/routes.js 表驱动）
+## 路由（28 条，src/routes.js 表驱动）
 
 - 现行兼容 5 条：POST /upload、GET /uploads/:file、GET /detect、GET /test、POST /upload_pro（直通 Flask）
 - 检测 5 条：/v1/detect/image|batch|video|audio|text|deepfake 全部转 /internal/*（2026-11-29 起 audio/text 不再恒 501）
 - 任务/报告/能力/异议/统计/日志/密钥/登录共 12 条
 - GET /evidence/:task/:file 证据图代理
-- GET /healthz 网关自聚合
+- GET /healthz 网关自聚合（存活恒 200）
+- GET /readyz 就绪聚合（上游 /readyz；未就绪 503）
 
 转发规则：白名单头仅透传 Content-Type/Content-Length/X-Api-Key/Authorization/X-Request-Id；
 身份头（X-Tenant-Id/X-Api-Key-Id/X-DG-Quota-Consumed）由网关内部派生，客户端自填一律剥离（P0-0）；
 /internal 追加 X-Internal-Token；
 Flask 不可达 -> 502 {"code":503,"message":"detector_unavailable"}；超时 120s -> 504。
+多实例：DG_INSTANCES=N 时每副本令牌桶 = ceil(DG_RATE_PER_MIN/N)，总预算近似不变。
 
 ## 与方案 4.2 的差异
 

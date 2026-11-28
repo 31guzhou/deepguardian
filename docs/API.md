@@ -50,7 +50,8 @@
 | POST | /v1/keys/{id} | admin | 已实现（2026-11-29 补齐） | 更新 status/role/quota_month；非法值 400 |
 | DELETE | /v1/keys/{id} | admin | 已实现 | 置 status=disabled（不物理删除） |
 | POST | /v1/auth/login、/v1/auth/refresh | 无 | 已实现 | HS256 JWT，8 小时 |
-| GET | /healthz | 无 | 已实现 | 通道/存储/缓存/现行资产 |
+| GET | /healthz | 无 | 已实现 | 存活：通道/存储/缓存/现行资产/prod_checks；恒 200 |
+| GET | /readyz | 无 | 已实现（Phase B） | 就绪：store/cache/channels/资产/生产门禁；未就绪 503 |
 | GET | /evidence/{task_id}/{file} | 开发态公开/生产签名 | 已实现 | 六件套 PNG |
 
 ## 4. 内网接口（网关 → Flask，X-Internal-Token）
@@ -87,7 +88,7 @@
 | 429 | rate_limited | 每分钟超过限流 |
 | 500 | internal_error | 未捕获异常 |
 | 501 | not_implemented | PDF 导出（X-16）/自定义算法上传（X-09）；四模态已实现 |
-| 503 | detector_unavailable | 深度与传统两路均不可用 |
+| 503 | detector_unavailable | 深度与传统两路均不可用；/readyz 未就绪同样 503 |
 | 400 | path_traversal | 文件名含 .. 或路径分隔符 |
 
 ## 6.1 多模态响应差异（video/audio/text/deepfake）

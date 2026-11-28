@@ -5,7 +5,8 @@ import os
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-__all__ = ["Config", "load_config", "load_scenes", "DG_ROOT"]
+__all__ = ["Config", "load_config", "load_scenes", "DG_ROOT",
+           "instance_count", "requires_shared", "shared_store_error"]
 
 DG_ROOT = Path(__file__).resolve().parents[2]
 
@@ -143,6 +144,41 @@ class Config:
             _set_path(self._data, dotted, _coerce(raw))
         self._resolve_paths()
         return self
+
+
+def instance_count(cfg: Any) -> int:
+    """app.instances：本服务副本数语义（>=1）。"""
+    try:
+        value = int(cfg.get("app.instances", 1) or 1)
+    except (TypeError, ValueError):
+        value = 1
+    return max(1, value)
+
+
+def requires_shared(cfg: Any) -> bool:
+    """app.require_shared_store：auto=prod 必须共享存储；否则按 true/false。"""
+    raw = str(cfg.get("app.require_shared_store", "auto") or "auto").strip().lower()
+    if raw in ("auto", ""):
+        return str(cfg.get("app.env", "dev") or "dev").strip().lower() == "prod"
+    return raw in ("1", "true", "yes", "on")
+
+
+def shared_store_error(cfg: Any, cache: Any, repo: Any = None) -> Optional[str]:
+    """多实例且要求共享存储时校验驱动；返回错误说明（无问题返回 None）。"""
+    if instance_count(cfg) <= 1 or not requires_shared(cfg):
+        return None
+    problems = []
+    cache_driver = str(getattr(cache, "driver", "") or "unknown")
+    if cache_driver != "redis":
+        problems.append("cache.driver=%s" % cache_driver)
+    if repo is not None:
+        repo_driver = str(getattr(repo, "driver", "") or "unknown")
+        if repo_driver != "mysql":
+            problems.append("repo.driver=%s" % repo_driver)
+    if not problems:
+        return None
+    return "instances=%d 要求共享存储（app.require_shared_store=true），但 %s" % (
+        instance_count(cfg), "、".join(problems))
 
 
 def load_config(path: Optional[str] = None) -> Config:

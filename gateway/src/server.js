@@ -10,8 +10,11 @@ const proxy = require('./proxy');
 const limits = require('./limits');
 
 const startedAt = Date.now();
-// 进程内令牌桶：perMin=60、burst=20（方案 4.7 初值）
-const limiter = new limits.TokenBucketLimiter({ perMin: config.ratePerMin, burst: config.rateBurst });
+// 进程内令牌桶：多实例时按副本数折算（Phase B：ceil(perMin/instances)）
+const limiter = new limits.TokenBucketLimiter({
+  perMin: config.effectiveRatePerMin(config),
+  burst: config.effectiveBurst(config)
+});
 
 // CORS 允许的请求头与方法（前端 services/api.ts 只用这些）
 // 客户端只需鉴权与链路头；租户/配额等身份头由网关内部派生，不允许浏览器自填
@@ -114,6 +117,12 @@ async function handleRequest(req, res) {
     limits.sendJson(res, 200, health, { 'Cache-Control': 'no-store' });
     return;
   }
+  if (resolved.kind === 'ready') {
+    const ready = await buildReady();
+    const code = ready.status === 'ready' ? 200 : 503;
+    limits.sendJson(res, code, ready, { 'Cache-Control': 'no-store' });
+    return;
+  }
   if (resolved.kind === 'not_implemented') {
     limits.sendError(
       res,
@@ -128,7 +137,7 @@ async function handleRequest(req, res) {
   // 4) /v1 业务路径每 key 每分钟令牌桶（进程内；多实例不共享，Redis dg:rl 待核查）
   if (routes.isApiPath(path)) {
     const verdict = limiter.take(limits.clientKey(req.headers, req.socket && req.socket.remoteAddress));
-    res.setHeader('X-RateLimit-Limit', String(config.ratePerMin));
+    res.setHeader('X-RateLimit-Limit', String(config.effectiveRatePerMin(config)));
     if (!verdict.allowed) {
       limits.sendError(
         res,
@@ -178,6 +187,24 @@ async function handleRequest(req, res) {
   }
 }
 
+/** 就绪聚合（Phase B）：上游 /readyz 200 且 status=ready 才算 ready */
+async function buildReady() {
+  const upstream = await proxy.fetchJson(config.inferenceUrl + '/readyz', config.healthTimeoutMs);
+  const ready = Boolean(upstream.ok && upstream.json && upstream.json.status === 'ready');
+  return {
+    status: ready ? 'ready' : 'not_ready',
+    gateway: { port: config.port, uptime_ms: Date.now() - startedAt, version: config.version,
+               instances: config.instances },
+    inference: upstream.json || {
+      status: 'unreachable',
+      reachable: false,
+      upstream_url: config.inferenceUrl + '/readyz',
+      upstream_http_status: upstream.status || null,
+      error: upstream.error || null
+    }
+  };
+}
+
 /** 创建 http.Server（不自动 listen，便于测试与复用） */
 function createServer() {
   return http.createServer((req, res) => {
@@ -223,4 +250,4 @@ if (require.main === module) {
   start();
 }
 
-module.exports = { createServer, start, buildHealth };
+module.exports = { createServer, start, buildHealth, buildReady };

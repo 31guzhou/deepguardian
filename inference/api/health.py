@@ -1,21 +1,26 @@
-"""健康检查（P0）：聚合深度/传统/存储/缓存/现行资产。"""
+"""健康检查（P0）：/healthz 存活聚合，/readyz 就绪判定。
+
+- /healthz 恒 200（status/degraded 在体里区分，health_strict 不再改 HTTP 码），供网关聚合与联调；
+- /readyz 检查 store/cache/channels/资产/生产门禁，任一失败返回 503，供容器 healthcheck 与摘流。
+"""
 from __future__ import annotations
 
-from flask import Blueprint, jsonify
+from typing import Any, Dict, List
+
+from flask import Blueprint, current_app, jsonify
 
 __all__ = ["health_bp"]
 
 health_bp = Blueprint("health", __name__)
 
 
-@health_bp.route("/healthz")
-def healthz():
-    from flask import current_app
+def _flag(value: Any) -> bool:
+    return str(value).strip().lower() in ("1", "true", "yes", "on")
 
-    cfg = current_app.config["DG_CFG"]
-    repo = current_app.config["DG_REPO"]
-    cache = current_app.config["DG_CACHE"]
-    report = {"status": "ok", "checks": {}, "version": "1.0.0"}
+
+def _collect(cfg: Any, repo: Any, cache: Any) -> Dict[str, Any]:
+    """聚合通道/存储/缓存/资产/生产门禁状态（healthz 与 readyz 共用）。"""
+    report: Dict[str, Any] = {"status": "ok", "checks": {}, "version": "1.0.0"}
     degraded = False
     try:
         from ..channels import registry
@@ -73,8 +78,51 @@ def healthz():
 
     report["degraded"] = degraded
     report["status"] = "degraded" if degraded else "ok"
-    strict = bool(cfg.get("app.health_strict", False))
-    report["strict"] = strict
-    # 默认 200（联调/网关按 status 加权）；app.health_strict=true 时降级返回 503（3.1.4）
-    code = 503 if (degraded and strict) else 200
-    return jsonify(report), code
+    report["strict"] = bool(cfg.get("app.health_strict", False))
+    return report
+
+
+def _assets_required(cfg: Any) -> bool:
+    """深度通道走真实后端时才要求权重资产；stub 联调不阻塞就绪。"""
+    backend = str(cfg.get("deep.backend", "auto") or "auto").lower()
+    return not (backend == "stub" or _flag(cfg.get("deep.allow_stub", False)))
+
+
+@health_bp.route("/healthz")
+def healthz():
+    cfg = current_app.config["DG_CFG"]
+    report = _collect(cfg, current_app.config["DG_REPO"], current_app.config["DG_CACHE"])
+    # 存活探针恒 200：降级只体现在 status/degraded；严格判定交给 /readyz
+    return jsonify(report), 200
+
+
+@health_bp.route("/readyz")
+def readyz():
+    cfg = current_app.config["DG_CFG"]
+    report = _collect(cfg, current_app.config["DG_REPO"], current_app.config["DG_CACHE"])
+    checks = report.get("checks") or {}
+    failures: List[str] = []
+    if not (checks.get("store") or {}).get("ok", True):
+        failures.append("store")
+    cache_check = checks.get("cache") or {}
+    if not cache_check.get("ok", True):
+        # 开发态内存兜底（driver=memory）不算未就绪；多实例要求共享存储时必须 Redis 正常
+        from ..dgcommon.config import requires_shared
+
+        if str(cache_check.get("driver") or "") != "memory" or requires_shared(cfg):
+            failures.append("cache")
+    if not (checks.get("channels") or {}).get("any_available", False):
+        failures.append("channels")
+    prod = report.get("prod_checks") or {}
+    if not prod.get("ok", True):
+        failures.append("prod_checks")
+    if _assets_required(cfg) and not (checks.get("legacy_assets") or {}).get("ok", False):
+        failures.append("legacy_assets")
+    body = {
+        "status": "ready" if not failures else "not_ready",
+        "checks": failures,
+        "degraded": bool(report.get("degraded")),
+        "env": prod.get("env", "dev"),
+        "version": report.get("version"),
+    }
+    return jsonify(body), 200 if not failures else 503

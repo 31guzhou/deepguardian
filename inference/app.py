@@ -32,6 +32,18 @@ def _ensure_dirs(cfg: Any) -> None:
             os.makedirs(path, exist_ok=True)
 
 
+def _assert_shared_store(cfg: Any, repo: Any, cache: Any) -> None:
+    """多实例语义（Phase B）：要求共享存储时，内存驱动直接拒绝启动；否则告警。"""
+    from .dgcommon.config import instance_count, requires_shared, shared_store_error
+
+    error = shared_store_error(cfg, cache, repo)
+    if error:
+        raise RuntimeError(error + "；多实例下 Redis/MySQL 必须可用（app.require_shared_store=false 可显式豁免）")
+    if instance_count(cfg) > 1 and not requires_shared(cfg):
+        _log.warning("app.instances=%d 但 require_shared_store=false：限流/配额/队列为进程内状态，"
+                     "多副本会按副本数放大预算", instance_count(cfg))
+
+
 def _bootstrap(repo: Any, cfg: Any) -> None:
     """开发用默认租户与密钥（幂等）；生产由 init_db / 管理台创建。"""
     try:
@@ -70,6 +82,7 @@ def create_app(cfg: Any = None, repo: Any = None, cache: Any = None) -> Flask:
         cache = get_cache(cfg)
     app.config["DG_REPO"] = repo
     app.config["DG_CACHE"] = cache
+    _assert_shared_store(cfg, repo, cache)
     _bootstrap(repo, cfg)
 
     register_blueprints(app)
@@ -86,6 +99,9 @@ def create_app(cfg: Any = None, repo: Any = None, cache: Any = None) -> Flask:
         started = g.get("dg_start")
         if started is not None:
             response.headers["X-DG-Ms"] = str(int((time.perf_counter() - started) * 1000))
+        degraded = g.get("dg_degraded")
+        if degraded:
+            response.headers["X-DG-Degraded"] = str(degraded)
         response.headers["X-Request-Id"] = request.headers.get("X-Request-Id") or new_request_id()
         return response
 
@@ -106,7 +122,7 @@ def _register_cors(app: Flask, cfg: Any) -> None:
             response.headers["Access-Control-Allow-Headers"] = (
                 "Content-Type, X-Api-Key, Authorization, X-Request-Id"
             )
-            response.headers["Access-Control-Expose-Headers"] = "X-DG-Ms, X-DG-Backend, X-Request-Id"
+            response.headers["Access-Control-Expose-Headers"] = "X-DG-Ms, X-DG-Backend, X-DG-Degraded, X-Request-Id"
         return response
 
     # Flask 对 OPTIONS 自动返回 Allow；CORS 头由上面的 after_request 补齐。

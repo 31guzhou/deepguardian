@@ -9,7 +9,8 @@ from ..dgcommon.errors import DGError
 from ..dgcommon.logging import get_logger
 from ..dgcommon.response import new_request_id
 
-__all__ = ["cfg", "repo", "cache", "authenticate", "require_internal", "audit", "request_id", "client_ip"]
+__all__ = ["cfg", "repo", "cache", "authenticate", "require_internal", "audit", "request_id",
+           "client_ip", "mark_degraded"]
 
 _log = get_logger("api")
 
@@ -53,11 +54,17 @@ def _consume_quota(ctx: Any) -> None:
     try:
         from ..auth.quota import check_and_incr
 
-        check_and_incr(cache(), repo(), ctx, cfg())
+        mark_degraded(check_and_incr(cache(), repo(), ctx, cfg()))
     except DGError:
         raise
     except Exception as exc:  # noqa: BLE001
         _log.warning("quota check failed (fail-open): %s", exc)
+
+
+def mark_degraded(result: Any) -> None:
+    """把配额/限流降级原因挂到 g，由 app.after_request 回写 X-DG-Degraded。"""
+    if isinstance(result, dict) and result.get("degraded"):
+        g.dg_degraded = str(result["degraded"])
 
 
 def authenticate(require_key: bool = True):
