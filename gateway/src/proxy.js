@@ -9,15 +9,14 @@ const { URL } = require('url');
 const limits = require('./limits');
 
 // 允许透传给 Flask 的请求头白名单（方案 4.7：X-Api-Key 由 Flask 单点鉴权）
+// 身份头（X-Tenant-Id / X-Api-Key-Id / X-DG-Quota-Consumed）只能由网关内部注入，
+// 客户端自填值一律不透传，否则 Flask /internal 会把伪造租户当成已认证身份（P0-0）。
 const FORWARD_HEADERS = Object.freeze([
   'content-type',
   'content-length',
   'x-api-key',
   'authorization',
-  'x-request-id',
-  'x-tenant-id',
-  'x-api-key-id',
-  'x-dg-quota-consumed'
+  'x-request-id'
 ]);
 
 // 逐跳头不可回传（RFC 7230 §6.1）

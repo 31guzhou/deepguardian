@@ -177,7 +177,10 @@ tests/test_traditional.py
 ### 4.13 gateway  [E]
     Express 4 + multer 暂存 + http-proxy 转发；端口 8080；对 /upload_pro 等旧路由直通；
     网关只做体积上限（413）、路径穿越（400）、每 key 令牌桶（429）与代理转发；
-    api_key/JWT 校验与月度配额在 Flask 单点执行（deps.authenticate/quota），避免双份扣减；/evidence 走静态代理；
+    api_key/JWT 校验与月度配额在 Flask 单点执行（deps.authenticate/quota），避免双份扣减；
+    身份边界（P0-0）：转发白名单仅 Content-Type/Content-Length/X-Api-Key/Authorization/X-Request-Id；
+    X-Tenant-Id/X-Api-Key-Id/X-DG-Quota-Consumed 只能由网关内部派生，客户端自填一律剥离；
+    Flask /internal 一律就地认证，若仍带 X-Tenant-Id 必须与认证租户一致（否则 403）；/evidence 走静态代理；
     包内 npm test 用 node --test（node 24 自带），不依赖外网安装依赖时仍要能
     "node --check" 全部源码通过。
 

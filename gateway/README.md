@@ -35,8 +35,9 @@
 - GET /evidence/:task/:file 证据图代理
 - GET /healthz 网关自聚合
 
-转发规则：白名单头透传（Content-Type/Content-Length/X-Api-Key/Authorization/X-Request-Id/
-X-Tenant-Id/X-Api-Key-Id/X-DG-Quota-Consumed）；/internal 追加 X-Internal-Token；
+转发规则：白名单头仅透传 Content-Type/Content-Length/X-Api-Key/Authorization/X-Request-Id；
+身份头（X-Tenant-Id/X-Api-Key-Id/X-DG-Quota-Consumed）由网关内部派生，客户端自填一律剥离（P0-0）；
+/internal 追加 X-Internal-Token；
 Flask 不可达 -> 502 {"code":503,"message":"detector_unavailable"}；超时 120s -> 504。
 
 ## 与方案 4.2 的差异

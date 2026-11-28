@@ -95,6 +95,13 @@ if ad.get("report_id"):
 s, b, _ = req("POST", "/v1/detect/image", b"x", {"Content-Type": "multipart/form-data; boundary=x"})
 check("无 key 401", s == 401, s)
 
+# ---- P0-0 旁路回归：只带 X-Tenant-Id 不得通过鉴权 ----
+body, ct = multipart({}, {"file": ("bypass.png", png, "image/png")})
+s, b, _ = req("POST", "/v1/detect/image", body, {"X-Tenant-Id": "00000000-0000-0000-0000-000000000001"}, ct)
+check("仅 X-Tenant-Id 401（P0-0 旁路已封）", s == 401, s)
+s, b, _ = req("GET", "/v1/task/not-exist", headers={"X-Tenant-Id": "00000000-0000-0000-0000-000000000001"})
+check("仅 X-Tenant-Id 查任务 401（P0-0）", s == 401, s)
+
 body, ct = multipart({"type": "image"}, {"file": ("legacy.png", png, "image/png")})
 s, b, hdr = req("POST", "/upload", body, None, ct)
 up = json.loads(b) if b else {}

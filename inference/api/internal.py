@@ -49,19 +49,21 @@ def detect_image():
 
 
 def _ctx():
-    """内网调用身份：优先信任网关解析后的 X-Tenant-Id；网关未解析时在 Flask 就地认证。
+    """内网调用身份：一律就地认证，不再信任任何客户端身份头（P0-0）。
 
-    本实现的鉴权/配额单点在 Flask（CONTRACT 4.7 偏差说明），因此网关可只透传
-    X-Api-Key，由这里完成 key/JWT 校验并计配额，避免两处扣减。
+    网关只透传 X-Api-Key / Authorization；若请求仍带 X-Tenant-Id，必须与认证
+    结果一致，否则 403（纵深防御，防止直连 8081 时伪造租户）。配额单点在 Flask。
     """
-    tenant = request.headers.get("X-Tenant-Id")
-    if tenant:
-        return {"tenant_id": tenant, "api_key_id": request.headers.get("X-Api-Key-Id") or None}
-    from ..auth.guard import authenticate as _authenticate
+    ctx = deps.authenticate(require_key=True)
+    claimed = (request.headers.get("X-Tenant-Id") or "").strip()
+    if claimed and claimed != str(ctx.tenant_id):
+        raise DGError(
+            "forbidden",
+            "租户头与认证结果不一致",
+            details={"claimed_tenant": claimed},
+        )
     from ..auth.quota import check_and_incr
 
-    ctx = _authenticate(request.headers, deps.repo(), deps.cfg(), require_key=True)
-    g.dg_ctx = ctx
     check_and_incr(deps.cache(), deps.repo(), ctx, deps.cfg())
     return {"tenant_id": ctx.tenant_id, "api_key_id": ctx.api_key_id}
 

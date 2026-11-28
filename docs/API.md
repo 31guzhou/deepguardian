@@ -65,7 +65,8 @@
 - 角色序 viewer < editor < admin：viewer 只能读，editor 可检测，admin 可管密钥/看统计。
 - 配额：api_key.quota_month（默认 10000），超限 429 + Retry-After。
 - 限流：每 key 每分钟 60 次（可配），超限 429。
-- 网关已计配额时带 X-DG-Quota-Consumed: 1，Flask 跳过二次计数。
+- 客户端身份头（X-Tenant-Id/X-Api-Key-Id）不参与鉴权：网关剥离，租户只由 key/JWT 验签结果派生；
+  `X-DG-Quota-Consumed: 1` 只在带合法 X-Internal-Token 的内部调用中被承认（P0-0）。
 
 ## 6. 错误码（15 个符号名）
 

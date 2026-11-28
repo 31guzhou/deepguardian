@@ -14,8 +14,8 @@ const startedAt = Date.now();
 const limiter = new limits.TokenBucketLimiter({ perMin: config.ratePerMin, burst: config.rateBurst });
 
 // CORS 允许的请求头与方法（前端 services/api.ts 只用这些）
-const ALLOW_HEADERS =
-  'Content-Type, X-Api-Key, Authorization, X-Request-Id, X-Tenant-Id, X-Api-Key-Id, X-DG-Quota-Consumed';
+// 客户端只需鉴权与链路头；租户/配额等身份头由网关内部派生，不允许浏览器自填
+const ALLOW_HEADERS = 'Content-Type, X-Api-Key, Authorization, X-Request-Id';
 const ALLOW_METHODS = 'GET, POST, DELETE, OPTIONS';
 
 /** 按白名单回 CORS 头；预检请求统一 204（origin 不在白名单时不回 ACAO，由浏览器拦截） */

@@ -13,8 +13,8 @@ const proxy = require('./proxy');
 const limits = require('./limits');
 
 const startedAt = Date.now();
-const ALLOW_HEADERS =
-  'Content-Type, X-Api-Key, Authorization, X-Request-Id, X-Tenant-Id, X-Api-Key-Id, X-DG-Quota-Consumed';
+// 客户端只需鉴权与链路头；租户/配额等身份头由网关内部派生，不允许浏览器自填
+const ALLOW_HEADERS = 'Content-Type, X-Api-Key, Authorization, X-Request-Id';
 const ALLOW_METHODS = 'GET, POST, DELETE, OPTIONS';
 
 /** CORS + 预检 204（白名单来自 DG_CORS_ORIGINS） */

@@ -34,11 +34,21 @@ def client_ip() -> str:
     return request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[0].strip()
 
 
+def _internal_token_matches() -> bool:
+    """X-Internal-Token 是否匹配当前配置（空期望值表示未配置，一律不匹配）。"""
+    expected = str(cfg().get("app.internal_token", ""))
+    return bool(expected) and request.headers.get("X-Internal-Token", "") == expected
+
+
 def _consume_quota(ctx: Any) -> None:
-    """4.7 节：每个检测 POST 计 1 次配额；网关已计过时看 X-DG-Quota-Consumed 跳过。"""
+    """4.7 节：每个检测 POST 计 1 次配额。
+
+    只有带合法 X-Internal-Token 的网关内部调用才承认 X-DG-Quota-Consumed
+    （网关已计数）；公开直连请求伪造该头不能跳过配额（P0-0）。
+    """
     if request.method != "POST" or not request.path.startswith("/v1/detect/"):
         return
-    if request.headers.get("X-DG-Quota-Consumed") in ("1", "true"):
+    if request.headers.get("X-DG-Quota-Consumed") in ("1", "true") and _internal_token_matches():
         return
     try:
         from ..auth.quota import check_and_incr
@@ -61,9 +71,7 @@ def authenticate(require_key: bool = True):
 
 
 def require_internal() -> None:
-    token = request.headers.get("X-Internal-Token", "")
-    expected = str(cfg().get("app.internal_token", ""))
-    if not expected or token != expected:
+    if not _internal_token_matches():
         raise DGError("unauthorized", "内部令牌缺失或不匹配")
 
 
