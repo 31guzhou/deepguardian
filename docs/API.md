@@ -101,6 +101,21 @@
 - 请求字段：video/audio/deepfake 用 multipart `file`（+video 可选 `scene`）；text 用 JSON `{"text","scene?"}`；
 - 报告可 `GET /v1/report/{report_id}?format=json|html`，任务可 `GET /v1/task/{task_id}` 取回。
 
+## 6.2 CRAF 统一通道的附加字段（2026-11-29 起，向后兼容）
+
+`craf.enabled=true` 且传统后端为 cv2 时，单图响应**新增**（旧字段一个不改）：
+
+- `metrics.craf_mode`：`unified` | `legacy`（后者=今日两通路，行为不变）
+- `metrics.craf_sources`：参与仲裁的源 `["dense","sparse","block"]` 的子集
+- `metrics.craf_source_scores`：`{源: 证据分}`
+- `metrics.craf_plan`：路由快照 `{kernels, dense, upscale, blocks, filters, weights_hint, reasons[{rule,why}]}`
+- `craf`：`{plan, quality, sources, source_scores, sparse, dense, block, kernels[], evidence_graph{nodes,edges}}`
+  - `quality`：编码史先验 `{q1[15], qf_est, double_compressed, blockiness, confidence, status}`
+  - `kernels[]`：每个跑过的稀疏内核 `{kernel_id, status, pair_count, cluster_count, params_used, notes, timings}`（**含实参快照，可复现**）
+  - `evidence_graph.nodes[]`：`{id, kind(quality|routing|kernel|evidence|verdict), label, value, source}`；`edges[]`：`{from,to,why}`
+
+> 三通道证据源、条件项 Q 与 N 源仲裁的语义见 `docs/CRAF_DESIGN.md`；示例数值仍为示例，不是实测。
+
 ## 7. 单图响应示例（字段即契约，数值为示例）
 
     {
