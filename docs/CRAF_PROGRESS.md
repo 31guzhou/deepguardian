@@ -31,6 +31,7 @@
 | T13 | 可控合成集生成器 `bench/synth_gen.py` | 进行中（子代理 bench-synthb） | `bench/synth_gen.py` | `python -m unittest bench.tests.test_synth_gen` | 子代理若失败：按 CRAF_DESIGN §7.1 表重写，先落 manifest 与确定性再做维度覆盖 |
 | T14 | 消融执行器 `bench/ablation.py` | 进行中（同上） | `bench/ablation.py` | 同上 | 构件×条件×指标按 §7.2；未落地模块写 nan+note，不抛 |
 | T15 | CAPABILITIES 三态收口（K6/K2 行） | 未开始 | `docs/CAPABILITIES.md`、`scripts/audit_capabilities.py` | `python scripts/audit_capabilities.py` | T8/T6 已落地 → K2/K6 行可改 experimental（K6 需单测+实跑后再改） |
+| T17 | 性能预算实测（1080p/4K，UFE ≤8s） | 已完成 | `var/perf_budget.py`（开发期脚本） | `python var/perf_budget.py`：1080p 1.26s / 4K 2.85s（unified，deep 关） | 4K 上 K6 占 1.33s，可后续降采样估计 Q |
 | T16 | 全量回归 + 提交 | 进行中 | — | `python -m unittest discover -s inference/tests -t .`（325 OK, skip 4）、`-s bench/tests`（15 OK, skip 3） | 每次提交前跑这三条 + audit + check_docs |
 
 ## 3. 最近验证基线（改动后必须重新跑并更新本行）
@@ -44,6 +45,8 @@
 | CRAF 4 图 | `python bench/eval_craf_kernels.py` | K1 0.089/0.195/0.023/0.000；all4 0.089/0.195/0.220/0.010 |
 
 ## 4. 已知缺陷 / 风险（复核时优先看）
+
+- **B6** 前端证据图谱视图未做：`evidence_graph`（nodes/edges）已在 API 产出，前端仍只显示六件套+框；加一个图谱视图属后续（不改上传与结果主流程）。
 
 - **B1** K5 适用边界：复制位移 < `dense.post.min_dist`(50px) 或块数过少时不报（论文阈值决定，非 bug）；工作图只缩不放。
 - **B2** K3 密集点性能：4800 点约 3.2s，超 2s 预算（未做加速路径）。

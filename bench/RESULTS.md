@@ -98,4 +98,21 @@ python bench/synthetic.py --config config/config.yaml --out bench/results --limi
 - Q 门控：`quality.min_confidence` 0.5→0.4（**重标**，非放宽）：confidence 是本项目自定显著度公式，JPEG90 实测 0.45~0.48
   而 qf 准确（88~91）；0.5 会让 Q 永远不可用、自适应调制形同虚设。该值仍标"待标定"。
 
+### 2026-11-29 CRAF 性能预算实测（deep 关闭，隔离传统/块级/稠密侧）
+
+- 脚本：`D:/DG/var/perf_budget.py`；图：程序化合成（含平移复制区），JPEG QF=88
+- 结果（单图墙钟，CPU；无 GPU 深度通道）：
+
+| 分辨率 | 模式 | total | 其中 blocks | 其中 CRAF 通道 | 其中仲裁 |
+|---|---|---|---|---|---|
+| 1920×1080 | unified | 1262 ms | 510 ms | 1177 ms | 48 ms |
+| 1920×1080 | legacy | 559 ms | — | — | 21 ms |
+| 3840×2160 | unified | 2848 ms | 1332 ms | 2494 ms | 305 ms |
+| 3840×2160 | legacy | 1273 ms | — | — | 90 ms |
+
+- 口径：unified 比 legacy 慢，主要成本是 **K6 块级 Q 估计**（1080p 0.51s / 4K 1.33s）与四内核并集；
+  仍在 CRAF §7.3 的 UFE ≤ 8s（CPU）预算内；深度通道（GPU ~0.5s）另计。
+- 待优化项（不进本次范围）：Q1 搜索对块数线性增长，4K 上可先降采样估计 Q 再回投（需标定，属性能优化）。
+
+
 
