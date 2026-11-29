@@ -5,13 +5,20 @@
 1) 灰度、去均值、加 Hann 窗后 FFT；
 2) log 幅度，**挖掉中心低频与十字轴**（有窗也会残留能量堆积）；
 3) 径向平均成 1 维谱；
-4) 减滑动中值取残差谱，用稳健尺度（MAD）归一，取最大残差作峰值显著性；
-5) 显著性经"1 → 0、peak_sigma → 1"的线性映射到 [0,1]。
+4) 减滑动中值取残差谱，取高于平滑趋势的最大残差作峰值；
+5) 峰值按 `peak_k` 线性映射到 [0,1]。
 
-边界（必须写进报告）：
-- **只对 GAN/上采样类生成器成立**；扩散模型逐步去噪、谱更接近自然图像，本判据预期无效（AUC≈0.5）；
-- 强重压缩/缩放会抹掉周期峰 → 假阴性；
-- `radial_bins` / `peak_sigma` 全部自定，M2 标定前不得对外报指标。
+**单向判据**（实测决定）：峰值只证明"有 GAN 式周期"，低分**不代表真实**。真图 2100 张里
+q90=q95=0（95% 的分数恰好为 0），扩散模型（Midjourney/Wukong/SD15）同样是 0，GAN
+（BigGAN 1.000 / VQDM 0.844 / ADM 0.803 / GLIDE 0.684）才是高分。所以：
+- 高分 → "存在上采样周期伪影"（唯一的肯定结论）；
+- 低分 → `meta.abstained=True`，即"本判据无意见"，不得读成"真实"；
+- `peak_k=0.15` 是按实测分的尺度定的（真图 q99=0.009，GAN 假 q50=0.04–0.34）：
+  旧值 1.0 把所有样本压到 0–0.48，导致阈值指标全废（F1@0.5=0）。
+- 按生成器分表（GAN 一表 / 扩散不适用）只对**评测报告**有意义，运行期不知道生成器族，
+  所以不做运行期分表；报告里显式标注"对扩散模型无效"。
+
+边界：强重压缩/缩放会抹掉周期峰 → 假阴性；`radial_bins` / `peak_k` 自定，标定表只覆盖 GAN 类。
 """
 from __future__ import annotations
 
@@ -57,8 +64,10 @@ def analyze(image_bgr: np.ndarray, cfg: Any = None) -> PredicateOut:
     start = max(2, pn.size // 8)      # 跳过低频段：那里是内容与掩模边缘的斜坡，不是周期峰
     peak = float(resid[start:].max()) if resid.size > start + 2 else 0.0
 
-    k = float(_get(cfg, "generated.predicates.spectral.peak_k", 0.5))
+    k = float(_get(cfg, "generated.predicates.spectral.peak_k", 0.15))
     score = clip01(peak / max(k, 1e-6))
+    # 单向：低分 = 本判据无意见（真图 95% 落在 0；扩散模型同样 0），不得读成"真实"
+    abstained = score <= 0.0
     return PredicateOut(
         name="spectral",
         score_raw=score,
@@ -67,6 +76,8 @@ def analyze(image_bgr: np.ndarray, cfg: Any = None) -> PredicateOut:
         density=1.0,
         applicable_to=APPLICABLE_TO,
         calibrated=False,
-        meta={"peak_rel": round(peak, 6), "k": k, "radial_bins": int(prof.size)},
-        notes=["频谱周期指纹；仅对 GAN/上采样类生成器预期有效，扩散模型预期无效（判据衰减）"],
+        meta={"peak_rel": round(peak, 6), "k": k, "radial_bins": int(prof.size),
+              "one_sided": True, "family": "gan_upsampling", "abstained": abstained},
+        notes=["频谱周期指纹：高分=存在 GAN 上采样周期伪影；低分=本判据无意见（不等于真实）；"
+               "实测对 GAN 有效、对扩散模型无效（Midjourney/Wukong/SD15 AUC≈0）"],
     )
