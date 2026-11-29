@@ -46,8 +46,8 @@ PREDICATES: Dict[str, Dict[str, str]] = {
     "recon_error": {
         "module": "recon_error",
         "applicable_to": "generated_image",
-        "label": "M3 · 重建误差（AEROBLADE/DIRE 类，需权重与 GPU）",
-        "status": "planned",
+        "label": "M3 · 重建误差（代理版已落地：JPEG 往返 PSNR；真 AE/DIRE 需权重）",
+        "status": "implemented",
     },
 }
 
