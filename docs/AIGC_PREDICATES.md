@@ -31,7 +31,7 @@
 | 名 | 级别 | 针对 | 适用范围 | 预期（单判据 AUC） | 边界 |
 |---|---|---|---|---|---|
 | `compress_history` | L1 | 真实成像链路的多级压缩 vs 整幅生成的干净单次压缩 | any | 0.65–0.75 | 与 K6 块通道同源，须去相关 |
-| `spectral` | L2 | GAN 上采样棋盘伪影（径向平均谱周期峰） | generated_image | GAN 0.70–0.85 | **对扩散模型预期无效（≈0.5），负结果要如实报** |
+| `spectral` | L2 | GAN 上采样棋盘伪影（径向平均谱周期峰）；**单向判据**：低分=无意见 | generated_image | GAN 0.68–1.00 | 实测对扩散模型**完全反向**（Midjourney/Wukong 0.000，SD15 0.013），见 §12 |
 | `noise` | L2/L3 | 噪声场与内容解耦（NPR-lite：高通残差局部方差的邻域一致性） | any | 0.60–0.72 | 重压缩转发后退化 |
 | `layout` | L3 | 整页替换 / 贴结论行 / 改金额（表格线周期、行高列宽方差、笔画宽度） | document | 0.75–0.88 | 只对版式材料成立 |
 | `recon_error` | L2′ | 重建误差（AEROBLADE/DIRE 类） | generated_image | 0.85+ | 需权重与 GPU；M3，默认关 |
@@ -239,3 +239,61 @@ FPR@5% 阈值（自建集 real 池）：compress_history 0.707、spectral 0.010�
 - 可对外：**分组 AUC 与"判据衰减"结论**（两个独立样本上一致，7 个生成器），但必须附样本量与"7/8 生成器"说明；
 - 不可对外：任何阈值型指标（准确率/漏判率/误报率）——判据仍全部 `report_only`，未进融合；
 - `layout` 属文档判据，自然图像评测中恒为 n/a（材料门控，非缺失）。
+
+---
+
+## 12. `spectral` 处置定稿：保留，但改成**单向 GAN 判据**（2026-11-30）
+
+三个候选里，①"删掉"会丢掉唯一在 GAN 上打满的信号（BigGAN 1.000）；②"按生成器分表"运行期不可行——推断时不知道生成器族。所以取 ③ 的具体化：**单向 + 显式弃权**。
+
+### 12.1 依据：原始分数的分位数（150/类，2100 行，numpy 直方统计）
+
+| 组 | q50 | q90 | q95 | q99 | max |
+|---|---|---|---|---|---|
+| 真实（1050） | 0.000 | 0.000 | 0.000 | 0.009 | 0.065 |
+| GAN 假（ADM） | 0.046 | 0.113 | — | 0.167 | — |
+| GAN 假（BigGAN） | 0.343 | 0.416 | — | 0.478 | — |
+| GAN 假（GLIDE） | 0.040 | 0.128 | — | 0.188 | — |
+| GAN 假（VQDM） | 0.064 | 0.127 | — | 0.176 | — |
+| 扩散假（Midjourney / Wukong） | 0.000 | 0.000 | — | 0.000 | 0.000 |
+| 扩散假（SD15） | 0.000 | 0.000 | — | 0.015 | — |
+
+- 真实图像 **95% 的分数恰好为 0**（真图的谱峰低于平滑趋势，残差为负 → 被截到 0）
+- GAN 假分数整体抬高（0.01–0.48），扩散假与真图同样落在 0
+- 后果：**任何两阈值都不可用**（阈值取真图 q95 = 0 → 所有真图算阳性）；而**排序判别**（AUC）对 GAN 完美
+- 这正是 §11 里"阈值型指标不可对外"的根因：不是分数没信息，是**截断把两侧压在同一格**
+
+### 12.2 改动（本次）
+
+| 项 | 旧 | 新 | 理由 |
+|---|---|---|---|
+| `generated.predicates.spectral.peak_k` | 1.0 | **0.15** | 实测尺度（真图 q99=0.009，GAN 假 q50=0.04–0.34）；旧值把全体压到 0–0.48 导致 F1@0.5=0 |
+| `meta.one_sided` / `meta.family` | — | `True` / `gan_upsampling` | 报告能读到"这是单向判据" |
+| `meta.abstained` | — | 分数为 0 时 `True` | 低分=**本判据无意见**，不得读成"真实" |
+| `notes` | "对扩散预期无效" | "实测对 GAN 有效、对扩散无效（AUC≈0）" | 结论已实测，不是预期 |
+
+不改的：仍 `report_only`（`fuse_weight: null`）、`applicable_to=generated_image`、材料门控不变、不参与融合。
+
+### 12.3 结论口径
+
+- 可以说："频谱判据能识别 GAN 上采样周期伪影（BigGAN 1.000 / VQDM 0.844 / ADM 0.803 / GLIDE 0.684），对扩散模型无效"
+- 不可以说："低频谱分 ⇒ 图像真实"（真图与扩散假同为 0，该判据没有否定能力）
+- 标定表 `calib/genimage/spectral.json` 真样本 q90 仍为 0：**它的位置只用于报告分位，不用于定阈**
+
+---
+
+## 13. M3 `/v1/detect/aigc` 端点（已落地）
+
+| 项 | 内容 |
+|---|---|
+| 路由 | `POST /v1/detect/aigc`（`inference/api/v1.py::detect_aigc`） |
+| 鉴权 | 与其它 v1 路由一致（`X-Api-Key`），无 key → 401；审计记 200 |
+| 入参 | `file` / `files`（多文件，上限 `api.max_batch_files`）；`material` = `auto`/`natural`/`document`（`auto` 缺省时由 `scene` 映射，`financial`/`ticket`→document）；`scene` |
+| 出参 | `enabled` / `report_only: true` / `material` / `capabilities`（逐判据状态）/ `images[{filename, material, elapsed_ms, timings, evidence[]}]` / `note` |
+| 证据字段 | 复用 `PredicateOut.to_dict()`（`score_raw` / `score_p` / `status` / `meta` / `notes`） |
+| **不给结论** | 响应无 `verdict` / `is_generated` 字段（测试有断言）；不建任务、不存证、不走 CRAF/仲裁 |
+| 关闭时 | `generated.enabled=false` → **200 + `enabled: false` + 空证据**，不报错（与"默认关闭"的设计一致） |
+| 错误 | 未上传 400；扩展名不支持 → `unsupported_media`；`material=video` 之类 400；图片解码失败 400 |
+| 测试 | `inference/tests/test_aigc_endpoint.py` 7 项（关闭态/证据无结论/单向标记/材料门控/scene 映射/非法 material/鉴权） |
+
+**为什么不做成"独立判别端点"**：一旦它自己给结论，就得自带阈值——而五判据全部 `report_only`、无标定阈值，给了就是伪指标。所以这个端点只回答"这几个判据看到了什么"，结论仍留在 `/detect/image` 的仲裁链里。
