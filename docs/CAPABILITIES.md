@@ -30,7 +30,7 @@
 | CRAF 路由 R0-R8 / 条件项 Q 门控 | **experimental** | `orchestrator/routing.py`；Q 不可信时 R2-R8 全部不生效 | RoutingPlan | test_craf_routing（9 项） | experimental（Q 已由 K6 产出，R7/R8 实测可触发；阈值待标定） |
 | K2 对侧约束密度聚类（MP-DBSCAN，CRAF K2，P5） | **experimental** | `kernels/mpdbscan.py`（plan 可达） | KernelResult | test_k2_mpdbscan（3 项） | experimental（进主流程；4 图拼接样例把 K1 的 0.023 抬到并集 0.220，无统计效力） |
 | K6 块级通道 + 条件项 Q（P4） | **experimental** | `inference/channels/blocks/channel.analyze` + `dgcommon/quality.estimate_dct_prior`（主流程 blocks.enabled=true 时进块级源） | BlockEvidence / QualityPrior | test_blocks（13 项）/ test_quality（9 项）；JPEG90 → qf 91.1 | experimental（Q 已可触发路由 R7/R8；阈值未标定、confidence 口径待重标） |
-| AIGC 五级流水 | **unsupported** | 0 代码；deepfake 仅 `skin_face_forensics` 基线取证 | — | — | unsupported（同上；五级流水未实现） |
+| AIGC/整幅生成判据族（L1–L5，G1–G5） | **experimental** | `inference/channels/generated/*`（5 判据，纯 numpy）；`arbiter/nsource` 的 `gen:*` 源通路；`agents/av_sync`（L4-lite） | PredicateOut / SourceEvidence(kind=gen:*) | test_generated_contract（9）/ test_generated_predicates（11）/ test_generated_wiring（7）/ test_av_sync（8） | experimental（判据全部 `fuse_weight: null`=report_only；仅自建合成集 n=240 上有分组 AUC，**无真实分布标定**；L4-model、真 AE/DIRE 未做） |
 | 业务域判别（业务材料验证集） | **unsupported** | 0 代码；`scene` 是请求参数不是判别结果 | — | — | unsupported（96.1%/Kappa 0.86 无代码与数据产出路径） |
 | PDF 导出 | **unsupported** | 返回 501 not_implemented（X-16） | — | test_api_compat | unsupported |
 | 自定义算法上传 | **unsupported** | 返回 501（X-09） | — | test_api_compat | unsupported |
