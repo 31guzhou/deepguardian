@@ -39,6 +39,19 @@ def shards() -> list[Path]:
     return sorted(RAW.glob("validation-*.parquet"))
 
 
+def available_generators(paths: list[Path]) -> dict:
+    """只读 generator 列，返回本批分片里真实存在的生成器 {id: name}。"""
+    seen = set()
+    for path in paths:
+        try:
+            tbl = pq.read_table(str(path), columns=["generator"])
+        except Exception as exc:  # noqa: BLE001
+            print("跳过分片 %s：%s" % (path.name, exc))
+            continue
+        seen.update(int(v) for v in tbl.column("generator").to_pylist())
+    return {g: name for g, name in GENERATORS.items() if g in seen}
+
+
 def iter_rows(paths: list[Path]):
     for p in paths:
         try:
@@ -104,7 +117,9 @@ def main() -> int:
 
     real, fake = [], []
     seen: set[str] = set()
-    gen_count: dict[int, int] = {g: 0 for g in GENERATORS}   # 每生成器独立计数（不能按全局数封顶）
+    gens = available_generators(paths)
+    print("可用生成器 %s" % gens)
+    gen_count: dict[int, int] = {g: 0 for g in gens}   # 每生成器独立计数（不能按全局数封顶）
     for blob, lab, gen, shard, row in iter_rows(paths):
         if not blob:
             continue
@@ -116,13 +131,13 @@ def main() -> int:
         if lab == 0:
             if len(real) < args.per_class:
                 real.append(item)
-        elif gen in GENERATORS and gen_count[gen] < args.per_class:
+        elif gen in gens and gen_count[gen] < args.per_class:
             fake.append(item)
             gen_count[gen] += 1
         if len(real) >= args.per_class and all(v >= args.per_class for v in gen_count.values()):
             break
 
-    per_gen = {g: [f for f in fake if f["generator"] == g][: args.per_class] for g in GENERATORS}
+    per_gen = {g: [f for f in fake if f["generator"] == g][: args.per_class] for g in gens}
     print("真图 %d 张；假图各生成器 %s" % (len(real),
           {GENERATORS[g]: len(v) for g, v in per_gen.items()}))
 
@@ -133,7 +148,7 @@ def main() -> int:
         p = real_master / ("%s.png" % item["sha256"][:16])
         if not p.exists():
             save_image(item["blob"], p)
-    for g, name in GENERATORS.items():
+    for g, name in gens.items():
         for split in ("real", "fake"):
             (out_root / name / split).mkdir(parents=True, exist_ok=True)
         for item in real:
@@ -160,7 +175,7 @@ def main() -> int:
         w.writeheader()
         w.writerows(rows)
     summary = {"csv": str(csv_path), "rows": len(rows), "per_class": args.per_class,
-               "seed": args.seed, "generators": list(GENERATORS.values()),
+               "seed": args.seed, "generators": list(gens.values()),
                "shards": [p.name for p in paths]}
     (man_dir / ("genimage_subset_%d.json" % args.per_class)).write_text(
         json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
