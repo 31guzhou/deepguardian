@@ -347,6 +347,7 @@ bench:
 generated:                   # AIGC/整幅生成判据族（全部自定；见 docs/AIGC_PREDICATES.md）
   enabled: false             # 主流程开关：false 时逐字节保持既有行为（golden 锁，见 test_generated_contract）
   calib_dir: ./var/calib/generated   # 判据分归一化表（经验 CDF）；缺失即"未标定"
+  global_as_full_image: false  # 无空间源时，是否允许全局判据铺成整幅均匀图参与融合（整幅生成模式）
   predicates:
     compress_history:        # G1：压缩史不一致（复用 blocks 通道的 q1/q2 与块效应，但作独立证据源）
       enabled: true

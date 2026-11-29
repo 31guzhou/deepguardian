@@ -44,6 +44,8 @@ def main() -> int:
                     help="标记为临时标定（自建集/small-n），报告里不得当作正式标定")
     ap.add_argument("--min-n", type=int, default=40)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--dedupe", action="store_true", default=True, help="按 sha256 去重（默认开）")
+    ap.add_argument("--no-dedupe", dest="dedupe", action="store_false")
     args = ap.parse_args()
 
     cfg = load_config()
@@ -51,6 +53,18 @@ def main() -> int:
     man = [r for r in csv.DictReader(open(args.manifest, encoding="utf-8")) if int(r["label"]) == 0]
     if args.limit:
         man = man[: args.limit]
+    # 同一张真图在多个生成器目录里是硬链接副本（sha256 相同）：标定必须按 sha256 去重，
+    # 否则重复样本会把经验 CDF 的尾部拉偏（同一张图算 N 次不等于 N 张不同图）
+    if args.dedupe and man and "sha256" in man[0]:
+        seen, uniq = set(), []
+        for r in man:
+            h = r.get("sha256") or ""
+            if h and h in seen:
+                continue
+            seen.add(h)
+            uniq.append(r)
+        print("去重：%d -> %d（按 sha256）" % (len(man), len(uniq)))
+        man = uniq
     print("标定样本（真实侧）%d 条；tag=%s provisional=%s" % (len(man), args.tag, args.provisional))
 
     scores = {}

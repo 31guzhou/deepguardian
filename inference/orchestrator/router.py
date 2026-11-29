@@ -97,6 +97,7 @@ def capabilities(cfg: Any = None) -> Dict[str, Any]:
             },
         },
         "scenes": ["free", "judicial", "financial", "ticket"],
+        "generated": _generated_status(cfg),
         "limits": {
             "max_upload_bytes": 524288000,
             "max_batch_files": 50,
@@ -113,3 +114,20 @@ def not_implemented(content_type: str) -> DGError:
     err = DGError("not_implemented", "content_type=%s 不在本轮实现范围" % content_type)
     err.details.update({"content_type": content_type, "status": "not_implemented"})
     return err
+
+
+def _generated_status(cfg: Any = None) -> Dict[str, Any]:
+    """AIGC/整幅生成判据族的对外可见状态（只报状态，不暴露判据内部阈值）。"""
+    try:
+        from ..channels.generated import status as gen_status
+
+        st = gen_status(cfg)
+        return {
+            "enabled": bool(st.get("enabled")),
+            "predicates": {k: {"status": v.get("status"), "applicable_to": v.get("applicable_to"),
+                               "report_only": bool(v.get("report_only"))}
+                           for k, v in (st.get("predicates") or {}).items()},
+            "note": st.get("note", ""),
+        }
+    except Exception as exc:  # noqa: BLE001  能力查询不得因判据包缺失而失败
+        return {"enabled": False, "predicates": {}, "note": "generated 不可用：%s" % exc}

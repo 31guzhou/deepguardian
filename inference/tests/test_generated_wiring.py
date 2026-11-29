@@ -85,5 +85,26 @@ class TestGeneratedSources(unittest.TestCase):
         self.assertEqual(craf._run_generated(np.zeros((16, 16, 3), dtype=np.uint8), cfg, {}), [])
 
 
+class TestCapabilitiesExposure(unittest.TestCase):
+    def test_capabilities_report_generated(self):
+        from inference.orchestrator import router
+
+        caps = router.capabilities(cfg_with())
+        gen = caps.get("generated")
+        self.assertIsNotNone(gen)
+        self.assertFalse(gen["enabled"])
+        self.assertEqual(set(gen["predicates"]),
+                         {"compress_history", "spectral", "noise", "layout", "recon_error"})
+        self.assertTrue(all(v["report_only"] for v in gen["predicates"].values()))
+
+    def test_capabilities_do_not_leak_thresholds(self):
+        from inference.orchestrator import router
+
+        caps = router.capabilities(cfg_with())
+        text = repr(caps["generated"])
+        for leaked in ("peak_k", "psnr_lo", "jpeg_q", "grid_ref", "z_k"):
+            self.assertNotIn(leaked, text)
+
+
 if __name__ == "__main__":
     unittest.main()
