@@ -82,7 +82,7 @@ def main() -> int:
             print("跳过 %-18s 有效样本 %d < %d" % (name, len(vals), args.min_n))
             continue
         table = calib.CalibTable(
-            name, vals, APPLICABLE[name],
+            name, vals, APPLICABLE.get(name, "any"),
             {"n_raw": len(vals), "tag": args.tag, "provisional": bool(args.provisional),
              "source_manifest": str(args.manifest), "note": "经验 CDF；p=高于该比例真样本"})
         p = calib.save(table, out_dir)
