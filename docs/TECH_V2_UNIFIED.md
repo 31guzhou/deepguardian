@@ -291,3 +291,24 @@ K6 输出整图级四个量（论文给出可计算路径，阈值自定）：
 | S4 | K5 稠密通道 + N 源仲裁 + 联合判据 + 合成集全矩阵 | "三源证据级融合" |
 
 S1–S3 完成即叙事闭环；S4 补一类能力与全部消融表。工程规格、接口签名、参数来源表见 `docs/CRAF_DESIGN.md`。
+
+---
+
+## 12. 实现状态（2026-11-29 回填，不让叙事跑在代码前面）
+
+| 本文所述机制 | 落地状态 | 代码入口 |
+|---|---|---|
+| 统一前置（一次 SIFT/分层/G2NN，四内核共用候选对） | ✅ 已落地 | `inference/channels/traditional/unified.py` |
+| K1 谱聚类（P1）/ K2 对侧约束（P5）/ K3 先验密度（P3）/ K4 区域密度（P2） | ✅ 四内核已落地，plan 可达 | `inference/channels/traditional/kernels/*` |
+| K5-C 稠密通道（P6 CHFM+PatchMatch+DLF）/ K5-D（复用深度通道） | ✅ 已落地；主流程默认关闭（`dense.enabled=false`，等消融） | `inference/channels/dense/*`、`channels/deep.py` |
+| K6 块级通道（P4） | ✅ 已落地，默认进主流程 | `inference/channels/blocks/*` |
+| 条件项 Q（编码史先验）与调制 | ✅ 估计已落地（JPEG90 → qf≈88~91）；R7 实测可触发；阈值待标定 | `inference/dgcommon/quality.py`、`orchestrator/routing.py` |
+| 路由 R0–R8 + 保守默认 + Q 安全阀 | ✅ 已落地，单测覆盖 9 条规则 | `inference/orchestrator/routing.py` |
+| 三通道 N 源仲裁 / 双因子权重 / 两源退化 | ✅ 已落地；两源与既有 B03 逐像素一致（单测锁定） | `inference/arbiter/nsource.py` |
+| 单区移除跨源联合判据 | ✅ 判据已落地并接入仲裁 extras | `nsource.removal_joint` |
+| 证据图谱（可解释输出） | ✅ API 产出 nodes/edges | `orchestrator/craf.py: build_graph` |
+| 可控合成集 + 消融矩阵 | 🚧 合成集已落地（确定性/GT 校验通过）；消融执行器在途 | `bench/synth_gen.py`、`bench/ablation.py` |
+| 前端证据图谱视图 | ❌ 未做（API 已有字段，前端仍只显示六件套） | — |
+
+**口径**：已落地 ≠ 已标定。全部阈值仍 `calibrated=false`；实测数字只在 `bench/RESULTS.md` 分区记录，
+4 图无统计效力。偏差与自定值清单见 `docs/CRAF_DESIGN.md §11`，进度与断点见 `docs/CRAF_PROGRESS.md`。
