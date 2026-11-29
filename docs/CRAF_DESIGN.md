@@ -589,6 +589,7 @@ P2 式(6) 写作 j∈[n_p/10, 19n_p/10]，上界超过总对数，判定为排�
 - `dual_factor_weight` / `removal_joint` 在本集无差异（未触发，不是"没用"）；
 - 结论**只能**作方向性判断：24 张、单一底图来源、multi_region 条件为空。
 
+
 ### 11.6 未完成与风险
 
 | 项 | 状态 | 影响 |
@@ -599,7 +600,29 @@ P2 式(6) 写作 j∈[n_p/10, 19n_p/10]，上界超过总对数，判定为排�
 | 前端证据图谱视图 | 未做 | API 已有 `evidence_graph`，前端仍只显示六件套 |
 | K5 小图/小位移 | 适用边界 | 位移 <50px 或块数过少不报（论文阈值决定） |
 | 程序化合成集（synth_gen）对 SIFT 偏弱 | 已知限制 | 像素指标评测改用真实底图集 `gen_eval_set.py` |
-| 阈值标定 | 未做 | 全部 `calibrated=false`；4 图无统计效力 |
-| K3 密集点性能 | 3.2s @4800 点 | 超 2s 预算；稀疏真实分布可达标，需加速路径 |
-| K5 小图/小位移 | 适用边界 | 位移 <50px 或块数过少时不报（论文阈值决定，非 bug） |
+| 移除类像素级定位（B7） | 弱 | realB removal baseline F1 0.0741 / IoU 0.0350；inpaint/diffuse 在 0.8MP 底图上几乎定位不到，clone 可被自相似证据抓到 → K6 的 diffuse 项与块后验需针对"补全类"重标定 |
+| N 源融合无法单独消融（B8） | 未解决 | "退回两源"等于"去掉块级源"，矩阵里 N_source 行与 K6 行逐位一致 → 需要新增"三源都在、只换融合公式"的开关 |
+| `arbiter.block_weight` 的标定区间无效（B9） | 待改 | 权重只在与 `arbiter.tau_weight`(0.5) 比较时起作用（w<τ 锚定 / w≥τ 直接并集），0.3~0.5 全在锚定侧 → 该轴是二值旋钮，标定对象应是 τ 与 w 的比值，不是 w 本身 |
+| 阈值标定 | 未做 | 全部 `calibrated=false`；4 图/104 图均无负样本，image_F1 不可算；本轮只做敏感性平台（见 §11.7），不称标定 |
+
+
+### 11.7 2026-11-29 补测：realB 全条件矩阵、真 GPU 三源、端口级契约（数字见 `bench/RESULTS.md`）
+
+1. **条件覆盖补全**：`bench/gen_eval_set.py` 新增多区域（2~3 区）、移除（inpaint/clone/diffuse 三种补全）、三次压缩；
+   用 4 张 720p~1.6K 真实照片生成 `var/evalset/realB` 共 104 张，条件样本量 clean 36 / strong_compress 28 /
+   multi_region 24 / removal 24（realA 缺的 multi_region、recall_removal 两个空白由此补上）。
+   底图来源、尺寸、sha256 前 8 位写入 manifest 的 `bases` 字段，可核对复跑。
+2. **realB 消融矩阵**（12 构件 × 4 条件，480 行）：要点见 RESULTS。与 realA 相比新增三条可读结论：
+   K6 是 removal 定位的唯一支撑（去掉后 F1→0.0004），但在 clean 上净负（去掉后 +0.0237）→ 必须按场景调权；
+   K1 是 multi_region/removal 的召回主力；N_source 行与 K6 行逐位一致（B8）。
+3. **真 GPU 三源端到端（首次）**：真实 torch/cuda（RTX 5060 Laptop 8GB）下 5/5 图 `deep.status=ok`、
+   `sources=[dense,sparse,block]` 且未降级；深度前向显存增量 274.3MB、deep_ms 均值 74.7ms；
+   同时暴露一个路由覆盖问题：`dense.enabled=false` 时 R7 虽命中也会被 K5-OFF 规则覆盖
+   （plan.reasons 明确写着原因，属预期行为，不是 bug）。
+4. **端口级契约**：`scripts/http_e2e.py` 新增 8 项 CRAF 检查（27→35），真实图经网关得到
+   `craf_mode=unified`、三源分数、**`evidence_graph` 未被 API 裁剪**（10 nodes/7 edges）、
+   传统六件套 + `trad_ms` 完好 → B6 只剩"前端视图"未做，API 侧契约成立。
+5. **敏感性扫描**（`bench/sensitivity.py`，OFAT，不是标定）：扫 `routing.min_pairs_density`、
+   `quality.min_confidence`、`arbiter.block_weight`；其中后两者在原定 0.3~0.5 区间平坦，原因是
+   Q 置信度实测约 0.6（门限 0.3~0.5 不翻转）与 block 权重只在跨 τ 时换分支（B9）。平台区写在 RESULTS。
 

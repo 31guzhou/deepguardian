@@ -37,16 +37,20 @@
 | T19 | 断点可恢复机制（仓库级） | 已完成 | `AGENTS.md`、`docs/CRAF_PROGRESS.md`、`var/ckpt/` | 人工约定 | 后续 agent 必须先读台账再动手 |
 | T17 | 性能预算实测（1080p/4K，UFE ≤8s） | 已完成 | `var/perf_budget.py`（开发期脚本） | `python var/perf_budget.py`：1080p 1.26s / 4K 2.85s（unified，deep 关） | 4K 上 K6 占 1.33s，可后续降采样估计 Q |
 | T16 | 全量回归 + 提交 | 进行中 | — | `python -m unittest discover -s inference/tests -t .`（325 OK, skip 4）、`-s bench/tests`（20 OK, skip 3） | 每次提交前跑这三条 + audit + check_docs |
+| T20 | 评测集扩展（multi_region / removal / 三次压缩） | 已完成 | `bench/gen_eval_set.py`、`bench/ablation.py`（新增 removal 条件）、`var/evalset/realB` | `python -m bench.gen_eval_set --out var/evalset --set realB --bases <4 张大图> --max-side 1200` → 104 张；条件样本数 clean 36 / strong_compress 28 / multi_region 24 / removal 24 | 3 种移除补全（inpaint/clone/diffuse）+ 2~3 区域 + 3 次压缩 |
+| T21 | 真 GPU 三源端到端（首次） | 已完成 | `bench/RESULTS.md`「真 GPU 三源端到端（首次）」、`var/gpu3/` | `python var/gpu3/run_gpu3.py`（真实 torch/cuda） | 5/5 图 deep.status=ok、sources=dense,sparse,block；VRAM 增量 274.3MB、deep_ms 均值 74.7ms；`dense.enabled=false` 仍会命中 K5-OFF（R7 被覆盖） |
+| T22 | HTTP 端口级 smoke（craf 字段 + legacy 契约） | 已完成 | `scripts/http_e2e.py`（27→35 项）、`var/http_probe_craf.json`、`var/ckpt/http-smoke.md` | 起 8081（真实 torch/cv2）+8080 后 `python scripts/http_e2e.py` → **35/35 PASS** | 真实图经网关：craf_mode=unified、sources=dense,sparse,block、scores dense .418/sparse .801/block .380、**evidence_graph 未被裁剪（10 nodes/7 edges）**、六件套与 trad_ms 完好 → B6 只剩前端视图 |
+| T23 | 阈值敏感性扫描（OFAT，不做标定） | 进行中 | `bench/sensitivity.py`、`bench/results/sensitivity_realB.csv` | `python -m bench.sensitivity --set-dir var/evalset/realB --out bench/results/sensitivity_realB.csv` | 扫 min_pairs_density / quality.min_confidence / arbiter.block_weight，写平台区，**阈值仍标待标定** |
 
 ## 3. 最近验证基线（改动后必须重新跑并更新本行）
 
-> 2026-11-29 收口：inference 325 OK / bench 20 OK / audit PASS / check_docs PASS。
+> 2026-11-29 收口：inference 325 OK / bench 22 OK / audit PASS / check_docs PASS（bench 20→22：新增多区域/移除生成用例与敏感性脚本用例）。
 
 
 | 门禁 | 命令 | 期望 |
 |---|---|---|
 | inference 单测 | `python -m unittest discover -s inference/tests -t .` | 325 tests OK（skipped=4） |
-| bench 单测 | `python -m unittest discover -s bench/tests -t .` | 20 tests OK（skipped=3） |
+| bench 单测 | `python -m unittest discover -s bench/tests -t .` | 22 tests OK（skipped=3） |
 | 能力审计 | `python scripts/audit_capabilities.py` | exit 0，PASS |
 | 文档漂移 | `set DG_NODE=<bundled node> & python scripts/check_docs.py` | exit 0，PASS（无 DG_NODE 会 FileNotFoundError，属环境问题） |
 | CRAF 4 图 | `python bench/eval_craf_kernels.py` | K1 0.089/0.195/0.023/0.000；all4 0.089/0.195/0.220/0.010 |
@@ -59,7 +63,13 @@
 - **B2** K3 密集点性能：4800 点约 3.2s，超 2s 预算（未做加速路径）。
 - **B3**（已处理）Q 置信度口径：`quality.min_confidence` 0.5→0.4 重标（confidence 是自定显著度公式，JPEG90 实测 0.45~0.48 而 qf 准确 88~91）；重标后 R7 实测可触发。**仍需正式标定**（ROC 定阈值），当前值标"待标定"。
 - **B4** 三源仲裁的 block 源权重固定 0.4（`arbiter.block_weight`，待标定）。
-- **B5** 4 图无统计效力：任何指标只能写"开发期回归"，禁止写成准确率结论。
+- **B5** 104 图/realB 仍无统计效力（4 张底图、无负样本）：任何指标只能写"开发期回归"，禁止写成准确率结论。
+- **B7** 移除类像素级定位弱：realB removal baseline F1 0.0741 / IoU 0.0350；inpaint/diffuse 补全在 0.8MP 底图上几乎定位不到，
+  clone 可被自相似证据抓到 → K6 的 diffuse 项/块后验需针对"补全类"重标定（当前只是发现，未修）。
+- **B8** N 源融合无法单独消融：矩阵里 `N_source（退回两源）` 行与 `去掉 K6` 行逐位一致，
+  因为退回两源等于去掉块级源；需要新增"三源都在、只换融合公式"的开关才能分离其增益。
+- **B9** `arbiter.block_weight` 的标定区间无效：权重只与 `arbiter.tau_weight`(0.5) 比较（w<τ 锚定 / w≥τ 直接并集），
+  0.3~0.5 全在锚定侧所以结果必然相同 → 该轴是二值旋钮，标定对象应是 τ 与 w 的比值。
 
 ## 5. 子代理断点卡片模板（每个子代理必须写 `D:/DG/var/ckpt/<name>.md`）
 

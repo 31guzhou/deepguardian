@@ -307,8 +307,13 @@ S1–S3 完成即叙事闭环；S4 补一类能力与全部消融表。工程规
 | 三通道 N 源仲裁 / 双因子权重 / 两源退化 | ✅ 已落地；两源与既有 B03 逐像素一致（单测锁定） | `inference/arbiter/nsource.py` |
 | 单区移除跨源联合判据 | ✅ 判据已落地并接入仲裁 extras | `nsource.removal_joint` |
 | 证据图谱（可解释输出） | ✅ API 产出 nodes/edges | `orchestrator/craf.py: build_graph` |
-| 可控合成集 + 消融矩阵 | 🚧 合成集已落地（确定性/GT 校验通过）；消融执行器在途 | `bench/synth_gen.py`、`bench/ablation.py` |
+| 可控合成集 + 真实底图评测集 + 消融矩阵 | ✅ 已落地：synth_gen（程序化）+ realA 48 张 + **realB 104 张全条件**（clean/strong_compress/multi_region/removal）；矩阵 12 构件 × 4 条件已实跑 | `bench/synth_gen.py`、`bench/gen_eval_set.py`、`bench/ablation.py` |
+| 移除类样本与定位（P4/K6 的适用面） | 🚧 样本已补齐（inpaint/clone/diffuse 三种补全）；**像素级定位弱**（realB removal F1 0.074/IoU 0.035），待标定 | `bench/gen_eval_set.py`、`inference/channels/blocks/*` |
+| 真 GPU 三源端到端（dense 源 = MVSS×ResFCN ∪ CHFM） | ✅ 首次实测 5/5：deep.status=ok、sources=[dense,sparse,block] 未降级；显存增量 274.3MB | `pipeline.run_upload_pro`、`orchestrator/craf.py` |
+| 端口级契约（craf 字段 / evidence_graph / legacy 六件套） | ✅ 35/35（http_e2e），evidence_graph 未被 API 裁剪 | `scripts/http_e2e.py` |
+| 阈值敏感性（OFAT） | ✅ 脚本落地并实跑；**不是标定**（无负样本） | `bench/sensitivity.py` |
 | 前端证据图谱视图 | ❌ 未做（API 已有字段，前端仍只显示六件套） | — |
 
 **口径**：已落地 ≠ 已标定。全部阈值仍 `calibrated=false`；实测数字只在 `bench/RESULTS.md` 分区记录，
-4 图无统计效力。偏差与自定值清单见 `docs/CRAF_DESIGN.md §11`，进度与断点见 `docs/CRAF_PROGRESS.md`。
+4 图/104 图均**无统计效力**（底图仅 4 张、无负样本）。偏差与自定值清单见 `docs/CRAF_DESIGN.md §11`，
+进度与断点见 `docs/CRAF_PROGRESS.md`，敏感性与平台区见 `bench/RESULTS.md` 的 realB 分区。

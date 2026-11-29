@@ -15,7 +15,7 @@
 | P2 | 一张图输出匹配线图+簇掩膜+pair_count/cluster_count/cluster_area_ratio | **达成** | 真实 cv2 在 4 组 GT 上跑通（bench/results/trad_baseline_real_cv2.csv） |
 | P3 | /upload_pro 六件套+三段判定+依据；三条分支各一例 | **达成** | smoke 40/40（同批断言）：六件套/依据全字段；三段与冲突两分支由 test_three_stages、test_conflict_branches 各一例 |
 | P4 | bench/results/channels.csv 产出，4 张逐图一行 | **部分达成** | 三脚本+13 单测通过；channels.csv 目前为待核查占位；trad_only 真实 4 行另存 CSV |
-| P5 | curl image→task→report→objection；50 文件批任务入队 | **达成** | http_e2e 27/27（经网关，含四模态落库链、readyz/metrics、P0-0 旁路回归）；50 文件 202+50 task_ids；8 类错误码各有测试 |
+| P5 | curl image→task→report→objection；50 文件批任务入队 | **达成** | http_e2e 35/35（经网关，含四模态落库链、readyz/metrics、P0-0 旁路回归、CRAF 字段/证据图谱与 legacy 契约）；50 文件 202+50 task_ids；8 类错误码各有测试 |
 | P6 | Math.random=0、假数组=0、假域名=0、报告哈希与接口一致 | **达成（源码级）** | verify_no_fake 9/9 PASS；报告页渲染 chain_json（未做浏览器验证） |
 | P7 | 8 并发无失败；P50/P95 记录；演示动线 2 分钟 | **部分达成** | stub 8 并发 8/8、wall 101ms、P50 93ms、P95 98ms（非真实推理，多次运行有波动）；真实压测未做 |
 | P8 | 可选增强（Express 拆分/视频/PDF/OCR） | **部分达成** | 视频已实现基线（帧抽样）；PDF/自定义算法仍 501；Express 双实现代码已交付，真 Express 未跑 |
@@ -29,8 +29,8 @@
 | 3 | python scripts/smoke.py | **40/40 PASS**（stub 后端 + 多模态合成输入，含四模态落库） |
 | 4 | node --test gateway/test/ | **46 tests, 46 pass, 0 fail**（38 原有 + 8 同源托管） |
 | 5 | node web/scripts/verify_no_fake.mjs | **9/9 PASS**（9 类假数据/过时口径计数均为 0） |
-| 6 | python -m unittest discover -s bench/tests -t . | **20 tests, OK (skipped=3)** |
-| 7 | python scripts/http_e2e.py（需先起 8081/8080） | **27/27 PASS** |
+| 6 | python -m unittest discover -s bench/tests -t . | **22 tests, OK (skipped=3)** |
+| 7 | python scripts/http_e2e.py（需先起 8081/8080） | **35/35 PASS** |
 | 8 | python scripts/measure_trad_baseline.py | 4 图逐图 F1，E01 参数族 macro 0.0981（未标定，仅基线） |
 
 ## 2. P0 基线稳定化
@@ -88,7 +88,7 @@ bench/results/trad_baseline_real_cv2_legacy_params.csv（macro 0.0583）。参�
 
 ## 7. P5 服务层（达成，存储真链待核查）
 
-- HTTP 经网关 27/27：image→task→report(json/html)→evidence→objection(201)→50 文件批量(202, 50 ids)→
+- HTTP 经网关 35/35：image→task→report(json/html)→evidence→objection(201)→50 文件批量(202, 50 ids)→
   /upload 兼容层→capabilities→stats；另有 readyz/metrics、P0-0 旁路回归、audio 经网关检测→task done→report 3 步链。
 - 错误码 8 类均有测试：401（无/错 key）、403（viewer 越权）、413（1 KB 上限覆盖）、415（错误扩展名）、
   422（坏图/51 文件/GT 尺寸不符）、429（限流/配额各一）、501（PDF/自定义算法）、503（双通道关闭）。
@@ -188,7 +188,7 @@ video/audio/text/deepfake 四个接口从 501 改为基线实现（代码 `infer
   返回 `persisted=true`、`report_id`、`report_sha256`、`chain_json`（3 步 ingest→detect→report）；
   `GET /v1/task/{id}`、`GET /v1/report/{id}?format=json|html` 可取回；直接调 `agents.analyze` 不落库（无 persisted 字段）；
 - 全部阈值/帧抽样参数未标定（X-14），输出仅为证据强度，**不得写成准确率**；
-- smoke 40/40 覆盖四模态接口链路 + 落库/报告取回；http_e2e 27/27 覆盖 audio 经网关落库链；
+- smoke 40/40 覆盖四模态接口链路 + 落库/报告取回；http_e2e 35/35 覆盖 audio 经网关落库链 + CRAF 响应字段/legacy 契约；
   网关 28 条路由（audio/text/deepfake 改 proxy_internal，deepfake 新增，readyz 新增）；
 - 前端四页已接线（no-fake 9/9、esbuild 语法 0 失败），但未 tsc/vite build、未浏览器点击验证；
 - 未做：报告证据图模板（非图像无六件套）、外部数据集标定、MinIO 两桶接线。
@@ -208,7 +208,7 @@ GPU NVIDIA GeForce RTX 5060 Laptop（8151 MiB，sm_120，driver 621.40）；cv2 
 | 8 并发（真实推理） | 8/8 HTTP 200；wall 2751.7 ms；P50 2382.7 ms；P95 2748.4 ms；min 841.3 / max 2748.4（单卡 GPU 锁串行） |
 | 前端构建 | `tsc -p tsconfig.app.json --noEmit` exit 0；`vite build` 13.90 s / 247 modules；入口 767.61 kB（gzip 191.99 kB）、CSS 126.64 kB |
 | 同源托管 | `GET http://127.0.0.1:8080/` → 200（397 B index.html）；`/v1/*` 同端口反代；静态层 8 项单测通过（gateway 46/46） |
-| http_e2e | 27/27 PASS（经网关，真实 torch/cv2 后端） |
+| http_e2e | 35/35 PASS（经网关，真实 torch/cv2 后端；含 CRAF 三源/evidence_graph 与 legacy 契约断言） |
 | batch | 50 文件 202 + 50 task_ids；本机无 Redis 时任务停在 pending（内存队列不跨进程），接 Redis 才能被 worker 消费 |
 
 本轮新增/修改文件：gateway/src/static_web.js、gateway/test/static.test.js、scripts/start_all.ps1（venv 优先 + 读 .env）、

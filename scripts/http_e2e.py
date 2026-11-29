@@ -38,6 +38,14 @@ rgb[:, :, 0] = np.linspace(20, 200, 320, dtype=np.uint8)[None, :]
 rgb[60:150, 90:220] = (30, 180, 80)
 buf = io.BytesIO(); Image.fromarray(rgb).save(buf, format="PNG"); png = buf.getvalue()
 
+# CRAF 夹具：确定性 copymove（同一 48x48 patch 复制到两处，位移 >= 50px），三源可同时命中
+_rng_cm = np.random.default_rng(20261129)
+_patch_cm = _rng_cm.integers(0, 255, size=(48, 48, 3), dtype=np.uint8)
+_cm_rgb = np.full((240, 320, 3), 128, np.uint8)
+_cm_rgb[20:68, 30:78] = _patch_cm
+_cm_rgb[140:188, 210:258] = _patch_cm
+buf = io.BytesIO(); Image.fromarray(_cm_rgb).save(buf, format="PNG"); cm_png = buf.getvalue()
+
 rng = np.random.default_rng(51)
 wave_x = rng.normal(0, 0.2, size=32000)
 wave_x = wave_x / max(1e-9, float(np.max(np.abs(wave_x)))) * 0.9
@@ -88,6 +96,40 @@ if imgs:
     s, b, hdr = req("GET", url)
     check("证据图经网关可访问", s == 200 and b[:4] == b"\x89PNG", s)
     check("证据图尺寸字段", imgs["deep_mask"].get("w") == 320 and imgs["deep_mask"].get("h") == 240, str(imgs["deep_mask"]))
+
+# ---- CRAF 字段与 legacy 契约（端口级；此前只有函数级单测） ----
+craf = data.get("craf")
+mdict = data.get("metrics") or {}
+timings = (data.get("evidence") or {}).get("timings") or {}
+trad = data.get("traditional") or {}
+check("CRAF 字段可见且 craf_mode=unified", isinstance(craf, dict) and mdict.get("craf_mode") == "unified", str(mdict.get("craf_mode")))
+check("CRAF sources 与 source_scores 一致", bool(mdict.get("craf_sources")) and set(mdict["craf_sources"]) <= set(mdict.get("craf_source_scores") or {}), str(mdict.get("craf_sources"))[:160])
+graph = (craf or {}).get("evidence_graph") or {}
+check("CRAF evidence_graph nodes/edges 非空", len(graph.get("nodes") or []) >= 3 and len(graph.get("edges") or []) >= 1, str(len(graph.get("nodes") or [])) + "/" + str(len(graph.get("edges") or [])))
+check("legacy 传统六件套键齐全", all(k in trad for k in ("status", "pair_count", "cluster_count", "fallback", "trend_mode", "keypoint_count")), str(sorted(trad.keys()))[:200])
+check("legacy evidence.timings.trad_ms 与 metrics.pair_count 存在", isinstance(timings.get("trad_ms"), (int, float)) and "pair_count" in mdict, str(timings.get("trad_ms")))
+check("degraded/degraded_reason 字段存在", "degraded" in data and "degraded_reason" in data, str(data.get("degraded_reason"))[:160])
+
+body, ct = multipart({"scene": "judicial"}, {"file": ("craf.png", cm_png, "image/png")})
+s, b, _ = req("POST", "/v1/detect/image", body, {"X-Api-Key": KEY}, ct)
+cd = json.loads(b) if b else {}
+cm = cd.get("data") or {}
+cm_metrics = cm.get("metrics") or {}
+cm_sources = set(cm_metrics.get("craf_sources") or [])
+cm_scores = cm_metrics.get("craf_source_scores") or {}
+check("CRAF 三源分数与 craf_plan 齐全（copymove 夹具）",
+      s == 200 and cd.get("code") == 0 and cm_sources == {"dense", "sparse", "block"}
+      and all(isinstance(cm_scores.get(k), (int, float)) for k in ("dense", "sparse", "block"))
+      and bool((cm_metrics.get("craf_plan") or {}).get("kernels")),
+      str(cm_metrics.get("craf_sources"))[:160] + " " + str(cm_scores)[:160])
+cm_trad = cm.get("traditional") or {}
+cm_tim = (cm.get("evidence") or {}).get("timings") or {}
+check("CRAF unified 下 legacy 契约不破（copymove：status/pair/簇/trad_ms/非降级/metrics.pair_count）",
+      cm_trad.get("status") == "ok" and int(cm_trad.get("pair_count") or 0) > 0
+      and int(cm_trad.get("cluster_count") or 0) > 0 and cm.get("degraded") is False
+      and float(cm_tim.get("trad_ms") or 0) > 0
+      and cm_metrics.get("pair_count") == cm_trad.get("pair_count"),
+      str(cm_trad)[:200])
 
 body, ct = multipart({}, {"file": ("a.wav", wav, "audio/wav")})
 s, b, _ = req("POST", "/v1/detect/audio", body, {"X-Api-Key": KEY}, ct)
@@ -177,8 +219,8 @@ codes = [c for c, _ in lat]
 times = sorted(d for _, d in lat)
 p50 = statistics.median(times)
 p95 = times[max(0, int(len(times) * 0.95) - 1)]
-check("8 并发全部 200（stub）", len(lat) == 8 and all(c == 200 for c in codes), str(codes))
-print("STUB_LATENCY wall_ms=%.0f p50=%.0f p95=%.0f (stub backend, not real inference)" % (wall, p50, p95))
+check("8 并发全部 200（服务端实际后端）", len(lat) == 8 and all(c == 200 for c in codes), str(codes))
+print("CONCURRENCY_LATENCY wall_ms=%.0f p50=%.0f p95=%.0f (后端以服务端 /healthz 为准，非固定 stub)" % (wall, p50, p95))
 
 passed = sum(1 for _, ok, _ in results if ok)
 print("\n==== %d/%d HTTP checks passed ====" % (passed, len(results)))

@@ -160,3 +160,146 @@ python bench/synthetic.py --config config/config.yaml --out bench/results --limi
 
 
 
+
+### 2026-11-29 真 GPU 三源端到端（首次）
+
+- 脚本：`D:/DG/var/gpu3/run_gpu3.py`（开发期脚本，gitignored）；调用路径 `inference.orchestrator.pipeline.run_upload_pro`（与 `/upload_pro` API 同一路径，`analyze_image` 内统一 CRAF 分支）。
+- 条件：`.env` 真实后端（DG_DEEP_BACKEND=torch / DG_DEVICE=cuda / DG_TRAD_BACKEND=cv2 / DG_ALLOW_STUB=false），
+  cfg.with_override：craf.enabled=true、deep.enabled=true、deep.backend=torch、deep.device=cuda、traditional.backend=cv2、craf.emit_graph=true。
+  GPU：NVIDIA GeForce RTX 5060 Laptop GPU（8123.8 MiB）；torch 2.11.0+cu128；权重 4/4 齐（`python -m inference.app --check-assets` → weights=4/4 samples=4 ok=True）。
+- warmup（不计入逐图）：deep 首次加载 6999 ms（含内部 zeros 预热 1660 ms）；首图整跑 812 ms。
+  deep.model_ver：mvssnet=080bc6c3 / resfcn=3628f46f，device=cuda，backend=torch。
+- 主表 = 任务指定 override（dense.enabled 保持 config 默认 false）；图均 <4K（无需 resize，data_example 本即 256×384~384×256，splice 384×320）。
+
+| 图 | 尺寸 | deep_status | sources | craf_mode | 总耗时 ms | deep_ms | VRAM 峰值 MB | 结论 |
+|---|---|---|---|---|---|---|---|---|
+| Tp_D_CRN_M_N_pla00035_pla00033_10997.jpg | 384×256 | ok | dense,sparse,block | unified | 776.8 | 67.5 | 1037.8 | 三源仲裁；dense=MVSS×ResFCN（K5-C 未跑） |
+| Tp_D_CRN_S_N_nat00033_cha00086_11502.jpg | 384×256 | ok | dense,sparse,block | unified | 555.5 | 92.4 | 1037.8 | 三源仲裁；sparse 源得分 0（未贡献） |
+| Tp_S_NNN_S_O_pla00077_pla00077_11212.jpg | 256×384 | ok | dense,sparse,block | unified | 889.4 | 75.6 | 1037.8 | 三源仲裁 |
+| Tp_S_NRN_S_N_pla00005_pla00005_10937.jpg | 384×256 | ok | dense,sparse,block | unified | 935.9 | 62.3 | 1037.8 | 三源仲裁；R6/R7 同时命中 |
+| splice-translate-00-09.png（realA） | 384×320 | ok | dense,sparse,block | unified | 646.7 | 75.6 | 1037.8 | 三源仲裁 |
+
+- 均值（5 图）：总耗时 760.9 ms、deep_ms 74.7 ms、craf_channels 687.8 ms、仲裁 1.5~2.6 ms；
+  VRAM 峰值 1037.8 MB（含权重常驻基线 763.5 MB），**深度前向显存增量 274.3 MB（5 图一致，reset_peak 后 max_memory_allocated 增量）**。
+  **本表 5 图样本，无统计效力，仅证明真实 GPU 三源链路可跑通，不作准确率/性能结论。**
+- 深度通道是否真跑 GPU（本次核心）：**是**。逐图 `metrics.deep_status=ok`、`metrics.backend=torch`、`metrics.device=cuda`，
+  `craf.sources` 含 `dense` 且 `source_scores.dense>0`（0.3388~0.4188），5/5 全满足；deep 未降级（degraded=false）。
+- 三源是否同时 ok：**是，5/5**（`craf.sources=["dense","sparse","block"]`，sparse/block 均 status=ok，三源仲裁未降级 `craf.plan.degraded_reason=null`）。
+  但主表 dense 源只有 MVSS×ResFCN：config `dense.enabled=false` → 路由 R7 已命中（Q status=ok、qf_est=83.0~90.5、confidence 0.408~0.463）却被
+  `K5-OFF` 规则覆盖，plan.reasons 原文 `"dense.enabled=false，稠密通道未接入主流程"` → K5-C(CHFM) 未跑（`craf.dense=null`）。
+  补跑同一 5 图 + `dense.enabled=true`：K5-C 真跑通（`craf.dense.status=ok`、variant=chfm、dense_ms=35.7~55.9 ms），
+  dense 源得分 2 图由 0.4188→0.4592、0.3388→0.4377（noisy-OR 并集生效），其余 3 图不变；三源仍 5/5。
+- 延迟与基线对比（c）：docs 的 deep-off 基线是 1080p/4K 合成图（unified 1.26 s / 2.85 s），本批图仅 0.098~0.123 MP，
+  且 `craf.plan.upscale=true`（R0 把短边放大到工作预算）→ 总耗时与 1080p 基线同量级但**分辨率与图源都不同，不可直接相减**；
+  同 5 图 deep-off 对照（deep.enabled=false，两源 sparse+block）总耗时均值 931.0 ms > deep-on 760.9 ms，差值集中在 craf_channels
+  （deep-off 872.8 ms vs deep-on 687.8 ms，即 CPU 侧 K6/Q/稀疏逐轮波动；5 图无统计效力）；深度 GPU 前向与传统通道并行，
+  **总耗时增量≈0，隔离成本 deep_ms 均值 74.7 ms**（=历史 docs 里 "GPU ~0.5s 另计" 的实测下限）。
+- 附注：splice 图 deep-off 判 real、deep-on(A/B) 判 fake（confidence 99.3），说明 dense 源改变了仲裁证据；单图个例，不作结论。
+
+### 2026-11-29 realB 评测集（多区域 / 移除 / 三次压缩全条件）消融矩阵
+
+- 评测集：`python -m bench.gen_eval_set --out var/evalset --set realB --limit 120 --bases <4 张 720p~1.6K 真实照片> --max-side 1200`
+  → **104 张**，4 张真实底图 × 26 种模式；条件样本数 **clean 36 / strong_compress 28 / multi_region 24 / removal 24**。
+  此前 realA 的 `multi_region n=0` 与 `recall_removal=nan` 两个空白由此补上。
+- 底图不来自 data_example（那 4 张只有 256×384），改为本机真实照片（KEDSGAN 数据目录下的 Twitter/Weibo/FakeTT 图），
+  来源路径、尺寸与 sha256 前 8 位记录在 `var/evalset/realB/manifest.json` 的 `bases` 字段，可核对。
+- 执行器：`python -m bench.ablation --set-dir var/evalset/realB --out bench/results/ablation_realB.csv`
+  （12 构件 × 4 条件 × 10 指标 = 480 行；全部走 config 真实开关；`dense.enabled` 在矩阵内强制开，否则 K5 消融是空操作）。
+- **104 张、4 张底图来源、无负样本 → 仍无统计效力**：`image_F1` 不可算，只能作方向性判断，禁止写成准确率。
+
+### 各条件基线（去掉构件前）
+
+| 条件 | n | P | R | F1 | IoU |
+|---|---|---|---|---|---|
+| clean | 36 | 0.1874 | 0.2115 | 0.1987 | 0.1201 |
+| strong_compress | 28 | 0.0813 | 0.1332 | 0.1010 | 0.0622 |
+| multi_region | 24 | 0.1297 | 0.1770 | 0.1497 | 0.0715 |
+| removal | 24 | 0.0551 | 0.1131 | 0.0741 | 0.0350 |
+
+**clean（n=36）去掉构件后 F1 / ΔF1：**
+
+| 去掉 | P | R | F1 | ΔF1 | IoU |
+|---|---|---|---|---|---|
+| K1 | 0.2156 | 0.1313 | 0.1632 | -0.0355 | 0.0898 |
+| K2 | 0.1853 | 0.1839 | 0.1846 | -0.0141 | 0.0930 |
+| K3 | 0.1866 | 0.2096 | 0.1974 | -0.0013 | 0.1189 |
+| K4 | 0.1874 | 0.2115 | 0.1987 | +0.0000 | 0.1201 |
+| K5 | 0.1678 | 0.1653 | 0.1665 | -0.0322 | 0.1010 |
+| K6 | 0.4767 | 0.1450 | 0.2224 | +0.0237 | 0.0755 |
+| Q | 0.1873 | 0.2115 | 0.1987 | -0.0000 | 0.1201 |
+| routing | 0.1621 | 0.1376 | 0.1489 | -0.0498 | 0.0733 |
+| dual_factor_weight | 0.1873 | 0.2115 | 0.1987 | -0.0000 | 0.1201 |
+| removal_joint | 0.1874 | 0.2115 | 0.1987 | +0.0000 | 0.1201 |
+| N_source | 0.4767 | 0.1450 | 0.2224 | +0.0237 | 0.0755 |
+
+**strong_compress（n=28）去掉构件后 F1 / ΔF1：**
+
+| 去掉 | P | R | F1 | ΔF1 | IoU |
+|---|---|---|---|---|---|
+| K1 | 0.1239 | 0.0814 | 0.0983 | -0.0027 | 0.0442 |
+| K2 | 0.0749 | 0.1060 | 0.0878 | -0.0132 | 0.0475 |
+| K3 | 0.0786 | 0.1278 | 0.0973 | -0.0036 | 0.0577 |
+| K4 | 0.0813 | 0.1332 | 0.1010 | +0.0000 | 0.0622 |
+| K5 | 0.0779 | 0.1201 | 0.0945 | -0.0065 | 0.0549 |
+| K6 | 0.2358 | 0.0587 | 0.0940 | -0.0070 | 0.0368 |
+| Q | 0.0813 | 0.1332 | 0.1010 | +0.0000 | 0.0622 |
+| routing | 0.0705 | 0.0930 | 0.0802 | -0.0208 | 0.0400 |
+| dual_factor_weight | 0.0813 | 0.1332 | 0.1010 | +0.0000 | 0.0622 |
+| removal_joint | 0.0813 | 0.1332 | 0.1010 | +0.0000 | 0.0622 |
+| N_source | 0.2358 | 0.0587 | 0.0940 | -0.0070 | 0.0368 |
+
+**multi_region（n=24）去掉构件后 F1 / ΔF1：**
+
+| 去掉 | P | R | F1 | ΔF1 | IoU |
+|---|---|---|---|---|---|
+| K1 | 0.1552 | 0.0683 | 0.0949 | -0.0548 | 0.0339 |
+| K2 | 0.1217 | 0.1564 | 0.1369 | -0.0128 | 0.0616 |
+| K3 | 0.1267 | 0.1718 | 0.1459 | -0.0038 | 0.0657 |
+| K4 | 0.1297 | 0.1770 | 0.1497 | +0.0000 | 0.0715 |
+| K5 | 0.1367 | 0.1754 | 0.1537 | +0.0040 | 0.0704 |
+| K6 | 0.1787 | 0.0939 | 0.1231 | -0.0266 | 0.0369 |
+| Q | 0.1298 | 0.1781 | 0.1502 | +0.0005 | 0.0716 |
+| routing | 0.1287 | 0.1548 | 0.1405 | -0.0092 | 0.0605 |
+| dual_factor_weight | 0.1298 | 0.1781 | 0.1502 | +0.0005 | 0.0716 |
+| removal_joint | 0.1297 | 0.1770 | 0.1497 | +0.0000 | 0.0715 |
+| N_source | 0.1787 | 0.0939 | 0.1231 | -0.0266 | 0.0369 |
+
+**removal（n=24）去掉构件后 F1 / ΔF1：**
+
+| 去掉 | P | R | F1 | ΔF1 | IoU |
+|---|---|---|---|---|---|
+| K1 | 0.0108 | 0.0105 | 0.0106 | -0.0635 | 0.0099 |
+| K2 | 0.0611 | 0.1058 | 0.0775 | +0.0034 | 0.0332 |
+| K3 | 0.0552 | 0.1131 | 0.0742 | +0.0001 | 0.0350 |
+| K4 | 0.0551 | 0.1131 | 0.0741 | +0.0000 | 0.0350 |
+| K5 | 0.0626 | 0.1129 | 0.0805 | +0.0064 | 0.0347 |
+| K6 | 0.0010 | 0.0003 | 0.0004 | -0.0737 | 0.0002 |
+| Q | 0.0551 | 0.1131 | 0.0741 | +0.0000 | 0.0350 |
+| routing | 0.0713 | 0.1056 | 0.0851 | +0.0110 | 0.0329 |
+| dual_factor_weight | 0.0551 | 0.1131 | 0.0741 | +0.0000 | 0.0350 |
+| removal_joint | 0.0551 | 0.1131 | 0.0741 | +0.0000 | 0.0350 |
+| N_source | 0.0010 | 0.0003 | 0.0004 | -0.0737 | 0.0002 |
+
+
+**可直接读的结论（方向性，非准确率）：**
+
+1. **K6（块级）是移除类定位的唯一支撑**：去掉 K6 后 removal F1 0.0741→0.0004、IoU 0.0350→0.0002。
+   同一张表里 `N_source（退回两源）` 的数值与"去掉 K6"逐位一致——因为本集里退回两源就等于去掉块级源，
+   所以 **N 源融合自身的增益无法在这份矩阵里与 K6 分离**，需要另设"三源都在、只换融合公式"的开关才能单独验（已记为缺口 B8）。
+2. **K6 在 clean 上净负**：去掉后 F1 +0.0237、IoU 0.1201→0.0755。块级通道在无强压缩的干净图上是假阳来源，
+   但在 removal/multi_region 上不可替代 → **不能按单一条件开关 K6**，正确口子是 `arbiter.matrix` 场景矩阵按场景调权（当前矩阵为空，待标定）。
+3. **K1（谱聚类）是多区域与移除的召回主力**：去掉 K1 后 multi_region F1 −0.0548、removal −0.0635、clean −0.0355。
+4. **K2（对侧约束）在强压缩与多区域下正贡献**（−0.0132 / −0.0128），clean 上 −0.0141。
+5. **K5/K3 在本集上幅度很小**：K5 clean −0.0322（正贡献）、multi_region +0.0040、removal +0.0064；K3 各条件 |ΔF1| ≤ 0.0036。
+   与 realA 的"K5 在 clean 为负、强压缩转正"方向不完全一致，说明 K5 的默认开关必须等公开集；当前 `dense.enabled=false` 结论保持不变。
+6. **K4 / Q / dual_factor_weight / removal_joint 四行为 0**，读法必须是"本集未触发"而不是"没用"：
+   K4 未被路由选中（本集 kernels 基本是 K1/K3/K2）；Q 置信度实测约 0.6，`quality.min_confidence` 0.3~0.5 不会翻转 status；
+   dual_factor 对三源同乘 `c_factor`，在相对融合中被约掉；`removal_joint` 未置位（块级 peak 够、但 sparse.score/uniform_outside 门槛未满足）。
+7. **移除类的像素级定位仍是最弱一环**：baseline F1 0.0741 / IoU 0.0350；inpaint 与 diffuse 补全在 0.8MP 底图上几乎定位不到，
+   clone 补全（背景克隆）能被自相似证据抓到——开发期探针（`var/probe_removal3.py`，非本表）在同一方法、720p~1.6K 图上 clone 的 F1 可到 0.28~0.34。
+   **这是本轮最需要标定的能力缺口**（记为 B7），不是"没有样本"：三种移除补全都有 GT，样本在 `var/evalset/realB/img/removal-*`。
+
+复跑：
+
+    python -m bench.gen_eval_set --out var/evalset --set realB --max-side 1200 --bases <manifest.json 里 bases 的 4 条路径>
+    python -m bench.ablation --set-dir var/evalset/realB --out bench/results/ablation_realB.csv

@@ -35,7 +35,7 @@ COMPONENTS: Tuple[str, ...] = (
     "K1", "K2", "K3", "K4", "K5", "K6", "Q", "routing",
     "dual_factor_weight", "removal_joint", "N_source",
 )
-CONDITIONS: Tuple[str, ...] = ("clean", "strong_compress", "multi_region")
+CONDITIONS: Tuple[str, ...] = ("clean", "strong_compress", "multi_region", "removal")
 METRICS: Tuple[str, ...] = (
     "pixel_P", "pixel_R", "pixel_F1", "image_F1", "region_IoU",
     "recall_copymove", "recall_splice", "recall_removal", "recall_generative", "latency_ms",
@@ -82,8 +82,12 @@ def condition_of(params: Dict[str, Any]) -> List[str]:
     passes = int(comp.get("passes", 1) or 1)
     qf = comp.get("qf")
     qf = None if qf is None else int(qf)
+    kind = str(params.get("kind") or "")
     kinds: List[str] = []
-    if passes == 1 and (qf is None or qf >= 60) and int(reg.get("count", 1) or 1) == 1:
+    # 移除类不进 clean：它虽单区域+轻压缩，但语义是"抹掉内容"，与粘贴类不是同一条件
+    if kind == "removal":
+        kinds.append("removal")
+    elif passes == 1 and (qf is None or qf >= 60) and int(reg.get("count", 1) or 1) == 1:
         kinds.append("clean")
     if passes >= 2 or (qf is not None and qf <= 40):
         kinds.append("strong_compress")

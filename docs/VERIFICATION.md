@@ -309,6 +309,14 @@ PASS 报告 HTML 200
 PASS gateway /metrics 返回 Prometheus 文本    
 PASS 证据图经网关可访问    
 PASS 证据图尺寸字段    
+PASS CRAF 字段可见且 craf_mode=unified    
+PASS CRAF sources 与 source_scores 一致    
+PASS CRAF evidence_graph nodes/edges 非空    
+PASS legacy 传统六件套键齐全    
+PASS legacy evidence.timings.trad_ms 与 metrics.pair_count 存在    
+PASS degraded/degraded_reason 字段存在    
+PASS CRAF 三源分数与 craf_plan 齐全（copymove 夹具）    
+PASS CRAF unified 下 legacy 契约不破（copymove：status/pair/簇/trad_ms/非降级/metrics.pair_count）    
 PASS audio 经网关 200（WAV 基线）    
 PASS audio 经网关已落库    
 PASS audio 报告链 3 步    
@@ -324,10 +332,10 @@ PASS /v1/stats 200
 PASS /v1/objection 经网关 201    
 PASS 50 文件批量 202 且 task_ids=50    
 PASS /upload 连续 20 次全部 200    
-PASS 8 并发全部 200（stub）    
-STUB_LATENCY wall_ms=726 p50=464 p95=652 (stub backend, not real inference)    
+PASS 8 并发全部 200（服务端实际后端）    
+CONCURRENCY_LATENCY wall_ms=3691 p50=2295 p95=3403 (后端以服务端 /healthz 为准，非固定 stub)    
     
-==== 27/27 HTTP checks passed ====
+==== 35/35 HTTP checks passed ====
 
 ## Pending verification (not measurable on this machine)
 
@@ -343,6 +351,6 @@ STUB_LATENCY wall_ms=726 p50=464 p95=652 (stub backend, not real inference)
 - multimodal task/report persistence + frontend wiring: implemented; smoke 40/40 + no-fake 9/9; tsc/vite DONE, browser click-through still pending
 - MinIO two-bucket wiring: experimental (CAPABILITIES.md); prod gate A-10 forces store.minio.enabled=false; pipeline uses local dirs
 - production config gate / tenant isolation / schema V2 migrations / multi-instance semantics / metrics / readyz: unit+smoke verified; real MySQL/Redis/Docker runs still pending
-- http_e2e (27 checks incl P0-0 bypass, readyz, metrics): PASS in section 10 when 8081/8080 are live; skipped otherwise
+- http_e2e (35 checks incl P0-0 bypass, readyz, metrics, CRAF fields/evidence_graph, legacy contract): PASS in section 10 when 8081/8080 are live; skipped otherwise
 - gateway Docker images / docker-compose.app.yml: delivered, not built (no Docker/registry here)
 - pg/prod deployment scale-out: compose lists services; k8s/Flux out of scope

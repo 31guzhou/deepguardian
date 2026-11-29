@@ -49,11 +49,14 @@ def main() -> int:
         from inference.assets.legacy import check_assets
 
         assets = check_assets(cfg)
-        for name, item in (assets.get("weights") or {}).items():
-            print("  %-22s exists=%s bytes=%s" % (name, item.get("exists"), item.get("bytes")))
-        print("  total_weight_bytes = %s" % assets.get("total_weight_bytes"))
+        # 契约 4.7：weights 是 list[{name,path,exists,bytes,sha256_8}]，不是 dict
+        for item in assets.get("weights") or []:
+            print("  %-22s exists=%s bytes=%s" % (item.get("name"), item.get("exists"), item.get("bytes")))
+        print("  weights_total_bytes = %s (%.3f GB)" % (
+            assets.get("weights_total_bytes"), float(assets.get("weights_total_gb") or 0.0)))
         for item in assets.get("samples") or []:
-            print("  sample %-55s exists=%s" % (item.get("name"), item.get("exists")))
+            print("  sample %-55s exists=%s" % (item.get("name"), item.get("image_exists")))
+        print("  assets_ok = %s" % assets.get("ok"))
     except Exception as exc:  # noqa: BLE001
         print("  [待核查] check_assets 失败：%s" % exc)
 

@@ -73,7 +73,7 @@ $lines.Add("- multimodal external calibration (labeled sets): NOT done; threshol
 $lines.Add("- multimodal task/report persistence + frontend wiring: implemented; smoke 40/40 + no-fake 9/9; tsc/vite DONE, browser click-through still pending")
 $lines.Add("- MinIO two-bucket wiring: experimental (CAPABILITIES.md); prod gate A-10 forces store.minio.enabled=false; pipeline uses local dirs")
 $lines.Add("- production config gate / tenant isolation / schema V2 migrations / multi-instance semantics / metrics / readyz: unit+smoke verified; real MySQL/Redis/Docker runs still pending")
-$lines.Add("- http_e2e (27 checks incl P0-0 bypass, readyz, metrics): PASS in section 10 when 8081/8080 are live; skipped otherwise")
+$lines.Add("- http_e2e (35 checks incl P0-0 bypass, readyz, metrics, CRAF fields/evidence_graph, legacy contract): PASS in section 10 when 8081/8080 are live; skipped otherwise")
 $lines.Add("- gateway Docker images / docker-compose.app.yml: delivered, not built (no Docker/registry here)")
 $lines.Add("- pg/prod deployment scale-out: compose lists services; k8s/Flux out of scope")
 $lines.Add("")

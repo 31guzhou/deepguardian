@@ -129,9 +129,9 @@ Windows 一键启动：`powershell -ExecutionPolicy Bypass -File scripts/start_a
 ```bash
 python -m compileall -q inference scripts bench
 python -m unittest discover -s inference/tests -t .   # 325 tests, OK (skipped=4, venv 内 torch/pymysql 可用时降级分支用例跳过)
-python -m unittest discover -s bench/tests -t .       # 20 tests, OK (skipped=3)
+python -m unittest discover -s bench/tests -t .       # 22 tests, OK (skipped=3)
 python scripts/smoke.py                               # 40/40（Flask test client，stub 后端）
-python scripts/http_e2e.py                            # 27/27（需先起 8081/8080）
+python scripts/http_e2e.py                            # 35/35（需先起 8081/8080；含 CRAF 字段/evidence_graph/legacy 契约）
 node --test gateway/test/                             # 46/46（含同源托管 8 项）
 node web/scripts/verify_no_fake.mjs                   # 9/9（前端假数据/过时口径清零）
 powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归 + 重生成 VERIFICATION.md
@@ -175,9 +175,9 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 | 项 | 结果 |
 |---|---|
 | unittest | 325 tests, OK (skipped=4) |
-| bench unittest | 20 tests, OK (skipped=3) |
+| bench unittest | 22 tests, OK (skipped=3) |
 | smoke | 40/40（stub 后端；六件套/仲裁/报告链/四模态落库） |
-| HTTP e2e（经网关） | 27/27（含 readyz/metrics、P0-0 旁路回归、音频落库链、50 文件批量、20 次 /upload） |
+| HTTP e2e（经网关） | 35/35（含 readyz/metrics、P0-0 旁路回归、音频落库链、50 文件批量、20 次 /upload、CRAF 三源/evidence_graph 与 legacy 契约） |
 | gateway `node --test` | 46/46（28 条路由）；含同源托管静态层 8 项 |
 | 前端 no-fake | 9/9 计数为 0；esbuild 语法解析 14 文件 0 失败 |
 | 真实 cv2 传统通道 | 4 图跑通（E01 参数族），trad_only macro F1=0.0981，**未标定、无统计效力** |

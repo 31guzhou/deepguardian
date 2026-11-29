@@ -14,7 +14,7 @@
 ## 2. 收口门禁（每次提交前）
 
     python -m unittest discover -s inference/tests -t .     # 期望 325 tests OK (skipped=4)
-    python -m unittest discover -s bench/tests -t .         # 期望 20 tests OK (skipped=3)
+    python -m unittest discover -s bench/tests -t .         # 期望 22 tests OK (skipped=3)
     python scripts/audit_capabilities.py                    # 期望 exit 0 PASS
     python scripts/check_docs.py                            # 期望 exit 0 PASS（Windows 下需设 DG_NODE）
 
