@@ -1,0 +1,13 @@
+{
+ "cells": 35280,
+ "stage_agreement_with_K": 0.4943,
+ "operator_contradictions": 1360,
+ "jump_at_tau_max": 1.0,
+ "jump_at_tau_min": 0.0,
+ "stage_counts": {
+  "consistent": 12080,
+  "weighted_disagreement": 12320,
+  "conflict": 10880,
+  "insufficient_traditional": 0
+ }
+}
