@@ -1,0 +1,148 @@
+"""Tiny-GenImage 子集构建：每生成器 500 真 + 500 假。
+
+输入：D:\\data\\generated\\genimage\\_raw\\validation-*.parquet（pyarrow 读取；HF Image 特征存
+在 `image` 结构体的 `bytes` 字段里）
+输出：D:\\data\\generated\\genimage\\<generator>\\{real,fake}\\*.png|jpg + 清单 CSV
+
+口径：
+- 真实图按 sha256 去重后取 500 张，**硬链接**到每个生成器目录（同一批真图，不重复占空间）；
+- 假图按生成器各取 500，sha256 去重；
+- 抽样顺序固定（按 parquet 行序 + 确定性抽样索引），同参数两次运行结果一致；
+- 许可 CC BY-NC-SA 4.0：仅研究/评测用，不得随产品分发（写进 D:\\data\\README.md）。
+
+用法：
+    python scripts/build_genimage_subset.py --per-class 500 --seed 20261129
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import io
+import json
+import os
+import sys
+from pathlib import Path
+
+import pyarrow.parquet as pq
+from PIL import Image
+
+RAW = Path(r"D:\data\generated\genimage\_raw")
+OUT = Path(r"D:\data\generated\genimage")
+MAN = Path(r"D:\data\manifests")
+
+GENERATORS = {1: "ADM", 2: "BigGAN", 3: "GLIDE", 4: "Midjourney",
+              5: "SD14", 6: "SD15", 7: "VQDM", 8: "Wukong"}
+
+
+def shards() -> list[Path]:
+    return sorted(RAW.glob("validation-*.parquet"))
+
+
+def iter_rows(paths: list[Path]):
+    for p in paths:
+        tbl = pq.read_table(str(p), columns=["image", "label", "generator"])
+        img_col = tbl.column("image").combine_chunks()
+        lab = tbl.column("label").to_pylist()
+        gen = tbl.column("generator").to_pylist()
+        raw = img_col.flatten()[0].to_pylist() if hasattr(img_col, "flatten") else None
+        if raw is None:
+            raise RuntimeError("Image 列结构不符合预期")
+        for i, (b, l, g) in enumerate(zip(raw, lab, gen)):
+            yield b.get("bytes"), int(l), int(g), p.name, i
+
+
+def save_image(blob: bytes, dst: Path) -> None:
+    with Image.open(io.BytesIO(blob)) as im:
+        im = im.convert("RGB")
+        w, h = im.size
+        fmt = "PNG" if dst.suffix.lower() == ".png" else "JPEG"
+        im.save(dst, fmt, quality=95 if fmt == "JPEG" else None)
+
+
+def pick(target: int, seen: set[str]) -> int:
+    return target
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--per-class", type=int, default=500)
+    ap.add_argument("--seed", type=int, default=20261129)
+    ap.add_argument("--limit-scan", type=int, default=0, help="只扫前 N 个 parquet（调试）")
+    args = ap.parse_args()
+
+    paths = shards()
+    if not paths:
+        print("没有找到 _raw/validation-*.parquet，先跑 D:\\work\\scripts\\dl_parallel.py")
+        return 2
+    if args.limit_scan:
+        paths = paths[: args.limit_scan]
+    print("读取 %d 个分片：%s" % (len(paths), [p.name for p in paths]))
+
+    real, fake = [], []
+    seen: set[str] = set()
+    for blob, lab, gen, shard, row in iter_rows(paths):
+        if not blob:
+            continue
+        h = hashlib.sha256(blob).hexdigest()
+        if h in seen:
+            continue
+        seen.add(h)
+        item = {"blob": blob, "sha256": h, "label": lab, "generator": gen, "shard": shard, "row": row}
+        if lab == 0:
+            if len(real) < args.per_class:
+                real.append(item)
+        elif gen in GENERATORS and len(fake) < args.per_class * len(GENERATORS):
+            fake.append(item)
+        if len(real) >= args.per_class and all(
+                sum(1 for f in fake if f["generator"] == g) >= args.per_class for g in GENERATORS):
+            break
+
+    per_gen = {g: [f for f in fake if f["generator"] == g][: args.per_class] for g in GENERATORS}
+    print("真图 %d 张；假图各生成器 %s" % (len(real),
+          {GENERATORS[g]: len(v) for g, v in per_gen.items()}))
+
+    rows = []
+    real_master = OUT / "_real_master"
+    real_master.mkdir(parents=True, exist_ok=True)
+    for item in real:
+        p = real_master / ("%s.png" % item["sha256"][:16])
+        if not p.exists():
+            save_image(item["blob"], p)
+    for g, name in GENERATORS.items():
+        for split in ("real", "fake"):
+            (OUT / name / split).mkdir(parents=True, exist_ok=True)
+        for item in real:
+            src = real_master / ("%s.png" % item["sha256"][:16])
+            dst = OUT / name / "real" / src.name
+            if not dst.exists():
+                try:
+                    os.link(src, dst)
+                except OSError:
+                    save_image(item["blob"], dst)
+            rows.append({"path": str(dst), "label": 0, "generator": name, "source": "Tiny-GenImage/validation",
+                         "sha256": item["sha256"], "seed": args.seed, "gt_path": "", "purpose": "eval"})
+        for item in per_gen[g]:
+            dst = OUT / name / "fake" / ("%s.png" % item["sha256"][:16])
+            if not dst.exists():
+                save_image(item["blob"], dst)
+            rows.append({"path": str(dst), "label": 1, "generator": name, "source": "Tiny-GenImage/validation",
+                         "sha256": item["sha256"], "seed": args.seed, "gt_path": "", "purpose": "eval"})
+
+    MAN.mkdir(parents=True, exist_ok=True)
+    csv_path = MAN / ("genimage_subset_%d.csv" % args.per_class)
+    with open(csv_path, "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+        w.writeheader()
+        w.writerows(rows)
+    summary = {"csv": str(csv_path), "rows": len(rows), "per_class": args.per_class,
+               "seed": args.seed, "generators": list(GENERATORS.values()),
+               "shards": [p.name for p in paths]}
+    (MAN / ("genimage_subset_%d.json" % args.per_class)).write_text(
+        json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(json.dumps(summary, ensure_ascii=False, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -362,9 +362,11 @@ generated:                   # AIGC/整幅生成判据族（全部自定；见 d
       hp_radius: 3           # 自定：高通残差核半径
       win: 16                # 自定：局部方差窗口
     layout:                  # G4：文档版式一致性（M2）
-      enabled: false
+      enabled: true
       fuse_weight: null
-      min_lines: 6           # 自定：少于该数量的结构线不判版式
+      tile: 32               # 自定：瓦片边长
+      top_q: 0.90            # 自定：取该分位的瓦片离群度作判据分
+      z_k: 2.5               # 自定：稳健离群度达到该值即判 1.0
     recon_error:             # G5：重建误差类（M3，需权重与 GPU）
       enabled: false
       fuse_weight: null

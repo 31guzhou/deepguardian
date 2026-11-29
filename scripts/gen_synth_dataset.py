@@ -115,7 +115,12 @@ def make_one(kind: str, seed: int, idx: int) -> tuple[np.ndarray, int, str, np.n
     fake = kind != "doc_real"
     doc, boxes = _draw_doc(rng, fake)
     if kind == "doc_real":
-        return _camera_ise(doc, rng, int(rng.integers(72, 90))), 0, "doc_real", None
+        # 一半平板扫描（不旋转，锐利 + JPEG），一半手机翻拍（微旋转 + 轻微失焦 + JPEG）
+        if rng.random() < 0.5:
+            ok, buf = cv2.imencode(".jpg", doc, [int(cv2.IMWRITE_JPEG_QUALITY), int(rng.integers(80, 92))])
+            return cv2.imdecode(buf, cv2.IMREAD_COLOR), 0, "doc_real", None
+        blurred = cv2.GaussianBlur(doc, (3, 3), float(rng.uniform(0.4, 0.9)))
+        return _camera_ise(blurred, rng, int(rng.integers(75, 88))), 0, "doc_real", None
 
     if kind == "doc_whole":
         return _generated_ise(doc, rng), 1, "doc_whole", np.zeros((H, W), np.uint8) + 255
@@ -138,6 +143,11 @@ def make_one(kind: str, seed: int, idx: int) -> tuple[np.ndarray, int, str, np.n
         gt[y0:y0 + row_h, b[0] + 2:b[2] - 2] = 255
     else:
         raise ValueError("未知类别 %s" % kind)
+    # 粘贴区域来自"另一次成像/另一套渲染"：只在该区域内换锐度，模拟真实的锐度不连续
+    ys, xs = np.nonzero(gt)
+    y0, y1, x0, x1 = int(ys.min()), int(ys.max()) + 1, int(xs.min()), int(xs.max()) + 1
+    patch = cv2.GaussianBlur(out[y0:y1, x0:x1], (3, 3), float(rng.uniform(0.8, 1.4)))
+    out[y0:y1, x0:x1] = patch
     return _generated_ise(out, rng), 1, kind, gt
 
 

@@ -41,7 +41,7 @@ PREDICATES: Dict[str, Dict[str, str]] = {
         "module": "layout",
         "applicable_to": "document",
         "label": "M2 · 文档版式一致性（整页替换/贴结论行/改金额）",
-        "status": "planned",
+        "status": "implemented",
     },
     "recon_error": {
         "module": "recon_error",
