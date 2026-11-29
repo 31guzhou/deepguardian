@@ -28,18 +28,18 @@
 | T10 | N 源仲裁 + 移除联合判据 | 已完成 | `inference/arbiter/nsource.py` | `python -m unittest inference.tests.test_nsource` | — |
 | T11 | pipeline 接线（legacy/unified 单分支） | 已完成 | `inference/orchestrator/pipeline.py` | `python -m unittest inference.tests.test_craf_pipeline inference.tests.test_api_compat` | — |
 | T12 | 4 图内核级评测脚本 | 已完成 | `bench/eval_craf_kernels.py` | `python bench/eval_craf_kernels.py` | K2 在拼接样例把 0.023→0.220 |
-| T13 | 可控合成集生成器 `bench/synth_gen.py` | 进行中（子代理 bench-synthb） | `bench/synth_gen.py` | `python -m unittest bench.tests.test_synth_gen` | 子代理若失败：按 CRAF_DESIGN §7.1 表重写，先落 manifest 与确定性再做维度覆盖 |
-| T14 | 消融执行器 `bench/ablation.py` | 进行中（同上） | `bench/ablation.py` | 同上 | 构件×条件×指标按 §7.2；未落地模块写 nan+note，不抛 |
+| T13 | 可控合成集生成器 | 已完成 | `bench/synth_gen.py`（子代理交付，根 agent 补细节层） | `python -m unittest bench.tests.test_synth_gen`（5 项 OK）；`python -m bench.synth_gen --quick` | **已知限制**：程序化底图即使补了 σ=8 细节层，SIFT/稀疏内核仍偏弱 → 像素指标评测改用 `gen_eval_set.py` 的真实底图集 |
+| T14 | 消融执行器 + 真实消融开关 | 已完成 | `bench/ablation.py`、`bench/gen_eval_set.py`、config 的 `craf.drop_kernels/disable_*/force_two_source`、`arbiter.removal.enabled` | `python -m bench.ablation --set-dir var/evalset/realA --out bench/results/ablation_realA.csv` | 下一步：跑全矩阵并把结论写入 RESULTS（进行中） |
 | T15 | CAPABILITIES 三态收口（K6/K2 行） | 未开始 | `docs/CAPABILITIES.md`、`scripts/audit_capabilities.py` | `python scripts/audit_capabilities.py` | T8/T6 已落地 → K2/K6 行可改 experimental（K6 需单测+实跑后再改） |
 | T17 | 性能预算实测（1080p/4K，UFE ≤8s） | 已完成 | `var/perf_budget.py`（开发期脚本） | `python var/perf_budget.py`：1080p 1.26s / 4K 2.85s（unified，deep 关） | 4K 上 K6 占 1.33s，可后续降采样估计 Q |
-| T16 | 全量回归 + 提交 | 进行中 | — | `python -m unittest discover -s inference/tests -t .`（325 OK, skip 4）、`-s bench/tests`（15 OK, skip 3） | 每次提交前跑这三条 + audit + check_docs |
+| T16 | 全量回归 + 提交 | 进行中 | — | `python -m unittest discover -s inference/tests -t .`（325 OK, skip 4）、`-s bench/tests`（20 OK, skip 3） | 每次提交前跑这三条 + audit + check_docs |
 
 ## 3. 最近验证基线（改动后必须重新跑并更新本行）
 
 | 门禁 | 命令 | 期望 |
 |---|---|---|
 | inference 单测 | `python -m unittest discover -s inference/tests -t .` | 325 tests OK（skipped=4） |
-| bench 单测 | `python -m unittest discover -s bench/tests -t .` | 15 tests OK（skipped=3） |
+| bench 单测 | `python -m unittest discover -s bench/tests -t .` | 20 tests OK（skipped=3） |
 | 能力审计 | `python scripts/audit_capabilities.py` | exit 0，PASS |
 | 文档漂移 | `set DG_NODE=<bundled node> & python scripts/check_docs.py` | exit 0，PASS（无 DG_NODE 会 FileNotFoundError，属环境问题） |
 | CRAF 4 图 | `python bench/eval_craf_kernels.py` | K1 0.089/0.195/0.023/0.000；all4 0.089/0.195/0.220/0.010 |

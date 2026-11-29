@@ -29,7 +29,7 @@
 | 3 | python scripts/smoke.py | **40/40 PASS**（stub 后端 + 多模态合成输入，含四模态落库） |
 | 4 | node --test gateway/test/ | **46 tests, 46 pass, 0 fail**（38 原有 + 8 同源托管） |
 | 5 | node web/scripts/verify_no_fake.mjs | **9/9 PASS**（9 类假数据/过时口径计数均为 0） |
-| 6 | python -m unittest discover -s bench/tests -t . | **15 tests, OK (skipped=3)** |
+| 6 | python -m unittest discover -s bench/tests -t . | **20 tests, OK (skipped=3)** |
 | 7 | python scripts/http_e2e.py（需先起 8081/8080） | **27/27 PASS** |
 | 8 | python scripts/measure_trad_baseline.py | 4 图逐图 F1，E01 参数族 macro 0.0981（未标定，仅基线） |
 

@@ -1,0 +1,361 @@
+run_id,set_id,remove_component,metric,value,n,seed,note
+realA|clean|__baseline__,realA,__baseline__,pixel_P,0.198067,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|__baseline__,realA,__baseline__,pixel_R,0.19478,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|__baseline__,realA,__baseline__,pixel_F1,0.19641,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|__baseline__,realA,__baseline__,image_F1,nan,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|__baseline__,realA,__baseline__,region_IoU,0.083908,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|__baseline__,realA,__baseline__,recall_copymove,1.0,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|__baseline__,realA,__baseline__,recall_splice,0.75,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|__baseline__,realA,__baseline__,recall_removal,nan,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|__baseline__,realA,__baseline__,recall_generative,nan,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|__baseline__,realA,__baseline__,latency_ms,496.792894,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|strong_compress|__baseline__,realA,__baseline__,pixel_P,0.069385,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|__baseline__,realA,__baseline__,pixel_R,0.13845,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|__baseline__,realA,__baseline__,pixel_F1,0.092442,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|__baseline__,realA,__baseline__,image_F1,nan,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|__baseline__,realA,__baseline__,region_IoU,0.043484,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|__baseline__,realA,__baseline__,recall_copymove,1.0,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|__baseline__,realA,__baseline__,recall_splice,1.0,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|__baseline__,realA,__baseline__,recall_removal,nan,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|__baseline__,realA,__baseline__,recall_generative,nan,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|__baseline__,realA,__baseline__,latency_ms,457.615167,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|multi_region|__baseline__,realA,__baseline__,pixel_P,nan,0,42,该条件下无样本
+realA|multi_region|__baseline__,realA,__baseline__,pixel_R,nan,0,42,该条件下无样本
+realA|multi_region|__baseline__,realA,__baseline__,pixel_F1,nan,0,42,该条件下无样本
+realA|multi_region|__baseline__,realA,__baseline__,image_F1,nan,0,42,该条件下无样本
+realA|multi_region|__baseline__,realA,__baseline__,region_IoU,nan,0,42,该条件下无样本
+realA|multi_region|__baseline__,realA,__baseline__,recall_copymove,nan,0,42,该条件下无样本
+realA|multi_region|__baseline__,realA,__baseline__,recall_splice,nan,0,42,该条件下无样本
+realA|multi_region|__baseline__,realA,__baseline__,recall_removal,nan,0,42,该条件下无样本
+realA|multi_region|__baseline__,realA,__baseline__,recall_generative,nan,0,42,该条件下无样本
+realA|multi_region|__baseline__,realA,__baseline__,latency_ms,nan,0,42,该条件下无样本
+realA|clean|K1,realA,K1,pixel_P,0.22051,18,42,"kernels=K3,K2; sources=dense,sparse,block"
+realA|clean|K1,realA,K1,pixel_R,0.173146,18,42,"kernels=K3,K2; sources=dense,sparse,block"
+realA|clean|K1,realA,K1,pixel_F1,0.193979,18,42,"kernels=K3,K2; sources=dense,sparse,block"
+realA|clean|K1,realA,K1,image_F1,nan,18,42,"kernels=K3,K2; sources=dense,sparse,block"
+realA|clean|K1,realA,K1,region_IoU,0.089007,18,42,"kernels=K3,K2; sources=dense,sparse,block"
+realA|clean|K1,realA,K1,recall_copymove,1.0,18,42,"kernels=K3,K2; sources=dense,sparse,block"
+realA|clean|K1,realA,K1,recall_splice,1.0,18,42,"kernels=K3,K2; sources=dense,sparse,block"
+realA|clean|K1,realA,K1,recall_removal,nan,18,42,"kernels=K3,K2; sources=dense,sparse,block"
+realA|clean|K1,realA,K1,recall_generative,nan,18,42,"kernels=K3,K2; sources=dense,sparse,block"
+realA|clean|K1,realA,K1,latency_ms,566.7629,18,42,"kernels=K3,K2; sources=dense,sparse,block"
+realA|strong_compress|K1,realA,K1,pixel_P,0.095034,6,42,"kernels=K3; sources=dense,sparse,block"
+realA|strong_compress|K1,realA,K1,pixel_R,0.045292,6,42,"kernels=K3; sources=dense,sparse,block"
+realA|strong_compress|K1,realA,K1,pixel_F1,0.061347,6,42,"kernels=K3; sources=dense,sparse,block"
+realA|strong_compress|K1,realA,K1,image_F1,nan,6,42,"kernels=K3; sources=dense,sparse,block"
+realA|strong_compress|K1,realA,K1,region_IoU,0.033378,6,42,"kernels=K3; sources=dense,sparse,block"
+realA|strong_compress|K1,realA,K1,recall_copymove,1.0,6,42,"kernels=K3; sources=dense,sparse,block"
+realA|strong_compress|K1,realA,K1,recall_splice,1.0,6,42,"kernels=K3; sources=dense,sparse,block"
+realA|strong_compress|K1,realA,K1,recall_removal,nan,6,42,"kernels=K3; sources=dense,sparse,block"
+realA|strong_compress|K1,realA,K1,recall_generative,nan,6,42,"kernels=K3; sources=dense,sparse,block"
+realA|strong_compress|K1,realA,K1,latency_ms,611.715217,6,42,"kernels=K3; sources=dense,sparse,block"
+realA|multi_region|K1,realA,K1,pixel_P,nan,0,42,该条件下无样本
+realA|multi_region|K1,realA,K1,pixel_R,nan,0,42,该条件下无样本
+realA|multi_region|K1,realA,K1,pixel_F1,nan,0,42,该条件下无样本
+realA|multi_region|K1,realA,K1,image_F1,nan,0,42,该条件下无样本
+realA|multi_region|K1,realA,K1,region_IoU,nan,0,42,该条件下无样本
+realA|multi_region|K1,realA,K1,recall_copymove,nan,0,42,该条件下无样本
+realA|multi_region|K1,realA,K1,recall_splice,nan,0,42,该条件下无样本
+realA|multi_region|K1,realA,K1,recall_removal,nan,0,42,该条件下无样本
+realA|multi_region|K1,realA,K1,recall_generative,nan,0,42,该条件下无样本
+realA|multi_region|K1,realA,K1,latency_ms,nan,0,42,该条件下无样本
+realA|clean|K2,realA,K2,pixel_P,0.127847,18,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|clean|K2,realA,K2,pixel_R,0.115047,18,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|clean|K2,realA,K2,pixel_F1,0.12111,18,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|clean|K2,realA,K2,image_F1,nan,18,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|clean|K2,realA,K2,region_IoU,0.035322,18,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|clean|K2,realA,K2,recall_copymove,1.0,18,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|clean|K2,realA,K2,recall_splice,0.75,18,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|clean|K2,realA,K2,recall_removal,nan,18,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|clean|K2,realA,K2,recall_generative,nan,18,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|clean|K2,realA,K2,latency_ms,665.131272,18,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K2,realA,K2,pixel_P,0.069385,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K2,realA,K2,pixel_R,0.13845,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K2,realA,K2,pixel_F1,0.092442,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K2,realA,K2,image_F1,nan,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K2,realA,K2,region_IoU,0.043484,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K2,realA,K2,recall_copymove,1.0,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K2,realA,K2,recall_splice,1.0,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K2,realA,K2,recall_removal,nan,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K2,realA,K2,recall_generative,nan,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K2,realA,K2,latency_ms,508.677117,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|multi_region|K2,realA,K2,pixel_P,nan,0,42,该条件下无样本
+realA|multi_region|K2,realA,K2,pixel_R,nan,0,42,该条件下无样本
+realA|multi_region|K2,realA,K2,pixel_F1,nan,0,42,该条件下无样本
+realA|multi_region|K2,realA,K2,image_F1,nan,0,42,该条件下无样本
+realA|multi_region|K2,realA,K2,region_IoU,nan,0,42,该条件下无样本
+realA|multi_region|K2,realA,K2,recall_copymove,nan,0,42,该条件下无样本
+realA|multi_region|K2,realA,K2,recall_splice,nan,0,42,该条件下无样本
+realA|multi_region|K2,realA,K2,recall_removal,nan,0,42,该条件下无样本
+realA|multi_region|K2,realA,K2,recall_generative,nan,0,42,该条件下无样本
+realA|multi_region|K2,realA,K2,latency_ms,nan,0,42,该条件下无样本
+realA|clean|K3,realA,K3,pixel_P,0.185553,18,42,"kernels=K1,K2; sources=dense,sparse,block"
+realA|clean|K3,realA,K3,pixel_R,0.328825,18,42,"kernels=K1,K2; sources=dense,sparse,block"
+realA|clean|K3,realA,K3,pixel_F1,0.237236,18,42,"kernels=K1,K2; sources=dense,sparse,block"
+realA|clean|K3,realA,K3,image_F1,nan,18,42,"kernels=K1,K2; sources=dense,sparse,block"
+realA|clean|K3,realA,K3,region_IoU,0.105809,18,42,"kernels=K1,K2; sources=dense,sparse,block"
+realA|clean|K3,realA,K3,recall_copymove,1.0,18,42,"kernels=K1,K2; sources=dense,sparse,block"
+realA|clean|K3,realA,K3,recall_splice,0.75,18,42,"kernels=K1,K2; sources=dense,sparse,block"
+realA|clean|K3,realA,K3,recall_removal,nan,18,42,"kernels=K1,K2; sources=dense,sparse,block"
+realA|clean|K3,realA,K3,recall_generative,nan,18,42,"kernels=K1,K2; sources=dense,sparse,block"
+realA|clean|K3,realA,K3,latency_ms,545.619272,18,42,"kernels=K1,K2; sources=dense,sparse,block"
+realA|strong_compress|K3,realA,K3,pixel_P,0.04456,6,42,"kernels=K1; sources=dense,sparse,block"
+realA|strong_compress|K3,realA,K3,pixel_R,0.153582,6,42,"kernels=K1; sources=dense,sparse,block"
+realA|strong_compress|K3,realA,K3,pixel_F1,0.069078,6,42,"kernels=K1; sources=dense,sparse,block"
+realA|strong_compress|K3,realA,K3,image_F1,nan,6,42,"kernels=K1; sources=dense,sparse,block"
+realA|strong_compress|K3,realA,K3,region_IoU,0.051889,6,42,"kernels=K1; sources=dense,sparse,block"
+realA|strong_compress|K3,realA,K3,recall_copymove,1.0,6,42,"kernels=K1; sources=dense,sparse,block"
+realA|strong_compress|K3,realA,K3,recall_splice,1.0,6,42,"kernels=K1; sources=dense,sparse,block"
+realA|strong_compress|K3,realA,K3,recall_removal,nan,6,42,"kernels=K1; sources=dense,sparse,block"
+realA|strong_compress|K3,realA,K3,recall_generative,nan,6,42,"kernels=K1; sources=dense,sparse,block"
+realA|strong_compress|K3,realA,K3,latency_ms,512.0886,6,42,"kernels=K1; sources=dense,sparse,block"
+realA|multi_region|K3,realA,K3,pixel_P,nan,0,42,该条件下无样本
+realA|multi_region|K3,realA,K3,pixel_R,nan,0,42,该条件下无样本
+realA|multi_region|K3,realA,K3,pixel_F1,nan,0,42,该条件下无样本
+realA|multi_region|K3,realA,K3,image_F1,nan,0,42,该条件下无样本
+realA|multi_region|K3,realA,K3,region_IoU,nan,0,42,该条件下无样本
+realA|multi_region|K3,realA,K3,recall_copymove,nan,0,42,该条件下无样本
+realA|multi_region|K3,realA,K3,recall_splice,nan,0,42,该条件下无样本
+realA|multi_region|K3,realA,K3,recall_removal,nan,0,42,该条件下无样本
+realA|multi_region|K3,realA,K3,recall_generative,nan,0,42,该条件下无样本
+realA|multi_region|K3,realA,K3,latency_ms,nan,0,42,该条件下无样本
+realA|clean|K4,realA,K4,pixel_P,0.198067,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|K4,realA,K4,pixel_R,0.19478,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|K4,realA,K4,pixel_F1,0.19641,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|K4,realA,K4,image_F1,nan,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|K4,realA,K4,region_IoU,0.083908,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|K4,realA,K4,recall_copymove,1.0,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|K4,realA,K4,recall_splice,0.75,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|K4,realA,K4,recall_removal,nan,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|K4,realA,K4,recall_generative,nan,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|K4,realA,K4,latency_ms,682.286772,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|strong_compress|K4,realA,K4,pixel_P,0.069385,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K4,realA,K4,pixel_R,0.13845,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K4,realA,K4,pixel_F1,0.092442,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K4,realA,K4,image_F1,nan,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K4,realA,K4,region_IoU,0.043484,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K4,realA,K4,recall_copymove,1.0,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K4,realA,K4,recall_splice,1.0,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K4,realA,K4,recall_removal,nan,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K4,realA,K4,recall_generative,nan,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|K4,realA,K4,latency_ms,673.311483,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|multi_region|K4,realA,K4,pixel_P,nan,0,42,该条件下无样本
+realA|multi_region|K4,realA,K4,pixel_R,nan,0,42,该条件下无样本
+realA|multi_region|K4,realA,K4,pixel_F1,nan,0,42,该条件下无样本
+realA|multi_region|K4,realA,K4,image_F1,nan,0,42,该条件下无样本
+realA|multi_region|K4,realA,K4,region_IoU,nan,0,42,该条件下无样本
+realA|multi_region|K4,realA,K4,recall_copymove,nan,0,42,该条件下无样本
+realA|multi_region|K4,realA,K4,recall_splice,nan,0,42,该条件下无样本
+realA|multi_region|K4,realA,K4,recall_removal,nan,0,42,该条件下无样本
+realA|multi_region|K4,realA,K4,recall_generative,nan,0,42,该条件下无样本
+realA|multi_region|K4,realA,K4,latency_ms,nan,0,42,该条件下无样本
+realA|clean|K5,realA,K5,pixel_P,0.29673,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|clean|K5,realA,K5,pixel_R,0.181862,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|clean|K5,realA,K5,pixel_F1,0.225511,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|clean|K5,realA,K5,image_F1,nan,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|clean|K5,realA,K5,region_IoU,0.079774,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|clean|K5,realA,K5,recall_copymove,1.0,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|clean|K5,realA,K5,recall_splice,0.75,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|clean|K5,realA,K5,recall_removal,nan,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|clean|K5,realA,K5,recall_generative,nan,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|clean|K5,realA,K5,latency_ms,712.382444,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|strong_compress|K5,realA,K5,pixel_P,0.061336,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|K5,realA,K5,pixel_R,0.093158,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|K5,realA,K5,pixel_F1,0.07397,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|K5,realA,K5,image_F1,nan,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|K5,realA,K5,region_IoU,0.010106,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|K5,realA,K5,recall_copymove,1.0,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|K5,realA,K5,recall_splice,1.0,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|K5,realA,K5,recall_removal,nan,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|K5,realA,K5,recall_generative,nan,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|K5,realA,K5,latency_ms,451.243017,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|multi_region|K5,realA,K5,pixel_P,nan,0,42,该条件下无样本
+realA|multi_region|K5,realA,K5,pixel_R,nan,0,42,该条件下无样本
+realA|multi_region|K5,realA,K5,pixel_F1,nan,0,42,该条件下无样本
+realA|multi_region|K5,realA,K5,image_F1,nan,0,42,该条件下无样本
+realA|multi_region|K5,realA,K5,region_IoU,nan,0,42,该条件下无样本
+realA|multi_region|K5,realA,K5,recall_copymove,nan,0,42,该条件下无样本
+realA|multi_region|K5,realA,K5,recall_splice,nan,0,42,该条件下无样本
+realA|multi_region|K5,realA,K5,recall_removal,nan,0,42,该条件下无样本
+realA|multi_region|K5,realA,K5,recall_generative,nan,0,42,该条件下无样本
+realA|multi_region|K5,realA,K5,latency_ms,nan,0,42,该条件下无样本
+realA|clean|K6,realA,K6,pixel_P,0.354173,18,42,"kernels=K1,K3,K2; sources=sparse"
+realA|clean|K6,realA,K6,pixel_R,0.063317,18,42,"kernels=K1,K3,K2; sources=sparse"
+realA|clean|K6,realA,K6,pixel_F1,0.107428,18,42,"kernels=K1,K3,K2; sources=sparse"
+realA|clean|K6,realA,K6,image_F1,nan,18,42,"kernels=K1,K3,K2; sources=sparse"
+realA|clean|K6,realA,K6,region_IoU,0.026034,18,42,"kernels=K1,K3,K2; sources=sparse"
+realA|clean|K6,realA,K6,recall_copymove,0.214286,18,42,"kernels=K1,K3,K2; sources=sparse"
+realA|clean|K6,realA,K6,recall_splice,0.25,18,42,"kernels=K1,K3,K2; sources=sparse"
+realA|clean|K6,realA,K6,recall_removal,nan,18,42,"kernels=K1,K3,K2; sources=sparse"
+realA|clean|K6,realA,K6,recall_generative,nan,18,42,"kernels=K1,K3,K2; sources=sparse"
+realA|clean|K6,realA,K6,latency_ms,503.408694,18,42,"kernels=K1,K3,K2; sources=sparse"
+realA|strong_compress|K6,realA,K6,pixel_P,0.095034,6,42,"kernels=K1,K3; sources=sparse"
+realA|strong_compress|K6,realA,K6,pixel_R,0.045292,6,42,"kernels=K1,K3; sources=sparse"
+realA|strong_compress|K6,realA,K6,pixel_F1,0.061347,6,42,"kernels=K1,K3; sources=sparse"
+realA|strong_compress|K6,realA,K6,image_F1,nan,6,42,"kernels=K1,K3; sources=sparse"
+realA|strong_compress|K6,realA,K6,region_IoU,0.033378,6,42,"kernels=K1,K3; sources=sparse"
+realA|strong_compress|K6,realA,K6,recall_copymove,0.5,6,42,"kernels=K1,K3; sources=sparse"
+realA|strong_compress|K6,realA,K6,recall_splice,0.5,6,42,"kernels=K1,K3; sources=sparse"
+realA|strong_compress|K6,realA,K6,recall_removal,nan,6,42,"kernels=K1,K3; sources=sparse"
+realA|strong_compress|K6,realA,K6,recall_generative,nan,6,42,"kernels=K1,K3; sources=sparse"
+realA|strong_compress|K6,realA,K6,latency_ms,470.516117,6,42,"kernels=K1,K3; sources=sparse"
+realA|multi_region|K6,realA,K6,pixel_P,nan,0,42,该条件下无样本
+realA|multi_region|K6,realA,K6,pixel_R,nan,0,42,该条件下无样本
+realA|multi_region|K6,realA,K6,pixel_F1,nan,0,42,该条件下无样本
+realA|multi_region|K6,realA,K6,image_F1,nan,0,42,该条件下无样本
+realA|multi_region|K6,realA,K6,region_IoU,nan,0,42,该条件下无样本
+realA|multi_region|K6,realA,K6,recall_copymove,nan,0,42,该条件下无样本
+realA|multi_region|K6,realA,K6,recall_splice,nan,0,42,该条件下无样本
+realA|multi_region|K6,realA,K6,recall_removal,nan,0,42,该条件下无样本
+realA|multi_region|K6,realA,K6,recall_generative,nan,0,42,该条件下无样本
+realA|multi_region|K6,realA,K6,latency_ms,nan,0,42,该条件下无样本
+realA|clean|Q,realA,Q,pixel_P,0.256574,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|clean|Q,realA,Q,pixel_R,0.188603,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|clean|Q,realA,Q,pixel_F1,0.217399,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|clean|Q,realA,Q,image_F1,nan,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|clean|Q,realA,Q,region_IoU,0.083743,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|clean|Q,realA,Q,recall_copymove,1.0,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|clean|Q,realA,Q,recall_splice,0.75,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|clean|Q,realA,Q,recall_removal,nan,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|clean|Q,realA,Q,recall_generative,nan,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|clean|Q,realA,Q,latency_ms,510.927417,18,42,"kernels=K1,K3,K2; sources=sparse,block"
+realA|strong_compress|Q,realA,Q,pixel_P,0.069385,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|Q,realA,Q,pixel_R,0.13845,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|Q,realA,Q,pixel_F1,0.092442,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|Q,realA,Q,image_F1,nan,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|Q,realA,Q,region_IoU,0.043484,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|Q,realA,Q,recall_copymove,1.0,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|Q,realA,Q,recall_splice,1.0,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|Q,realA,Q,recall_removal,nan,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|Q,realA,Q,recall_generative,nan,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|Q,realA,Q,latency_ms,469.4107,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|multi_region|Q,realA,Q,pixel_P,nan,0,42,该条件下无样本
+realA|multi_region|Q,realA,Q,pixel_R,nan,0,42,该条件下无样本
+realA|multi_region|Q,realA,Q,pixel_F1,nan,0,42,该条件下无样本
+realA|multi_region|Q,realA,Q,image_F1,nan,0,42,该条件下无样本
+realA|multi_region|Q,realA,Q,region_IoU,nan,0,42,该条件下无样本
+realA|multi_region|Q,realA,Q,recall_copymove,nan,0,42,该条件下无样本
+realA|multi_region|Q,realA,Q,recall_splice,nan,0,42,该条件下无样本
+realA|multi_region|Q,realA,Q,recall_removal,nan,0,42,该条件下无样本
+realA|multi_region|Q,realA,Q,recall_generative,nan,0,42,该条件下无样本
+realA|multi_region|Q,realA,Q,latency_ms,nan,0,42,该条件下无样本
+realA|clean|routing,realA,routing,pixel_P,0.173212,18,42,"kernels=K1,K3; sources=sparse,block"
+realA|clean|routing,realA,routing,pixel_R,0.241166,18,42,"kernels=K1,K3; sources=sparse,block"
+realA|clean|routing,realA,routing,pixel_F1,0.201617,18,42,"kernels=K1,K3; sources=sparse,block"
+realA|clean|routing,realA,routing,image_F1,nan,18,42,"kernels=K1,K3; sources=sparse,block"
+realA|clean|routing,realA,routing,region_IoU,0.058279,18,42,"kernels=K1,K3; sources=sparse,block"
+realA|clean|routing,realA,routing,recall_copymove,1.0,18,42,"kernels=K1,K3; sources=sparse,block"
+realA|clean|routing,realA,routing,recall_splice,0.75,18,42,"kernels=K1,K3; sources=sparse,block"
+realA|clean|routing,realA,routing,recall_removal,nan,18,42,"kernels=K1,K3; sources=sparse,block"
+realA|clean|routing,realA,routing,recall_generative,nan,18,42,"kernels=K1,K3; sources=sparse,block"
+realA|clean|routing,realA,routing,latency_ms,560.021906,18,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|routing,realA,routing,pixel_P,0.034953,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|routing,realA,routing,pixel_R,0.108289,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|routing,realA,routing,pixel_F1,0.052847,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|routing,realA,routing,image_F1,nan,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|routing,realA,routing,region_IoU,0.019583,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|routing,realA,routing,recall_copymove,1.0,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|routing,realA,routing,recall_splice,1.0,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|routing,realA,routing,recall_removal,nan,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|routing,realA,routing,recall_generative,nan,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|strong_compress|routing,realA,routing,latency_ms,502.556483,6,42,"kernels=K1,K3; sources=sparse,block"
+realA|multi_region|routing,realA,routing,pixel_P,nan,0,42,该条件下无样本
+realA|multi_region|routing,realA,routing,pixel_R,nan,0,42,该条件下无样本
+realA|multi_region|routing,realA,routing,pixel_F1,nan,0,42,该条件下无样本
+realA|multi_region|routing,realA,routing,image_F1,nan,0,42,该条件下无样本
+realA|multi_region|routing,realA,routing,region_IoU,nan,0,42,该条件下无样本
+realA|multi_region|routing,realA,routing,recall_copymove,nan,0,42,该条件下无样本
+realA|multi_region|routing,realA,routing,recall_splice,nan,0,42,该条件下无样本
+realA|multi_region|routing,realA,routing,recall_removal,nan,0,42,该条件下无样本
+realA|multi_region|routing,realA,routing,recall_generative,nan,0,42,该条件下无样本
+realA|multi_region|routing,realA,routing,latency_ms,nan,0,42,该条件下无样本
+realA|clean|dual_factor_weight,realA,dual_factor_weight,pixel_P,0.198067,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|dual_factor_weight,realA,dual_factor_weight,pixel_R,0.19478,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|dual_factor_weight,realA,dual_factor_weight,pixel_F1,0.19641,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|dual_factor_weight,realA,dual_factor_weight,image_F1,nan,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|dual_factor_weight,realA,dual_factor_weight,region_IoU,0.083908,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|dual_factor_weight,realA,dual_factor_weight,recall_copymove,1.0,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|dual_factor_weight,realA,dual_factor_weight,recall_splice,0.75,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|dual_factor_weight,realA,dual_factor_weight,recall_removal,nan,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|dual_factor_weight,realA,dual_factor_weight,recall_generative,nan,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|dual_factor_weight,realA,dual_factor_weight,latency_ms,608.212206,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|strong_compress|dual_factor_weight,realA,dual_factor_weight,pixel_P,0.069385,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|dual_factor_weight,realA,dual_factor_weight,pixel_R,0.13845,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|dual_factor_weight,realA,dual_factor_weight,pixel_F1,0.092442,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|dual_factor_weight,realA,dual_factor_weight,image_F1,nan,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|dual_factor_weight,realA,dual_factor_weight,region_IoU,0.043484,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|dual_factor_weight,realA,dual_factor_weight,recall_copymove,1.0,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|dual_factor_weight,realA,dual_factor_weight,recall_splice,1.0,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|dual_factor_weight,realA,dual_factor_weight,recall_removal,nan,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|dual_factor_weight,realA,dual_factor_weight,recall_generative,nan,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|dual_factor_weight,realA,dual_factor_weight,latency_ms,621.777267,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|multi_region|dual_factor_weight,realA,dual_factor_weight,pixel_P,nan,0,42,该条件下无样本
+realA|multi_region|dual_factor_weight,realA,dual_factor_weight,pixel_R,nan,0,42,该条件下无样本
+realA|multi_region|dual_factor_weight,realA,dual_factor_weight,pixel_F1,nan,0,42,该条件下无样本
+realA|multi_region|dual_factor_weight,realA,dual_factor_weight,image_F1,nan,0,42,该条件下无样本
+realA|multi_region|dual_factor_weight,realA,dual_factor_weight,region_IoU,nan,0,42,该条件下无样本
+realA|multi_region|dual_factor_weight,realA,dual_factor_weight,recall_copymove,nan,0,42,该条件下无样本
+realA|multi_region|dual_factor_weight,realA,dual_factor_weight,recall_splice,nan,0,42,该条件下无样本
+realA|multi_region|dual_factor_weight,realA,dual_factor_weight,recall_removal,nan,0,42,该条件下无样本
+realA|multi_region|dual_factor_weight,realA,dual_factor_weight,recall_generative,nan,0,42,该条件下无样本
+realA|multi_region|dual_factor_weight,realA,dual_factor_weight,latency_ms,nan,0,42,该条件下无样本
+realA|clean|removal_joint,realA,removal_joint,pixel_P,0.198067,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|removal_joint,realA,removal_joint,pixel_R,0.19478,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|removal_joint,realA,removal_joint,pixel_F1,0.19641,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|removal_joint,realA,removal_joint,image_F1,nan,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|removal_joint,realA,removal_joint,region_IoU,0.083908,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|removal_joint,realA,removal_joint,recall_copymove,0.928571,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|removal_joint,realA,removal_joint,recall_splice,0.5,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|removal_joint,realA,removal_joint,recall_removal,nan,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|removal_joint,realA,removal_joint,recall_generative,nan,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|removal_joint,realA,removal_joint,latency_ms,718.448439,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|strong_compress|removal_joint,realA,removal_joint,pixel_P,0.069385,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|removal_joint,realA,removal_joint,pixel_R,0.13845,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|removal_joint,realA,removal_joint,pixel_F1,0.092442,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|removal_joint,realA,removal_joint,image_F1,nan,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|removal_joint,realA,removal_joint,region_IoU,0.043484,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|removal_joint,realA,removal_joint,recall_copymove,0.5,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|removal_joint,realA,removal_joint,recall_splice,1.0,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|removal_joint,realA,removal_joint,recall_removal,nan,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|removal_joint,realA,removal_joint,recall_generative,nan,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|removal_joint,realA,removal_joint,latency_ms,532.42105,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|multi_region|removal_joint,realA,removal_joint,pixel_P,nan,0,42,该条件下无样本
+realA|multi_region|removal_joint,realA,removal_joint,pixel_R,nan,0,42,该条件下无样本
+realA|multi_region|removal_joint,realA,removal_joint,pixel_F1,nan,0,42,该条件下无样本
+realA|multi_region|removal_joint,realA,removal_joint,image_F1,nan,0,42,该条件下无样本
+realA|multi_region|removal_joint,realA,removal_joint,region_IoU,nan,0,42,该条件下无样本
+realA|multi_region|removal_joint,realA,removal_joint,recall_copymove,nan,0,42,该条件下无样本
+realA|multi_region|removal_joint,realA,removal_joint,recall_splice,nan,0,42,该条件下无样本
+realA|multi_region|removal_joint,realA,removal_joint,recall_removal,nan,0,42,该条件下无样本
+realA|multi_region|removal_joint,realA,removal_joint,recall_generative,nan,0,42,该条件下无样本
+realA|multi_region|removal_joint,realA,removal_joint,latency_ms,nan,0,42,该条件下无样本
+realA|clean|N_source,realA,N_source,pixel_P,0.242285,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|N_source,realA,N_source,pixel_R,0.116712,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|N_source,realA,N_source,pixel_F1,0.157536,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|N_source,realA,N_source,image_F1,nan,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|N_source,realA,N_source,region_IoU,0.053848,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|N_source,realA,N_source,recall_copymove,0.571429,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|N_source,realA,N_source,recall_splice,0.5,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|N_source,realA,N_source,recall_removal,nan,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|N_source,realA,N_source,recall_generative,nan,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|clean|N_source,realA,N_source,latency_ms,523.627078,18,42,"kernels=K1,K3,K2; sources=dense,sparse,block"
+realA|strong_compress|N_source,realA,N_source,pixel_P,0.095034,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|N_source,realA,N_source,pixel_R,0.045292,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|N_source,realA,N_source,pixel_F1,0.061347,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|N_source,realA,N_source,image_F1,nan,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|N_source,realA,N_source,region_IoU,0.033378,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|N_source,realA,N_source,recall_copymove,0.5,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|N_source,realA,N_source,recall_splice,0.5,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|N_source,realA,N_source,recall_removal,nan,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|N_source,realA,N_source,recall_generative,nan,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|strong_compress|N_source,realA,N_source,latency_ms,508.079733,6,42,"kernels=K1,K3; sources=dense,sparse,block"
+realA|multi_region|N_source,realA,N_source,pixel_P,nan,0,42,该条件下无样本
+realA|multi_region|N_source,realA,N_source,pixel_R,nan,0,42,该条件下无样本
+realA|multi_region|N_source,realA,N_source,pixel_F1,nan,0,42,该条件下无样本
+realA|multi_region|N_source,realA,N_source,image_F1,nan,0,42,该条件下无样本
+realA|multi_region|N_source,realA,N_source,region_IoU,nan,0,42,该条件下无样本
+realA|multi_region|N_source,realA,N_source,recall_copymove,nan,0,42,该条件下无样本
+realA|multi_region|N_source,realA,N_source,recall_splice,nan,0,42,该条件下无样本
+realA|multi_region|N_source,realA,N_source,recall_removal,nan,0,42,该条件下无样本
+realA|multi_region|N_source,realA,N_source,recall_generative,nan,0,42,该条件下无样本
+realA|multi_region|N_source,realA,N_source,latency_ms,nan,0,42,该条件下无样本
