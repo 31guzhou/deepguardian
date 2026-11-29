@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PublicShell } from '../../components/AppShell';
 import { Btn, Honesty, Pill } from '../../design/ui';
-import { getReport, ApiError, ReportPayload, ChainStep, EvidenceImage, Box } from '../../services/api';
+import EvidenceGraphView from '../../components/EvidenceGraph';
+import { getReport, ApiError, ReportPayload, ChainStep, EvidenceImage, Box, CrafPayload } from '../../services/api';
 
 const VERDICT_ZH: Record<string, string> = { real: '未发现篡改', fake: '检测到篡改痕迹', suspicious: '疑似篡改 · 建议人工复核', undetermined: '无法判定' };
 const CONTENT_ZH: Record<string, string> = { image: '图片文件', deepfake: '深度伪造图片', video: '视频文件', audio: '音频文件', text: '文本文件' };
@@ -107,8 +108,10 @@ export default function ReportDetailPage() {
   const metrics = report?.metrics;
   const timings = report?.evidence?.timings;
   const rationale = report?.rationale || [];
-  const craf = (report as unknown as { craf?: { mode?: string; sources?: Record<string, { score?: number; enabled?: boolean; status?: string }> } } | undefined)?.craf;
+  const craf = (report?.craf ?? undefined) as CrafPayload | undefined;
   const isTampered = (payload as unknown as { is_tampered?: boolean })?.is_tampered ?? (report as unknown as { is_tampered?: boolean })?.is_tampered;
+  const graph = craf?.evidence_graph ?? null;
+  const graphSummary = graph ? graph.nodes.length + ' 节点 / ' + (graph.edges || []).length + ' 边' : '未返回图谱';
   const activeImg = images[activeEvidence] || images.original;
   const verdictTone = tone(payload?.verdict);
   const available = EVIDENCE_ORDER.filter((k) => images[k]);
@@ -301,22 +304,55 @@ export default function ReportDetailPage() {
                       );
                     })}
                   </div>
-                  {craf?.sources ? (
+                  {craf ? (
                     <>
-                      <div className="dg-label mb-3 mt-8">CRAF 三源（{craf.mode || '—'}）</div>
+                      <div className="dg-label mb-3 mt-8">CRAF 证据源（{String(craf.plan?.kernels?.join(', ') || '—')}）</div>
                       <div className="space-y-2.5">
-                        {Object.entries(craf.sources).map(([k, s]) => (
-                          <div key={k} className="flex items-center justify-between text-[12.5px]">
-                            <span style={{ color: 'var(--dg-ink-2)' }}>{k}</span>
-                            <span className="dg-num" style={{ color: 'var(--dg-ink-3)' }}>
-                              {typeof s?.score === 'number' ? s.score.toFixed(3) : '—'} · {s?.enabled === false ? 'disabled' : String(s?.status || '—')}
-                            </span>
-                          </div>
-                        ))}
+                        {(craf.sources || []).map((kind) => {
+                          const score = craf.source_scores?.[kind];
+                          return (
+                            <div key={kind} className="flex items-center justify-between text-[12.5px]">
+                              <span style={{ color: 'var(--dg-ink-2)' }}>{kind}</span>
+                              <span className="dg-num" style={{ color: 'var(--dg-ink-3)' }}>
+                                {typeof score === 'number' ? score.toFixed(3) : '—'}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
                     </>
                   ) : null}
                 </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 证据图谱（CRAF evidence_graph） */}
+          <section className="border-b" style={{ borderColor: 'var(--dg-line)', background: 'var(--dg-surface)' }}>
+            <div className="dg-wrap py-10">
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <div>
+                  <h2 className="dg-h2">证据图谱</h2>
+                  <p className="dg-body mt-2 max-w-[720px]">
+                    裁决阶段生成的节点与边：编码史（Q）调制路由，路由决定命中哪些内核，证据源按权重并入判定。
+                    点节点可看到它的原始字段与入边理由。
+                  </p>
+                </div>
+                <span className="dg-num text-[11px]" style={{ color: 'var(--dg-ink-3)' }}>
+                  {graphSummary} · mode {String(craf?.mode || '—')}
+                </span>
+              </div>
+              <div className="mt-6">
+                {graph ? (
+                  <EvidenceGraphView graph={graph} tone={verdictTone === 'muted' ? 'suspect' : verdictTone} />
+                ) : (
+                  <div className="dg-card p-6">
+                    <p className="dg-body" style={{ color: 'var(--dg-ink-3)' }}>
+                      本报告没有返回证据图谱（report.craf.evidence_graph 为空）。旧版遗留报告或 legacy 两源路径会走到这里；
+                      重新检测一次即可得到图谱。
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           </section>

@@ -79,6 +79,6 @@
 ## 8. 未完成（如实记录）
 
 - ✅ **思源子集已接入**：src/assets/fonts/dgsans.woff2（308KB）+ dgserif.woff2（401KB），按源码用字 1076 字 + 基础符号裁剪，@font-face 注册为 DG Sans / DG Serif，离线可用
-- **B6 CRAF 证据图谱**：技术页有示意 SVG，报告页未接真实 evidence_graph
+- ✅ **B6 CRAF 证据图谱已接报告页**：新增 components/EvidenceGraph.tsx（SVG 分层布局 + 点节点看字段/入边），数据来自 report.craf.evidence_graph；空态有说明
 - **大屏演示模式**、视觉回归基线脚本未做；A4 打印版式已有 @media print 基础规则（页眉/页脚待补）
 - 17 页已全部迁入新设计语言（2026-11-30 收口）；个别页内部仍有少量旧间距待逐像素调

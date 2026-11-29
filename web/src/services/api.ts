@@ -91,6 +91,38 @@ export interface TraditionalData {
 }
 
 /** POST /v1/detect/image 的 data 段（契约 4.12 / 6）。 */
+/** CRAF 证据图谱节点（后端 craf.evidence_graph.nodes[i] 原样）。 */
+export interface EvidenceGraphNode {
+  id: string;
+  kind: "quality" | "routing" | "kernel" | "evidence" | "verdict" | string;
+  label: string;
+  value: Record<string, unknown>;
+  source: string;
+}
+
+/** CRAF 证据图谱边（why 为后端给出的中文理由）。 */
+export interface EvidenceGraphEdge {
+  from: string;
+  to: string;
+  why: string;
+}
+
+export interface EvidenceGraph {
+  nodes: EvidenceGraphNode[];
+  edges?: EvidenceGraphEdge[];
+}
+
+/** CRAF 载荷（report.craf；legacy 路径下为 null）。 */
+export interface CrafPayload {
+  plan?: { kernels?: string[]; dense?: boolean; upscale?: boolean };
+  quality?: Record<string, unknown> | null;
+  sources?: string[];
+  source_scores?: Record<string, number>;
+  kernels?: Array<Record<string, unknown>>;
+  evidence_graph?: EvidenceGraph | null;
+  [key: string]: unknown;
+}
+
 export interface DetectionData {
   task_id: string;
   batch_id?: string | null;
@@ -122,6 +154,7 @@ export interface DetectionData {
   file_sha256?: string;
   image?: { w: number; h: number };
   deep?: Record<string, unknown>;
+  craf?: CrafPayload | null;
   chain_json?: ChainStep[];
 }
 
