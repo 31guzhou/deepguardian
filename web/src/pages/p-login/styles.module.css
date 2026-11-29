@@ -1,0 +1,101 @@
+
+
+/* 页面包装器样式 - 来自body标签 */
+.pageWrapper {
+  background: linear-gradient(to bottom right, #F8FAFC, #F1F5F9);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+/* 动画定义 */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { 
+    opacity: 0; 
+    transform: translateY(30px); 
+  }
+  to { 
+    opacity: 1; 
+    transform: translateY(0); 
+  }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { 
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.3); 
+  }
+  50% { 
+    box-shadow: 0 0 30px rgba(59, 130, 246, 0.5); 
+  }
+}
+
+/* 渐变背景 */
+.gradientBg {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+/* 表单输入框焦点样式 */
+.formInputFocus:focus {
+  outline: none;
+  border-color: #3B82F6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+/* 主要按钮样式 */
+.btnPrimary {
+  background: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%);
+  transition: all 0.3s ease;
+}
+
+.btnPrimary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 20px rgba(59, 130, 246, 0.3);
+}
+
+.btnPrimary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* 链接悬停效果 */
+.linkHover:hover {
+  color: #3B82F6;
+  transition: color 0.2s ease;
+}
+
+/* 错误信息样式 */
+.errorMessage {
+  color: #EF4444;
+  font-size: 0.875rem;
+  margin-top: 0.25rem;
+}
+
+/* 成功信息样式 */
+.successMessage {
+  color: #10B981;
+  font-size: 0.875rem;
+  margin-top: 0.25rem;
+}
+
+/* 动画延迟类 */
+.slideUpDelay1 {
+  animation: slideUp 0.6s ease-out;
+  animation-delay: 0.2s;
+  animation-fill-mode: both;
+}
+
+.slideUpDelay2 {
+  animation: slideUp 0.6s ease-out;
+  animation-delay: 0.4s;
+  animation-fill-mode: both;
+}
+

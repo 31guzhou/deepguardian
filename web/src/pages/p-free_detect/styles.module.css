@@ -1,0 +1,108 @@
+
+
+.pageWrapper {
+  background-color: #F8FAFC;
+  color: #1F2937;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { 
+    opacity: 0; 
+    transform: translateY(30px); 
+  }
+  to { 
+    opacity: 1; 
+    transform: translateY(0); 
+  }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { 
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.3); 
+  }
+  50% { 
+    box-shadow: 0 0 30px rgba(59, 130, 246, 0.5); 
+  }
+}
+
+.gradientBg {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.uploadArea {
+  border: 2px dashed #E2E8F0;
+  transition: all 0.3s ease;
+}
+
+.uploadArea:hover {
+  border-color: #3B82F6;
+  background-color: #F8FAFC;
+}
+
+.uploadAreaDragover {
+  border-color: #3B82F6;
+  background-color: #EBF8FF;
+}
+
+.tabActive {
+  background-color: #3B82F6;
+  color: white;
+}
+
+.tabInactive {
+  background-color: #F1F5F9;
+  color: #6B7280;
+}
+
+.tabInactive:hover {
+  background-color: #E2E8F0;
+  color: #3B82F6;
+}
+
+.btnPrimary {
+  background: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%);
+  transition: all 0.3s ease;
+}
+
+.btnPrimary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 20px rgba(59, 130, 246, 0.3);
+}
+
+.btnSecondary {
+  background: linear-gradient(135deg, #8B5CF6 0%, #7C3AED 100%);
+  transition: all 0.3s ease;
+}
+
+.btnSecondary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 20px rgba(139, 92, 246, 0.3);
+}
+
+.resultCard {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+  border: 1px solid rgba(59, 130, 246, 0.2);
+}
+
+.chatContainer {
+  background: linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%);
+}
+
+.messageBubble {
+  max-width: 80%;
+}
+
+.userMessage {
+  background: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%);
+}
+
+.aiMessage {
+  background: white;
+  border: 1px solid #E2E8F0;
+}
+
