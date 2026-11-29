@@ -356,7 +356,7 @@ generated:                   # AIGC/整幅生成判据族（全部自定；见 d
       enabled: true
       fuse_weight: null
       radial_bins: 64        # 自定
-      peak_k: 1.0            # 自定：径向平均谱上"高于平滑趋势的相对峰高"达到该值即判 1.0
+      peak_k: 0.15           # 实测定标（真图 q99=0.009 / GAN 假 q50=0.04~0.34）；旧值 1.0 把全体压到 0~0.48 使阈值指标全废
     noise:                   # G3：噪声一致性（v2 默认；v1 保留对照）
       enabled: true
       fuse_weight: null

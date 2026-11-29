@@ -78,9 +78,12 @@ class TestPredicateInvariants(unittest.TestCase):
 
     def test_checker_vs_photo_spectral_order(self):
         cfg = cfg_with()
-        s_check = spectral.analyze(checker_like(), cfg).score_raw
-        s_photo = spectral.analyze(photo_like(), cfg).score_raw
-        self.assertGreater(s_check, s_photo, "棋盘上采样伪影的谱峰应强于自然噪声图")
+        a = spectral.analyze(checker_like(), cfg)
+        b = spectral.analyze(photo_like(), cfg)
+        # 判据分被 clip01 截断（两图都饱和到 1.0），排序要看未截断的 peak_rel
+        self.assertGreater(a.meta["peak_rel"], b.meta["peak_rel"],
+                           "棋盘上采样伪影的谱峰应强于自然噪声图")
+        self.assertGreater(a.score_raw, 0.0)
 
     def test_noise_variant_switch(self):
         img = photo_like()
@@ -173,7 +176,7 @@ class TestConfigKeys(unittest.TestCase):
         cfg = cfg_with()
         self.assertFalse(bool(cfg.get("generated.enabled")))
         self.assertEqual(int(cfg.get("generated.predicates.spectral.radial_bins")), 64)
-        self.assertEqual(float(cfg.get("generated.predicates.spectral.peak_k")), 1.0)
+        self.assertEqual(float(cfg.get("generated.predicates.spectral.peak_k")), 0.15)  # 实测标定，见 spectral.py 模块说明
         self.assertEqual(int(cfg.get("generated.predicates.noise.win")), 16)
         for name in ("compress_history", "spectral", "noise", "layout", "recon_error"):
             self.assertIsNone(cfg.get("generated.predicates.%s.fuse_weight" % name))
