@@ -80,9 +80,11 @@ def main() -> int:
     ap.add_argument("--raw", default=str(RAW))
     ap.add_argument("--out", default=str(OUT))
     ap.add_argument("--manifest-dir", default=str(MAN))
+    ap.add_argument("--shard-glob", default="validation-*.parquet",
+                    help="只使用匹配的分片（如 *00001* 做 holdout）")
     args = ap.parse_args()
 
-    paths = sorted(Path(args.raw).glob("validation-*.parquet"))
+    paths = sorted(Path(args.raw).glob(args.shard_glob))
     # 只使用已完成的分片（与下载脚本的 .done 约定一致）；若没有任何 .done 则退回全部分片
     done = {p.stem for p in Path(args.raw).glob("*.parquet.done")} | {
         p.name[:-5] for p in Path(args.raw).glob("*.parquet.done")}
