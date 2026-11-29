@@ -23,8 +23,8 @@
 | T5 | K3 先验密度内核 | 已完成 | `kernels/prior_dbscan.py` | `python -m unittest inference.tests.test_k3_prior_dbscan` | — |
 | T6 | K2 对侧约束内核 | 已完成 | `kernels/mpdbscan.py` | `python -m unittest inference.tests.test_k2_mpdbscan` | — |
 | T7 | K5 稠密通道（CHFM+PatchMatch+DLF） | 已完成 | `inference/channels/dense/{chfm,patchmatch,dlf,channel}.py` | `python -m unittest inference.tests.test_dense_channel` | 边界见 §4-B1 |
-| T8 | K6 块级通道 + 条件项 Q | 进行中 | `inference/channels/blocks/{dct,diffuse,channel}.py`、`inference/dgcommon/quality.py` | `python var/smoke_blocks.py`（已 ok，22ms） | **缺 test_quality.py / test_blocks.py**；随后跑三源 pipeline |
-| T9 | 路由 R0-R8 + 证据图谱 + 三通道装配 | 已完成 | `inference/orchestrator/{routing,craf}.py` | `python -m unittest inference.tests.test_craf_{routing,arbitration,pipeline}` | Q 已可产出 → 需验证 R7/R8 真触发 |
+| T8 | K6 块级通道 + 条件项 Q | 已完成 | `inference/channels/blocks/{dct,diffuse,channel}.py`、`inference/dgcommon/quality.py`、`inference/tests/test_{quality,blocks}.py` | `python -m unittest inference.tests.test_quality inference.tests.test_blocks`（17 项 OK）；`python var/smoke_blocks.py`（22ms） | 已修复 dct.block_posterior 的 (nb,)↔(ny,nx) 广播缺陷 |
+| T9 | 路由 R0-R8 + 证据图谱 + 三通道装配 | 已完成 | `inference/orchestrator/{routing,craf}.py` | `python -m unittest inference.tests.test_craf_{routing,arbitration,pipeline}`；`python var/smoke_e2e4.py` | R7 已实测触发（qf≈90 → dense 接入 → 三源仲裁） |
 | T10 | N 源仲裁 + 移除联合判据 | 已完成 | `inference/arbiter/nsource.py` | `python -m unittest inference.tests.test_nsource` | — |
 | T11 | pipeline 接线（legacy/unified 单分支） | 已完成 | `inference/orchestrator/pipeline.py` | `python -m unittest inference.tests.test_craf_pipeline inference.tests.test_api_compat` | — |
 | T12 | 4 图内核级评测脚本 | 已完成 | `bench/eval_craf_kernels.py` | `python bench/eval_craf_kernels.py` | K2 在拼接样例把 0.023→0.220 |
@@ -47,7 +47,7 @@
 
 - **B1** K5 适用边界：复制位移 < `dense.post.min_dist`(50px) 或块数过少时不报（论文阈值决定，非 bug）；工作图只缩不放。
 - **B2** K3 密集点性能：4800 点约 3.2s，超 2s 预算（未做加速路径）。
-- **B3** Q 置信度当前恒 < 0.5（`degraded`）：qf 估计已能对上（JPEG90→91.1），但 confidence 口径偏保守 → R7/R8 目前不会生效。要么按峰显著度重标 confidence，要么接受"Q 只用于记录"。
+- **B3**（已处理）Q 置信度口径：`quality.min_confidence` 0.5→0.4 重标（confidence 是自定显著度公式，JPEG90 实测 0.45~0.48 而 qf 准确 88~91）；重标后 R7 实测可触发。**仍需正式标定**（ROC 定阈值），当前值标"待标定"。
 - **B4** 三源仲裁的 block 源权重固定 0.4（`arbiter.block_weight`，待标定）。
 - **B5** 4 图无统计效力：任何指标只能写"开发期回归"，禁止写成准确率结论。
 

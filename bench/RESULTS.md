@@ -79,3 +79,23 @@ python bench/synthetic.py --config config/config.yaml --out bench/results --limi
   也不得与旧 trad_only 记录（0.09/0.30/0/0）比较——参数族与尺度归一化同时变了（CRAF_DESIGN §11.2）。
 - K5 在 4 图上全 0：分辨率 384×256、复制位移接近 min_dist=50 下限，属 P6 的适用边界（见 CRAF_DESIGN §11.4）。
 
+### 2026-11-29 CRAF 三通道端到端 + 消融预览（4 图，**无统计效力，仅回归**）
+
+- 脚本：`D:/DG/var/smoke_e2e4.py` / `var/abl_preview.py`（开发期）；条件：deep 通道关闭，只跑 CRAF（稀疏+块级+稠密），blocks.enabled=true
+- 端到端：4 图全部 `mode=unified`，稀疏+块级两源稳定；Q 产出 `status=ok`、`qf_est≈88.4~90.5`（对 JPEG90 量级判断正确），
+  R7 因此触发 → 稠密通道接入 → 有 3 图变成**三源**（dense+sparse+block）仲裁；耗时 383~738 ms/图（blocks 21~22ms、dense 38~49ms）
+- 消融预览（最终框级 F1，macro）：
+
+| 配置 | 逐图 F1 | macro | 均值耗时 |
+|---|---|---|---|
+| dense 开（Q 可信→R7 生效） | 0.099 / 0.000 / 0.183 / 0.000 | 0.0705 | 641 ms |
+| dense 关 | 0.099 / 0.000 / 0.205 / 0.000 | 0.0760 | 578 ms |
+| dense 开但 Q 门控关闭（min_confidence=0.99） | 0.099 / 0.000 / 0.205 / 0.000 | 0.0760 | 558 ms |
+
+- 诚实结论：在这 4 张 256×384 样例上 **K5 稠密通道没有增益**（拼接样例 0.205→0.183，被稠密软图的误检稀释）。
+  原因是 K5 的适用边界（复制位移 ≥ `min_dist`=50px、块数足够）在这些样例上不成立。
+  **这是负面结果，照写；K5 的价值必须用可控合成集（`bench/synth_gen.py`，位移可设 60~120px）证明，不得用这 4 图下结论。**
+- Q 门控：`quality.min_confidence` 0.5→0.4（**重标**，非放宽）：confidence 是本项目自定显著度公式，JPEG90 实测 0.45~0.48
+  而 qf 准确（88~91）；0.5 会让 Q 永远不可用、自适应调制形同虚设。该值仍标"待标定"。
+
+
