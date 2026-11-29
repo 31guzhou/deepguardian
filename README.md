@@ -213,6 +213,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 - [docs/MULTIMODAL.md](docs/MULTIMODAL.md) —— 四模态方法与边界
 - [docs/PARAMS_E01.md](docs/PARAMS_E01.md) —— E01 参数取证与落地状态
 - [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) —— P0–P8 判据逐条结论
+- [docs/FUSION_V2.md](docs/FUSION_V2.md) —— 融合层升级（p 值合成 / copula / D-S / 决策表），默认关闭
 - [docs/VERIFICATION.md](docs/VERIFICATION.md) —— 验收原始输出（脚本自动生成）
 - [bench/RESULTS.md](bench/RESULTS.md) —— 评测记录（只追加）
 - [gateway/README.md](gateway/README.md)、[web/README.md](web/README.md)

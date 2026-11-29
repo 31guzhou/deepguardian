@@ -155,6 +155,14 @@ arbiter:
     area_min: 0.002
   calibrated: false                 # 未做置信度校准（A23 3.5 需要复核回流，暂无）
 
+fusion_v2:                        # S1–S3 升级（docs/FUSION_V2.md）；默认关闭，parity 不变
+  enabled: false                  # true 时只在 extras.fusion_v2 上报，不改 is_tampered/verdict/stage
+  operator: cauchy                # cauchy | fisher | gumbel | clayton | ds_pcr5 | ds_dempster
+  copula_family: gumbel
+  tau_kendall: 0.0                # 标定集实测 Kendall τ；0 = 独立（与 noisy-OR 同口径）
+  w_mode: gate                    # gate（现状；τ 处有断层）| ramp（连续闸门，仅 w≥τ 与现状一致）
+  alpha: {}                       # 源 → 可靠度折扣（Gini 2AUC−1）；空 = 1.0
+
 evidence:
   overlay_alpha: 0.45
   heat_low_cut: 0.05

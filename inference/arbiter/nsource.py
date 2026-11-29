@@ -155,6 +155,28 @@ def _two_source_b03(
     return arbitrate(deep, trad, cfg, image_shape=shape)
 
 
+def _attach_v2(res: ArbiterResult, sources: Sequence[SourceEvidence], cfg: Any) -> ArbiterResult:
+    """S1–S3 旁路：只把 v2 可疑度写进 extras，裁决字段一动不动（默认关闭）。"""
+    from .v2 import suspicion
+
+    if not bool(_get(cfg, "fusion_v2.enabled", False)):
+        return res
+    p: Dict[str, float] = {}
+    for s in sources:
+        v = (s.meta or {}).get("score_p")
+        if v is not None:
+            p[str(s.kind)] = float(v)
+    try:
+        rep = suspicion(p, cfg)
+    except Exception as exc:  # noqa: BLE001  上报失败不得影响主流程
+        rep = {"error": "%s: %s" % (type(exc).__name__, exc)}
+    res.extras = dict(res.extras or {})
+    res.extras["fusion_v2"] = rep if rep is not None else {
+        "skipped": "已标定 p 的源不足 2 个（未标定判据不得入融合）",
+        "n_p": len(p), "p": {k: round(float(v), 6) for k, v in p.items()}}
+    return res
+
+
 def arbitrate_sources(
     sources: Sequence[SourceEvidence],
     cfg: Any,
@@ -196,7 +218,7 @@ def arbitrate_sources(
         res.extras = dict(res.extras or {})
         res.extras.update({"sources": ["dense", "sparse"], "mode": "b03_two_source",
                            "scene": scene})
-        return res
+        return _attach_v2(res, usable, cfg)
 
     tau = float(_get(cfg, "arbiter.tau_weight", 0.5))
     thr = float(_get(cfg, "arbiter.thr_prob", 0.5))
@@ -290,4 +312,4 @@ def arbitrate_sources(
         },
         timings={"arb_ms": round((time.perf_counter() - t0) * 1000.0, 3)},
     )
-    return res
+    return _attach_v2(res, usable, cfg)
