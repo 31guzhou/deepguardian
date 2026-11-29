@@ -71,6 +71,6 @@ evidence{images:{},boxes,timings} / rationale / filename / file_sha256 / file_by
 - text 只测重复段，不测 AI 生成、同义改写、事实性。
 - deepfake 无模型、无人脸检测器（cv2 wheel 无 Haar xml），只用肤色候选 + 经典取证；**误报率高**。
 - 前端仅做到**源码级接线**（free/judicial/report/api_doc 四页调用真实接口，no-fake 校验通过）；
-  本机无 npm registry/node_modules，**未跑 tsc/vite build、未在浏览器点击验证**，覆盖回原仓库后需重跑构建。
+  2026-11-29（Phase F）已跑通 tsc/vite build，dist 由网关同源托管；**浏览器点击验证仍未做**，覆盖回原仓库后需重跑构建（web/README.md 第 8 节）。
 - 未接 MinIO 两桶：上传件仍写 `app.upload_dir`，证据仍写 `app.evidence_dir`；
   `store/objects.py` 只有单元测试，未进 pipeline（无 MinIO 服务可验证）。

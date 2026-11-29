@@ -2,7 +2,8 @@
  * DG 前端 API 客户端（契约 4.15 / 方案 5.x）
  *
  * 约定：
- * - 基地址 VITE_API_BASE_URL，缺省 http://127.0.0.1:8080（网关）。
+ * - 基地址 VITE_API_BASE_URL，缺省 http://127.0.0.1:8080（网关）；
+ *   构建时设为 "same-origin" 则请求走相对路径（网关同源托管 dist 时用，免 CORS）。
  * - 每次请求带 X-Request-Id；有 sessionStorage dg_api_key 带 X-Api-Key，
  *   有 sessionStorage dg_token 带 Authorization: Bearer。
  * - 响应包裹 {code,message,request_id,data,details}；code!==0 抛 ApiError。
@@ -15,7 +16,9 @@ declare global {
   }
 }
 
-export const API_BASE: string = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8080";
+const RAW_API_BASE: string = (import.meta.env.VITE_API_BASE_URL ?? "").trim().replace(/\/+$/, "");
+// "same-origin"：同源托管（网关 :8080 直接出页面），请求走 /v1 相对路径
+export const API_BASE: string = RAW_API_BASE === "same-origin" ? "" : (RAW_API_BASE || "http://127.0.0.1:8080");
 
 export const TOKEN_STORAGE_KEY = "dg_token";
 export const API_KEY_STORAGE_KEY = "dg_api_key";
@@ -336,6 +339,7 @@ function authHeaders(): Record<string, string> {
 export function apiUrl(pathOrUrl: string): string {
   if (!pathOrUrl) return "";
   if (/^https?:\/\//i.test(pathOrUrl) || pathOrUrl.startsWith("data:")) return pathOrUrl;
+  if (!API_BASE) return pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`;
   return `${API_BASE}${pathOrUrl.startsWith("/") ? "" : "/"}${pathOrUrl}`;
 }
 

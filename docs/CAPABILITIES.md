@@ -17,6 +17,8 @@
 | 多实例预算折算/降级语义 | 已实现（Phase B） | config helpers + MemoryCache + quota + worker 断言 | — | test_multi_instance | mounted |
 | readiness | 已实现（Phase B） | /readyz（Flask + 网关） | — | test_multi_instance / e2e | mounted |
 | 指标与 request_id 贯穿 | 已实现（Phase D） | /metrics + observe/* + chain request_id | — | test_observe | mounted |
+| 前端同源托管（web/dist 由网关 :8080 出页面 + /v1 反代） | 已实现（Phase F） | gateway/src/static_web.js + server.js/express_app.js；DG_WEB_DIST | — | gateway/test/static.test.js（8 项）+ web/scripts/verify_dist.mjs | mounted |
+| 真实 GPU 双模型前向（torch 2.11.0+cu128 / cuda / sm_120） | 已实现（2026-11-29 本机实跑） | .venv + channels/deep.py TorchChannel；pipeline 端到端 | — | bench/eval_channels.py 真实重生成 channels.csv（ACCEPTANCE §12） | mounted（阈值仍未标定） |
 | MinIO 两桶（store/objects.py） | **experimental** | 仅单测调用；pipeline 未接入；生产门禁 A-10 强制关闭 store.minio.enabled | bucket 配置存在 | test_store | experimental（禁止生产启用，禁止对外宣称已用） |
 | 真 Express 4 实现 | **experimental** | gateway/src/express_app.js 未跑（无 npm registry） | — | 仅 node --check | experimental（默认零依赖 server.js） |
 | ONNX/CPU 优化 | **unsupported** | 0 代码 | — | — | unsupported（文档只能写“规划”，不得写已实现） |

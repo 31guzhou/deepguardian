@@ -5,6 +5,7 @@
  * Phase A 生产门禁：DG_ENV=prod 时 validateConfig 必须通过，否则启动即退出（A-14）。
  */
 
+const path = require('path');
 const pkg = require('../package.json');
 
 /** 读取非负整型环境变量，非法或缺失时回落到缺省值 */
@@ -83,6 +84,8 @@ const config = Object.freeze({
   healthTimeoutMs: intEnv('DG_HEALTH_TIMEOUT_MS', 3000),
   // 批量上限（A18 4.1.2.2 与 p-api_doc:215）
   maxBatchFiles: 50,
+  // 前端同源托管（web/dist 由网关直接出页面；目录不存在时静态层自动关闭，行为不变）
+  webDist: strEnv('DG_WEB_DIST', path.resolve(__dirname, '../../web/dist')),
   // 访问日志开关（默认关闭，避免测试输出噪声）
   logRequests: strEnv('DG_GATEWAY_LOG', '0') === '1'
 });

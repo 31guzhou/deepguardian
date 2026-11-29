@@ -6,7 +6,7 @@
 > **2026-11-29 多模态融合更新**：后端五个模态（image/deepfake/audio/video/text）全部实现并落库；
 > 本目录前端同步接线：free 页新增“深度伪造”标签并接 audio/video/text，judicial 页按文件类型调用五个接口，
 > report 页支持四模态报告并真实下载 HTML，api_doc 去掉“规划中（501）”并补 deepfake 接口。
-> 仍**未** tsc/vite build、未浏览器点击（无 npm registry/node_modules）。
+> 2026-11-29（Phase F）已补跑 `tsc`（exit 0）与 `vite build`（13.90s），产物 `web/dist` 由网关 :8080 同源托管；**浏览器点击仍未做**。构建命令见第 8 节。
 
 ## 0. 结论速览
 
@@ -16,7 +16,7 @@
 - 15 处假数据已逐点替换（下表 3），页面不再自造真假/置信度/耗时/统计/哈希/专利号；
   另有 2 类新增清零：四模态“501/规划中”文案、free 页静态假历史（verify_no_fake 共 9 项）。
 - 已真实运行：`node D:/DG/web/scripts/verify_no_fake.mjs` → 全部计数为 0、退出码 0（见第 6 节真实输出）。
-- 额外真实运行：用本机 esbuild 对 14 个 .ts/.tsx 做**语法解析**，0 失败；**但未做 tsc 类型检查、未做 vite build、未在浏览器跑过**（见第 7 节）。
+- 额外真实运行：esbuild 语法解析 14 个 .ts/.tsx 0 失败；**2026-11-29 已补跑 tsc 类型检查（exit 0）与 vite build（见第 8 节）**，仍未在浏览器跑过。
 
 ## 1. 文件清单与覆盖映射
 
@@ -164,7 +164,7 @@ verify_no_fake: 扫描 D:\DG\web\src
 
 ### 6.2 TSX 语法解析（额外自测，非 tsc）
 
-本机无 npm registry / node_modules，无法 `tsc` 或 `vite build`。用 DSH 自带的 esbuild（`C:\Users\admin\.dsh\profiles\desktop\node_modules\@esbuild\win32-x64\esbuild.exe`）
+本机无 npm registry，但 app 仓库自带 `node_modules`（junction 复用，未改原仓库），2026-11-29 已跑通 `tsc`/`vite build`（第 8 节）。当时（无 node_modules 前）用 DSH 自带的 esbuild（`C:\Users\admin\.dsh\profiles\desktop\node_modules\@esbuild\win32-x64\esbuild.exe`）
 对 `D:/DG/web/src` 全部 14 个 .ts/.tsx 做 `--jsx=automatic` 语法解析：
 
 ```text
@@ -195,3 +195,30 @@ SYNTAX_FAILURES=0  FILES=14
 - `detectText` 是任务方法清单外的第 12 个方法（文本标签页必须打到 `/v1/detect/text`）；四模态均返回 `persisted=true`/`report_id`，前端据此显示“查看报告”。
 - `getStats(range)` 接受 `30` 或 `"30d"`，统一发 `?range=30d`（后端 `rstrip("d")`）。
 - `api.ts` 内用 `declare global { interface ImportMetaEnv }` 扩展环境变量类型，避免改原仓库 `src/vite-env.d.ts`。
+
+## 8. 构建与同源托管（2026-11-29 实测）
+
+本机已用 app 仓库现成的 `node_modules`（junction 复用，未改原仓库）完成构建，产物随仓库提供在 `web/dist`：
+
+```powershell
+# 1) 复制 app 仓库到临时构建目录（排除 node_modules），junction 复用依赖
+robocopy D:\all\2-DG\app\app\app_571097930754 D:\DG\var\web_build /E /XD node_modules .git
+New-Item -ItemType Junction -Path D:\DG\var\web_build\node_modules -Target D:\all\2-DG\app\app\app_571097930754\node_modules
+
+# 2) 用本目录的 src 覆盖（组件/页面/services）
+Copy-Item D:\DG\web\src\* D:\DG\var\web_build\src\ -Recurse -Force
+
+# 3) 类型检查 + 构建（same-origin：请求走相对 /v1）
+$env:VITE_API_BASE_URL="same-origin"
+node node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit --noUnusedLocals false --noUnusedParameters false
+node node_modules/vite/bin/vite.js build
+
+# 4) 产物放到 DG/web/dist，由网关 :8080 同源托管
+Copy-Item D:\DG\var\web_build\dist D:\DG\web\dist -Recurse
+node D:\DG\web\scripts\verify_dist.mjs
+```
+
+结果（真实输出）：tsc exit 0；vite build 13.90s，247 modules，入口 `index-BN8P3Z6M.js` 767.61 kB（gzip 191.99 kB）、CSS 126.64 kB；`verify_dist.mjs` PASS。
+构建目录里的上游类型问题（`p-enterprise_consult` 的 FormErrors 索引签名、未使用变量）已在**构建副本**内修正，未改原 app 仓库。
+仍未验证：浏览器点击走查（无浏览器自动化）、生产 HTTPS 域名下的接口基址（`VITE_API_BASE_URL=same-origin` 已免域名）。
+

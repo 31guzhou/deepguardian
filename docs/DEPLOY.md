@@ -131,6 +131,14 @@ tag 需按内网仓库固定版本替换，禁 latest。
 - 报告存证链（ingest/detect/arbiter/report 或多模态 3 步）与 report_json 顶层均带 `request_id`，
   与网关 `X-Request-Id` 对齐，便于一次请求全链排查。
 
+### 5.4 前端同源托管（Phase F）
+
+- 前端产物 `web/dist` 由网关 `:8080` 直接托管，`/v1` 同端口反代：浏览器只访问 `http://<host>:8080`，不需要 `:5173`、不需要 CORS。
+- 构建（本机已跑通，产物随仓库提供）：把 `web/src` 覆盖到 app 仓库副本 → `VITE_API_BASE_URL=same-origin` → `tsc` + `vite build` → 产物放 `DG/web/dist`；细节见 [web/README.md](../web/README.md)。
+- 网关配置：`DG_WEB_DIST`（默认 `../../web/dist`）；目录缺 `index.html` 时静态层自动关闭，行为与接入前一致（API-only）。
+- 容器：`Dockerfile.gateway` 会 `COPY web/dist`，compose 里 `DG_WEB_DIST=/app/web/dist`；构建镜像前必须先在宿主产出 dist。
+- 校验：`node web/scripts/verify_dist.mjs`（verify_all 第 9 段）；网关静态层单测在 `gateway/test/static.test.js`。
+
 ## 6. 启动后自检
 
     curl http://127.0.0.1:8081/test                     # {"message": "后端运行正常"}
@@ -145,9 +153,9 @@ tag 需按内网仓库固定版本替换，禁 latest。
 
 ## 7. 已知限制（待核查）
 
-- 本机无 torch/CUDA：真实双模型推理、GPU 8 GB 串行化、P50/P95 未实测。
+- 真实 GPU 已跑通（2026-11-29）：`.venv` 内 torch 2.11.0+cu128 + RTX 5060（sm_120，8 GB）；MVSS+ResFCN 预热 1597 ms、单图深度前向 ~48 ms、warm 单次端到端 386 ms、8 并发 P50 2383 / P95 2748 ms（单卡串行，非吞吐结论）。
 - 本机已装 cv2 5.1.0：SIFT/G2NN/谱聚类/RANSAC/ZNCC 在 4 组 GT 上真实跑通（参数未标定，仅基线）。
-- 本机无 torch：深度双模型前向、预热、显存串行、真实 model_ver 未实测。
+- 并发/压测仅 8 并发一次，未做 420 组网格扫描与长时间稳定性测试。
 - 本机无 MySQL/Redis/MinIO：存储层以 MemoryRepo/NoopCache 兜底跑通，真实持久化未验证。
 - PDF 导出未启用（X-16），返回 501。
 - 视频/音频/文本/深度伪造为基线实现（阈值未标定）；接口调用已落库（task/report/存证链 3 步），见 docs/MULTIMODAL.md。

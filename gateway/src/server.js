@@ -9,6 +9,7 @@ const routes = require('./routes');
 const proxy = require('./proxy');
 const limits = require('./limits');
 const metrics = require('./metrics');
+const staticWeb = require('./static_web');
 
 const startedAt = Date.now();
 // 进程内令牌桶：多实例时按副本数折算（Phase B：ceil(perMin/instances)）
@@ -115,6 +116,11 @@ async function handleRequest(req, res) {
   // 3) 路由匹配（未知路径统一 404；audio/text 恒 501）
   const resolved = routes.resolve(req.method, path);
   if (resolved.kind === 'not_found') {
+    // 前端同源托管（Phase F）：非 API 路径先尝试 web/dist，未命中再 404
+    if (staticWeb.serve(req, res, path, { distDir: config.webDist })) {
+      metrics.inc('dg_gateway_http_requests_total', { status: String(res.statusCode) });
+      return;
+    }
     limits.sendError(res, 404, limits.ERROR_MESSAGES.NOT_FOUND, { method: req.method, path }, requestId);
     return;
   }

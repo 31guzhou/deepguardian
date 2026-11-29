@@ -62,6 +62,8 @@ services:
       DG_INSTANCES: "1"     # 多副本时按 ceil(perMin/instances) 折算每副本限流
       DG_INTERNAL_TOKEN: ${DG_INTERNAL_TOKEN:?prod must set a strong internal token}
       DG_INFERENCE_URL: http://inference:8081
+      # 前端同源托管：dist 由 Dockerfile.gateway 复制进镜像，/v1 由同一端口反代
+      DG_WEB_DIST: /app/web/dist
     ports:
       - "8080:8080"
     depends_on:

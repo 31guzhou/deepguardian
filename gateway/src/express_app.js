@@ -12,6 +12,7 @@ const routes = require('./routes');
 const proxy = require('./proxy');
 const limits = require('./limits');
 const metrics = require('./metrics');
+const staticWeb = require('./static_web');
 
 const startedAt = Date.now();
 // 客户端只需鉴权与链路头；租户/配额等身份头由网关内部派生，不允许浏览器自填
@@ -365,8 +366,9 @@ function createApp(deps) {
     app[method](route.pattern, ...chain);
   }
 
-  // 未命中路由：404 not_found（与 server.js 一致）
+  // 未命中路由：先试前端同源托管（web/dist），再 404 not_found（与 server.js 一致）
   app.use((req, res) => {
+    if (staticWeb.serve(req, res, req.normalizedPath || req.path, { distDir: config.webDist })) return;
     limits.sendError(
       res,
       404,

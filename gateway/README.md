@@ -26,6 +26,7 @@
 | DG_MAX_CONTENT_LENGTH | 524288000 | 请求体上限（500 MB，现行契约） |
 | DG_CORS_ORIGINS | http://localhost:5173,http://127.0.0.1:5173 | CORS 白名单 |
 | DG_RATE_PER_MIN / DG_RATE_BURST | 60 / 20 | 每 key 令牌桶 |
+| DG_WEB_DIST | ../../web/dist | 前端同源托管目录；缺 index.html 时静态层自动关闭 |
 
 ## 路由（28 条，src/routes.js 表驱动）
 
@@ -36,6 +37,16 @@
 - GET /healthz 网关自聚合（存活恒 200）
 - GET /readyz 就绪聚合（上游 /readyz；未就绪 503）
 - GET /metrics 指标（DG_METRICS_ENABLED=1；直接短路，不进路由表；默认开）
+
+## 前端同源托管（Phase F）
+
+网关在**未命中业务路由**时，把 `web/dist` 直接出出来（GET/HEAD），因此 `:8080` 一个端口同时提供页面与 `/v1`，
+浏览器不再需要 `:5173` 与 CORS：
+
+- 前端路由（无扩展名）回 `dist/index.html`（SPA）；带扩展名的缺失文件仍回 404 not_found；
+- 永不接管 `/v1`、`/internal`、`/evidence`、`/healthz`、`/readyz`、`/metrics`、`/upload*`；
+- `assets/*` 带 hash 的文件发 `Cache-Control: public, max-age=31536000, immutable`，`index.html` 发 `no-cache`；
+- 实现见 `src/static_web.js`，测试 `test/static.test.js`（8 项），Express 版同一模块复用。
 
 转发规则：白名单头仅透传 Content-Type/Content-Length/X-Api-Key/Authorization/X-Request-Id；
 身份头（X-Tenant-Id/X-Api-Key-Id/X-DG-Quota-Consumed）由网关内部派生，客户端自填一律剥离（P0-0）；
@@ -55,11 +66,11 @@ Flask 不可达 -> 502 {"code":503,"message":"detector_unavailable"}；超时 12
 ## 自测（真实输出）
 
     node --check src/*.js test/*.js          -> 全部通过
-    node --test test/                        -> 23 tests / 23 pass / 0 fail（82 ms）
+    node --test test/                        -> 46 tests / 46 pass / 0 fail（含同源托管 8 项）
     node src/server.js + curl                -> /healthz 200；Flask 关闭时 /v1/detect/image 502（audio 已实现，缺文件 400）
 
 ## 待核查
 
-- 真 Express 4 依赖下的 express_app.js 行为未跑（需联网 npm install）
+- 真 Express 4 依赖下的 express_app.js 行为未跑（无 express 依赖，静态层已用同一 static_web.js 接线但未实跑）
 - 50 文件并发上传、500 MB 大文件转发未压测
 - 令牌桶为进程内实现，多实例部署不共享（生产应换 Redis）

@@ -2,8 +2,11 @@
 # usage: powershell -ExecutionPolicy Bypass -File DG/scripts/verify_all.ps1
 $ErrorActionPreference = "Continue"
 $DG_ROOT = Split-Path -Parent $PSScriptRoot
+# prefer project venv (real torch 2.11.0+cu128); falls back to bundled runtime python
+$venvPy = Join-Path $DG_ROOT ".venv\Scripts\python.exe"
 $py = "C:\\Users\\admin\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe"
-if (-not (Test-Path $py)) { $py = "python" }
+if (Test-Path $venvPy) { $py = $venvPy }
+elseif (-not (Test-Path $py)) { $py = "python" }
 $node = "C:\\Users\\admin\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\bin\\node.exe"
 if (-not (Test-Path $node)) { $node = "node" }
 $nl = [Environment]::NewLine
@@ -45,21 +48,32 @@ Add-Section "5 frontend no-fake-data check" $node @("web/scripts/verify_no_fake.
 Add-Section "6 bench real-cv2 trad baseline CSV exists" $py @("scripts/measure_trad_baseline.py")
 Add-Section "7 capability mount audit" $py @("scripts/audit_capabilities.py")
 Add-Section "8 docs drift check (live counts + API routes)" $py @("scripts/check_docs.py")
+Add-Section "9 frontend build artifacts (web/dist same-origin)" $node @("web/scripts/verify_dist.mjs")
+$live = $false
+try { $c = New-Object Net.Sockets.TcpClient; $c.Connect("127.0.0.1", 8081); $live = $c.Connected; $c.Close() } catch { $live = $false }
+if ($live) {
+  Add-Section "10 http e2e via gateway (live 8081/8080)" $py @("scripts/http_e2e.py")
+} else {
+  $lines.Add("## 10 http e2e via gateway (SKIPPED: 8081 not listening)")
+  $lines.Add("")
+}
 Pop-Location
 
 $lines.Add("## Pending verification (not measurable on this machine)")
 $lines.Add("")
-$lines.Add("- real MVSS-Net+ResFCN forward, 8GB GPU serialization, P50/P95: no torch/CUDA here")
+$lines.Add("- real MVSS-Net+ResFCN forward: MEASURED in .venv (torch 2.11.0+cu128, RTX 5060 sm_120): warmup 1597 ms, deep 48 ms, warm end-to-end 386 ms (ACCEPTANCE section 12)")
+$lines.Add("- concurrency: 8-way real run 8/8 HTTP 200, wall 2751.7 ms, P50 2382.7 / P95 2748.4 ms (single-GPU lock serialization); no sustained/soak test")
 $lines.Add("- SIFT/G2NN/spectral/RANSAC/ZNCC real path: cv2 installed, real run recorded in bench/RESULTS.md")
 $lines.Add("- MySQL/Redis/MinIO persistence: no services here, memory fallback verified only")
-$lines.Add("- real Express 4 runtime, frontend tsc/vite build: no npm registry here")
-$lines.Add("- three-channel 4-GT recompute (deep_only/fused): needs torch; trad_only real baseline recorded")
+$lines.Add("- frontend tsc/vite build: DONE (web/dist built with VITE_API_BASE_URL=same-origin; node_modules reused from the app repo via junction); browser click-through still not automated")
+$lines.Add("- real Express 4 runtime: express not installed; zero-dependency server.js serves dist + proxies /v1")
+$lines.Add("- three-channel 4-GT recompute: DONE - bench/results/channels.csv regenerated with real torch+cv2 (deep_only macro F1 0.6802, trad_only 0.0981, fused 0.7462; n=4, no statistical power)")
 $lines.Add("- multimodal audio/video/text/deepfake: synthetic-data contract tests pass; external-dataset calibration NOT done")
 $lines.Add("- multimodal external calibration (labeled sets): NOT done; thresholds stay pending")
-$lines.Add("- multimodal task/report persistence + frontend wiring: implemented; smoke 40/40 + no-fake 9/9; tsc/vite/browser still pending")
+$lines.Add("- multimodal task/report persistence + frontend wiring: implemented; smoke 40/40 + no-fake 9/9; tsc/vite DONE, browser click-through still pending")
 $lines.Add("- MinIO two-bucket wiring: experimental (CAPABILITIES.md); prod gate A-10 forces store.minio.enabled=false; pipeline uses local dirs")
 $lines.Add("- production config gate / tenant isolation / schema V2 migrations / multi-instance semantics / metrics / readyz: unit+smoke verified; real MySQL/Redis/Docker runs still pending")
-$lines.Add("- http_e2e (25 -> 27 checks incl P0-0 bypass, readyz, metrics): PASS but needs live 8081/8080; verify_all only runs Flask test-client smoke")
+$lines.Add("- http_e2e (27 checks incl P0-0 bypass, readyz, metrics): PASS in section 10 when 8081/8080 are live; skipped otherwise")
 $lines.Add("- gateway Docker images / docker-compose.app.yml: delivered, not built (no Docker/registry here)")
 $lines.Add("- pg/prod deployment scale-out: compose lists services; k8s/Flux out of scope")
 $lines.Add("")

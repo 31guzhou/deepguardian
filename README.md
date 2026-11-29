@@ -35,8 +35,8 @@
 ## 2. 架构与数据流
 
 ```text
-客户端 / 现有前端 (Vite, :5173)
-        │  X-Api-Key 或 Bearer
+浏览器 (同一端口 :8080，前端 dist 由网关托管)
+        │  X-Api-Key 或 Bearer；页面与 /v1 同源，无 CORS
         ▼
 Express 网关 (:8080)  ── 体积/路径/限流边界 ──►  Flask 推理服务 (:8081)
         │                                          │
@@ -104,17 +104,23 @@ $env:DG_LEGACY_ROOT="D:/all/2-DG/ImageTampering/ImageTampering"
 
 `python scripts/env_check.py` 会检查权重 4 件、代码路径与 sha256；`python -m inference.app --check-assets` 缺资产时 exit 2。
 
-### 4.4 启动（两个进程即可）
+### 4.4 启动（两个进程即可；前端同源）
 
 ```powershell
-# 1) 推理服务 :8081
-python -m inference.app
+# 0) 建 venv 并装依赖（含真实 torch cu128 wheel + cv2），前端 dist 已随仓库提供
+python -m venv .venv; .venv\Scripts\pip install -r inference/requirements.txt
 
-# 2) 网关 :8080（无 express 依赖时自动回落零依赖实现）
+# 1) 推理服务 :8081（DG/.env 里 DG_DEEP_BACKEND=torch、DG_DEVICE=cuda）
+.venv\Scripts\python -m inference.app
+
+# 2) 网关 :8080：同一端口既出 web/dist 页面，又反代 /v1（无 express 依赖时自动回落零依赖实现）
 node gateway/src/index.js
 ```
 
-批量任务另起 worker：`python -m inference.worker`。依赖服务可用 Docker：
+打开 <http://127.0.0.1:8080> 即可：页面与 /v1 同源，不需要 5173、不需要 CORS。
+一键启动会读取 `DG/.env`（venv python 优先）：`powershell -ExecutionPolicy Bypass -File scripts/start_all.ps1`。
+
+批量任务另起 worker：`python -m inference.worker`（需要 Redis 共享队列；内存驱动下任务会停在 pending）。依赖服务可用 Docker：
 `docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d`，再 `python scripts/init_db.py --create-db`。
 Windows 一键启动：`powershell -ExecutionPolicy Bypass -File scripts/start_all.ps1`。
 
@@ -122,11 +128,11 @@ Windows 一键启动：`powershell -ExecutionPolicy Bypass -File scripts/start_a
 
 ```bash
 python -m compileall -q inference scripts bench
-python -m unittest discover -s inference/tests -t .   # 259 tests, OK (skipped=2)
+python -m unittest discover -s inference/tests -t .   # 259 tests, OK (skipped=4, venv 内 torch/pymysql 可用时降级分支用例跳过)
 python -m unittest discover -s bench/tests -t .       # 15 tests, OK (skipped=3)
 python scripts/smoke.py                               # 40/40（Flask test client，stub 后端）
 python scripts/http_e2e.py                            # 27/27（需先起 8081/8080）
-node --test gateway/test/                             # 38/38
+node --test gateway/test/                             # 46/46（含同源托管 8 项）
 node web/scripts/verify_no_fake.mjs                   # 9/9（前端假数据/过时口径清零）
 powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归 + 重生成 VERIFICATION.md
 ```
@@ -149,8 +155,10 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 鉴权：`X-Api-Key`（`dgk_...`，服务端只存 sha256）或 `Authorization: Bearer <JWT>`；
 角色 viewer < editor < admin；配额/限流 429。详见 [docs/API.md](docs/API.md)。
 
-前端使用方式：把 `web/src` 覆盖回原 app 仓库对应路径，配置 `VITE_API_BASE_URL`，重启 dev server；
-逐文件清单与未验证项见 [web/README.md](web/README.md)。
+前端两种用法：
+1. **同源托管（推荐，已跑通）**：`web/dist` 由网关 :8080 直接出页面，构建时 `VITE_API_BASE_URL=same-origin`，请求走相对路径 `/v1`；
+2. **开发态**：把 `web/src` 覆盖回原 app 仓库，`VITE_API_BASE_URL=http://127.0.0.1:8080`，跑 `:5173` 跨域开发。
+逐文件清单、构建命令与未验证项见 [web/README.md](web/README.md)。
 
 ## 6. 参数口径
 
@@ -166,14 +174,14 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 
 | 项 | 结果 |
 |---|---|
-| unittest | 259 tests, OK (skipped=2) |
+| unittest | 259 tests, OK (skipped=4) |
 | bench unittest | 15 tests, OK (skipped=3) |
 | smoke | 40/40（stub 后端；六件套/仲裁/报告链/四模态落库） |
 | HTTP e2e（经网关） | 27/27（含 readyz/metrics、P0-0 旁路回归、音频落库链、50 文件批量、20 次 /upload） |
-| gateway `node --test` | 38/38（28 条路由） |
+| gateway `node --test` | 46/46（28 条路由）；含同源托管静态层 8 项 |
 | 前端 no-fake | 9/9 计数为 0；esbuild 语法解析 14 文件 0 失败 |
 | 真实 cv2 传统通道 | 4 图跑通（E01 参数族），trad_only macro F1=0.0981，**未标定、无统计效力** |
-| `verify_all.ps1` | 9 段 EXIT 0，原始输出见 [docs/VERIFICATION.md](docs/VERIFICATION.md) |
+| `verify_all.ps1` | 10 段 EXIT 0，原始输出见 [docs/VERIFICATION.md](docs/VERIFICATION.md) |
 
 ## 8. 设计取舍
 
@@ -185,11 +193,11 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 
 ## 9. 已知限制与未验证项
 
-1. **无本机 torch/CUDA**：MVSS-Net+ResFCN 真实前向、8 GB 显存串行、预热耗时、P50/P95、420 组网格扫描未跑。
+1. **真实前向已在本机跑通（2026-11-29）**：venv 装 torch 2.11.0+cu128（RTX 5060 / sm_120），MVSS+ResFCN 加载预热 1597ms、单图深度前向 48ms、warm 单次端到端 386ms、8 并发 P50 2383ms/P95 2748ms（单卡串行）；420 组网格扫描仍未跑。
 2. **无外部数据集**：MICC-F600/FAU/GRIP 标定未做；多模态无标注集，`calibrated=false`，不得宣称准确率。
 3. **无 MySQL/Redis/MinIO 服务**：MemoryRepo/MemoryCache 全链已验证；真实 SQL/跨进程队列/对象桶未验；
    `store/objects.py` 两桶尚未接入 pipeline。
-4. **无 npm registry**：真 Express 4 依赖未装（零依赖实现已跑）；前端未做 `tsc`/`vite build`/浏览器点击验证。
+4. **真 Express 4 依赖未装**（零依赖实现已跑）；前端已完成 `tsc`（关闭未使用变量告警）与 `vite build`，产物由网关 :8080 同源托管（`web/scripts/verify_dist.mjs` 校验），**浏览器点击走查仍未做**。
 5. **PDF 导出**（X-16）与**自定义算法上传**（X-09）明确 501；API 管理页部分表格仍为静态演示数据。
 6. video 帧抽样参数未定（X-14），现取 1fps/最多 6 帧以适配 120s 超时；不是视频级模型。
 7. 配置内 `dg-*-dev-change-me` 类默认口令/密钥仅供开发联调，部署前必须通过环境变量/配置覆盖；

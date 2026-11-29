@@ -1,6 +1,8 @@
 # DG 验收记录（方案 6.1 判据逐条）
 
 > 本文件记录本轮在本机的**真实**执行结果；无法实测的一律标"未达成/待核查"，不预填数值。
+> **2026-11-29 Phase F 更新**：本机已装 torch 2.11.0+cu128 并跑通真实前向、完成 tsc/vite build 与同源托管；
+> 下文 P1/P7/§8/§10 中"无 torch/未构建"是当时历史记录，最新结论与数字见 §12。
 > 环境：Windows / Python 3.12.14 / flask 3.1.3 / opencv-python-headless 5.1.0 / numpy 2.3.5 /
 > node 24.21 / **无 torch、无 CUDA、无 MySQL/Redis/MinIO 服务、无 npm registry**。
 
@@ -23,9 +25,9 @@
 | # | 命令（DG 根目录） | 结果 |
 |---|---|---|
 | 1 | python -m compileall -q inference scripts bench | exit 0 |
-| 2 | python -m unittest discover -s inference/tests -t . | **259 tests, OK (skipped=2)** |
+| 2 | python -m unittest discover -s inference/tests -t . | **259 tests, OK (skipped=4)** |
 | 3 | python scripts/smoke.py | **40/40 PASS**（stub 后端 + 多模态合成输入，含四模态落库） |
-| 4 | node --test gateway/test/ | **38 tests, 38 pass, 0 fail** |
+| 4 | node --test gateway/test/ | **46 tests, 46 pass, 0 fail**（38 原有 + 8 同源托管） |
 | 5 | node web/scripts/verify_no_fake.mjs | **9/9 PASS**（9 类假数据/过时口径计数均为 0） |
 | 6 | python -m unittest discover -s bench/tests -t . | **15 tests, OK (skipped=3)** |
 | 7 | python scripts/http_e2e.py（需先起 8081/8080） | **27/27 PASS** |
@@ -190,5 +192,31 @@ video/audio/text/deepfake 四个接口从 501 改为基线实现（代码 `infer
   网关 28 条路由（audio/text/deepfake 改 proxy_internal，deepfake 新增，readyz 新增）；
 - 前端四页已接线（no-fake 9/9、esbuild 语法 0 失败），但未 tsc/vite build、未浏览器点击验证；
 - 未做：报告证据图模板（非图像无六件套）、外部数据集标定、MinIO 两桶接线。
+
+## 12. Phase F：前后端融合与真实 GPU 运行（2026-11-29）
+
+环境：`DG/.venv`（Python 3.12.14）+ torch 2.11.0+cu128 / torchvision 0.26.0+cu128（自包含 CUDA runtime 在 `torch/lib`，无需 CUDA Toolkit）；
+GPU NVIDIA GeForce RTX 5060 Laptop（8151 MiB，sm_120，driver 621.40）；cv2 5.1.0；Flask 3.1.3。
+
+| 项 | 真实结果 |
+|---|---|
+| 深度通道真实前向 | `build_channel` device=cuda，预热 1597.4 ms；model_ver mvssnet=080bc6c3 / resfcn=3628f46f（casia 权重 sha256 前 8 位） |
+| 单图深度前向 | 256×384，deep=48.16 ms，peak=0.877789，pixel_cov_deep=0.005341 |
+| 端到端（经网关 :8080） | 冷启 9043 ms（含权重加载）；warm 386 ms；存证链 detect 步 backend=torch/device=cuda |
+| 四组 GT 全链 | 4/4 判 fake；stage=consistent×2、conflict(w=0)、weighted_disagreement；s1/s2/w=0.354/0.880/0、0.419/0.387/0.15、0.339/0.221/0.15、0.400/0/0.15；pairs=11/3/2/0（与传统通道基线一致） |
+| bench/results/channels.csv | 由 `bench/eval_channels.py --backend auto` 真实重生成：deep_only micro F1 0.7375 / macro 0.6802，trad_only macro 0.0981，fused micro 0.7572 / macro 0.7462（n=4，无统计效力） |
+| 8 并发（真实推理） | 8/8 HTTP 200；wall 2751.7 ms；P50 2382.7 ms；P95 2748.4 ms；min 841.3 / max 2748.4（单卡 GPU 锁串行） |
+| 前端构建 | `tsc -p tsconfig.app.json --noEmit` exit 0；`vite build` 13.90 s / 247 modules；入口 767.61 kB（gzip 191.99 kB）、CSS 126.64 kB |
+| 同源托管 | `GET http://127.0.0.1:8080/` → 200（397 B index.html）；`/v1/*` 同端口反代；静态层 8 项单测通过（gateway 46/46） |
+| http_e2e | 27/27 PASS（经网关，真实 torch/cv2 后端） |
+| batch | 50 文件 202 + 50 task_ids；本机无 Redis 时任务停在 pending（内存队列不跨进程），接 Redis 才能被 worker 消费 |
+
+本轮新增/修改文件：gateway/src/static_web.js、gateway/test/static.test.js、scripts/start_all.ps1（venv 优先 + 读 .env）、
+scripts/verify_all.ps1（venv 优先 + 第 9/10 段）、web/scripts/verify_dist.mjs、web/src/services/api.ts（same-origin 模式）、
+deploy/Dockerfile.gateway（COPY web/dist）、deploy/docker-compose.app.yml（DG_WEB_DIST）。
+
+仍未闭环：浏览器点击走查（无浏览器自动化）；真 Express 4 未跑；MySQL/Redis/MinIO 未接；420 组网格扫描未跑；
+web/dist 为构建产物（随仓库，改页面后需按 web/README.md 第 8 节重跑）。
+
 
 

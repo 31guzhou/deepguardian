@@ -7,6 +7,11 @@ WORKDIR /app
 COPY gateway/package.json /app/package.json
 COPY gateway/src /app/src
 
+# 前端同源托管：构建上下文里必须已有 web/dist（先在宿主跑 web 构建，见 web/README.md）
+# 缺 dist 时网关仍可启动，只是不出页面（静态层自动关闭）
+COPY web/dist /app/web/dist
+ENV DG_WEB_DIST=/app/web/dist
+
 EXPOSE 8080
 # 就绪探针指向网关 /readyz（聚合上游 /readyz，未就绪回 503）
 HEALTHCHECK --interval=15s --timeout=5s --retries=5 --start-period=10s \
