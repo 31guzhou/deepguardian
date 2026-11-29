@@ -43,13 +43,17 @@ def iter_rows(paths: list[Path]):
     for p in paths:
         tbl = pq.read_table(str(p), columns=["image", "label", "generator"])
         img_col = tbl.column("image").combine_chunks()
+        try:
+            bytes_col = img_col.field("bytes")          # struct<bytes, path>
+        except (AttributeError, KeyError, ValueError):
+            bytes_col = img_col.flatten()[0]
+        raw = bytes_col.to_pylist()
         lab = tbl.column("label").to_pylist()
         gen = tbl.column("generator").to_pylist()
-        raw = img_col.flatten()[0].to_pylist() if hasattr(img_col, "flatten") else None
         if raw is None:
             raise RuntimeError("Image 列结构不符合预期")
         for i, (b, l, g) in enumerate(zip(raw, lab, gen)):
-            yield b.get("bytes"), int(l), int(g), p.name, i
+            yield b, int(l), int(g), p.name, i
 
 
 def save_image(blob: bytes, dst: Path) -> None:
@@ -69,9 +73,14 @@ def main() -> int:
     ap.add_argument("--per-class", type=int, default=500)
     ap.add_argument("--seed", type=int, default=20261129)
     ap.add_argument("--limit-scan", type=int, default=0, help="只扫前 N 个 parquet（调试）")
+    ap.add_argument("--raw", default=str(RAW))
+    ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--manifest-dir", default=str(MAN))
     args = ap.parse_args()
 
-    paths = shards()
+    paths = sorted(Path(args.raw).glob("validation-*.parquet"))
+    out_root = Path(args.out)
+    man_dir = Path(args.manifest_dir)
     if not paths:
         print("没有找到 _raw/validation-*.parquet，先跑 D:\\work\\scripts\\dl_parallel.py")
         return 2
@@ -81,6 +90,7 @@ def main() -> int:
 
     real, fake = [], []
     seen: set[str] = set()
+    gen_count: dict[int, int] = {g: 0 for g in GENERATORS}   # 每生成器独立计数（不能按全局数封顶）
     for blob, lab, gen, shard, row in iter_rows(paths):
         if not blob:
             continue
@@ -92,10 +102,10 @@ def main() -> int:
         if lab == 0:
             if len(real) < args.per_class:
                 real.append(item)
-        elif gen in GENERATORS and len(fake) < args.per_class * len(GENERATORS):
+        elif gen in GENERATORS and gen_count[gen] < args.per_class:
             fake.append(item)
-        if len(real) >= args.per_class and all(
-                sum(1 for f in fake if f["generator"] == g) >= args.per_class for g in GENERATORS):
+            gen_count[gen] += 1
+        if len(real) >= args.per_class and all(v >= args.per_class for v in gen_count.values()):
             break
 
     per_gen = {g: [f for f in fake if f["generator"] == g][: args.per_class] for g in GENERATORS}
@@ -103,7 +113,7 @@ def main() -> int:
           {GENERATORS[g]: len(v) for g, v in per_gen.items()}))
 
     rows = []
-    real_master = OUT / "_real_master"
+    real_master = out_root / "_real_master"
     real_master.mkdir(parents=True, exist_ok=True)
     for item in real:
         p = real_master / ("%s.png" % item["sha256"][:16])
@@ -111,10 +121,10 @@ def main() -> int:
             save_image(item["blob"], p)
     for g, name in GENERATORS.items():
         for split in ("real", "fake"):
-            (OUT / name / split).mkdir(parents=True, exist_ok=True)
+            (out_root / name / split).mkdir(parents=True, exist_ok=True)
         for item in real:
             src = real_master / ("%s.png" % item["sha256"][:16])
-            dst = OUT / name / "real" / src.name
+            dst = out_root / name / "real" / src.name
             if not dst.exists():
                 try:
                     os.link(src, dst)
@@ -123,14 +133,14 @@ def main() -> int:
             rows.append({"path": str(dst), "label": 0, "generator": name, "source": "Tiny-GenImage/validation",
                          "sha256": item["sha256"], "seed": args.seed, "gt_path": "", "purpose": "eval"})
         for item in per_gen[g]:
-            dst = OUT / name / "fake" / ("%s.png" % item["sha256"][:16])
+            dst = out_root / name / "fake" / ("%s.png" % item["sha256"][:16])
             if not dst.exists():
                 save_image(item["blob"], dst)
             rows.append({"path": str(dst), "label": 1, "generator": name, "source": "Tiny-GenImage/validation",
                          "sha256": item["sha256"], "seed": args.seed, "gt_path": "", "purpose": "eval"})
 
-    MAN.mkdir(parents=True, exist_ok=True)
-    csv_path = MAN / ("genimage_subset_%d.csv" % args.per_class)
+    man_dir.mkdir(parents=True, exist_ok=True)
+    csv_path = man_dir / ("genimage_subset_%d.csv" % args.per_class)
     with open(csv_path, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
         w.writeheader()
@@ -138,7 +148,7 @@ def main() -> int:
     summary = {"csv": str(csv_path), "rows": len(rows), "per_class": args.per_class,
                "seed": args.seed, "generators": list(GENERATORS.values()),
                "shards": [p.name for p in paths]}
-    (MAN / ("genimage_subset_%d.json" % args.per_class)).write_text(
+    (man_dir / ("genimage_subset_%d.json" % args.per_class)).write_text(
         json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=1))
     return 0
