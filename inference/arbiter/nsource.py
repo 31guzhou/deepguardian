@@ -184,8 +184,11 @@ def arbitrate_sources(
     dense = by_kind.get("dense")
     sparse = by_kind.get("sparse")
     block = by_kind.get("block")
+    # 生成判据族（AIGC/整幅生成）：kind="gen:<name>"，权重由 craf 按标定表折算后写进 meta.fuse_weight；
+    # 未标定 → fuse_weight 缺省/0 → 不参与求和（只上报），见 docs/AIGC_PREDICATES.md
+    gen_sources = [s for s in usable if str(s.kind).startswith("gen:")]
 
-    if dense is not None and sparse is not None and block is None:
+    if dense is not None and sparse is not None and block is None and not gen_sources:
         res = _two_source_b03(dense, sparse, cfg, shape)
         res.extras = dict(res.extras or {})
         res.extras.update({"sources": ["dense", "sparse"], "mode": "b03_two_source",
@@ -222,6 +225,20 @@ def arbitrate_sources(
         kinds.append(s.kind)
         ws[s.kind] = w
 
+    gen_report_only: List[str] = []
+    for s in gen_sources:
+        w_gen = float((s.meta or {}).get("fuse_weight") or 0.0) * c_factor
+        if w_gen <= 0.0:          # 未标定：只上报，不进求和
+            gen_report_only.append(str(s.kind))
+            continue
+        softs.append(_as_soft(s, shape))
+        weights.append(w_gen)
+        kinds.append(s.kind)
+        ws[s.kind] = w_gen
+
+    if not softs:
+        raise ValueError("没有可用的证据源（生成判据均未标定，且 dense/sparse/block 皆缺失）")
+
     p_final, final_mask = fuse_n(softs, weights, tau=tau, thr_prob=thr, operator=op)
     tampered_ratio = float(final_mask.mean()) if final_mask.size else 0.0
 
@@ -256,6 +273,8 @@ def arbitrate_sources(
                          else ("sparse_unavailable" if sparse is None else None)),
         extras={
             "sources": list(kinds), "mode": "nsource",
+            "gen_sources": [k for k in kinds if str(k).startswith("gen:")],
+            "gen_report_only": list(gen_report_only),
             "weights": {k: round(float(v), 6) for k, v in ws.items()},
             "scene": scene, "scene_matrix_hit": bool(scene_w),
             "c_factor": round(float(c_factor), 4),

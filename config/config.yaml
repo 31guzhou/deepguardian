@@ -355,7 +355,7 @@ generated:                   # AIGC/整幅生成判据族（全部自定；见 d
       enabled: true
       fuse_weight: null
       radial_bins: 64        # 自定
-      peak_sigma: 3.0        # 自定：径向平均谱上"峰"的相对显著性阈值
+      peak_k: 1.0            # 自定：径向平均谱上"高于平滑趋势的相对峰高"达到该值即判 1.0
     noise:                   # G3：噪声一致性（NPR-lite）
       enabled: true
       fuse_weight: null

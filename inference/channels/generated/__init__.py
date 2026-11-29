@@ -23,19 +23,19 @@ PREDICATES: Dict[str, Dict[str, str]] = {
         "module": "compress_history",
         "applicable_to": "any",
         "label": "M1 · 压缩史不一致（真实成像链路的多级压缩 vs 整幅生成的干净单次压缩）",
-        "status": "planned",
+        "status": "implemented",
     },
     "spectral": {
         "module": "spectral",
         "applicable_to": "generated_image",
         "label": "M1 · 频谱周期指纹（GAN 上采样棋盘伪影；对扩散模型预期无效）",
-        "status": "planned",
+        "status": "implemented",
     },
     "noise": {
         "module": "noise",
         "applicable_to": "any",
         "label": "M1 · 噪声一致性（整幅生成的噪声场与内容解耦）",
-        "status": "planned",
+        "status": "implemented",
     },
     "layout": {
         "module": "layout",
