@@ -75,6 +75,8 @@ def run_channels(bgr: np.ndarray, cfg: Any, timings: Optional[Dict[str, float]] 
     tim: Dict[str, float] = timings if timings is not None else {}
     block = _run_blocks(bgr, cfg, tim)
     q = block.quality if block is not None and getattr(block, "quality", None) is not None else None
+    if bool(_get(cfg, "craf.disable_q", False)):  # 消融：Q 不作为路由输入（块级证据仍保留）
+        q = None
     sparse = unified.analyze(bgr, cfg, q=q, timings=tim)
     plan_dict = dict(sparse.plan or {})
     dense = None
@@ -195,12 +197,15 @@ def arbitrate(
     dense_src = _dense_source(ev.get("dense"), deep, shape, cfg)
     sparse_src = _sparse_source(sparse, shape)
     block_src = _block_source(ev.get("block"), shape)
+    if bool(_get(cfg, "craf.force_two_source", False)):
+        block_src = None  # 消融：不喂块级源 → 走既有 B03 两源路径
     for src in (dense_src, sparse_src, block_src):
         if src is not None:
             sources.append(src)
     if not sources:
         raise ValueError("CRAF 三通道均无可用证据")
-    arb = arbitrate_sources(sources, cfg, image_shape=shape, scene=scene, q=ev.get("q"))
+    q_for_arb = None if bool(_get(cfg, "craf.disable_dual_factor", False)) else ev.get("q")
+    arb = arbitrate_sources(sources, cfg, image_shape=shape, scene=scene, q=q_for_arb)
     tim["arb_ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
     trad = sparse.to_legacy([int(shape[0]), int(shape[1])]) if sparse is not None else TraditionalEvidence(
         status="unavailable", image_shape=[int(shape[0]), int(shape[1])],

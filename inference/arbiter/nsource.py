@@ -107,6 +107,8 @@ def removal_joint(
     """单区移除联合判据（自定）：块级强且区外均匀，同时稀疏/稠密都弱 → 判移除类。"""
     if block is None or block.status != "ok":
         return False
+    if not bool(_get(cfg, "arbiter.removal.enabled", True)):  # 消融：关掉联合判据
+        return False
     theta_blk = float(_get(cfg, "arbiter.removal.theta_blk", 0.5))
     theta_low = float(_get(cfg, "arbiter.removal.theta_low", 0.5))
     a_min = float(_get(cfg, "arbiter.removal.area_min", 0.002))

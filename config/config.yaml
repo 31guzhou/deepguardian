@@ -215,6 +215,11 @@ craf:
   scene: free              # 场景系数矩阵查表键
   emit_graph: true         # 结果里带 evidence_graph
   plan_stats: true         # 用 prepare 的真实统计量做二次规划
+  # --- 消融开关（docs/CRAF_DESIGN.md §7.2：必须是"真实关闭模块"，不是改阈值）---
+  drop_kernels: []         # 例 [K2]：从路由结果里真实剔除该内核
+  disable_routing: false   # true = 固定 K1+K3、不启用稠密（路由基线的对照）
+  disable_q: false         # true = Q 不作为路由输入（routing 的 Q 门控全关）
+  force_two_source: false  # true = 不喂块级源，走既有 B03 两源路径
   max_upscale_pixels: 4000000  # R0 上采样的像素上限（超限只放大到该预算）
 
 quality:
@@ -234,7 +239,7 @@ routing:
   cov_min: 0.02            # 匹配覆盖度下限（低于 → 稀疏失明，启用 K5）
   theta_f: 0.35            # 平坦区占比阈值（大于 → 启用 K5）
   upscale_px: 1200         # 短边 < 此值 → R0 上采样
-  min_pairs_density: 30    # 对数下限：低于则聚类类内核降档
+  min_pairs_density: 12    # 对数下限：低于则只留 K3（待标定：30 会把"小区域只剩十几对"误判为降档）
   kp_min: 40               # 关键点下限：低于 → 视作稀疏失明
 
 kernels:

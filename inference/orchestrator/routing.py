@@ -148,6 +148,15 @@ def plan(q: Optional[QualityPrior], stats: Dict[str, Any], cfg: Any) -> RoutingP
             _reason(p, "R5", "QF≈%.0f ≤ %.0f，启用 K4（RLHF+方向距离）" % (qf, qf_low))
             _reason(p, "R8", "高压缩下稀疏证据降权 0.1")
 
+    # 消融开关（CRAF_DESIGN §7.2）：真实剔除内核 / 退回固定基线，而不是改阈值
+    if bool(_get(cfg, "craf.disable_routing", False)):
+        models = ["K1", "K3"]
+        p.dense = False
+        p.reasons.append({"rule": "ABLATION", "why": "craf.disable_routing=true：固定 K1+K3 基线"})
+    drop = [str(k) for k in (_get(cfg, "craf.drop_kernels", []) or [])]
+    if drop:
+        models = [k for k in models if k not in drop]
+        p.reasons.append({"rule": "ABLATION", "why": "craf.drop_kernels=%s" % ",".join(drop)})
     # 去重保序
     seen = set()
     p.kernels = [k for k in models if not (k in seen or seen.add(k))]
