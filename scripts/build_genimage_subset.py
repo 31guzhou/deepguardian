@@ -41,7 +41,11 @@ def shards() -> list[Path]:
 
 def iter_rows(paths: list[Path]):
     for p in paths:
-        tbl = pq.read_table(str(p), columns=["image", "label", "generator"])
+        try:
+            tbl = pq.read_table(str(p), columns=["image", "label", "generator"])
+        except Exception as exc:  # noqa: BLE001  未下完/损坏的分片必须跳过，而不是中断整批
+            print("跳过分片 %s：%s" % (p.name, exc))
+            continue
         img_col = tbl.column("image").combine_chunks()
         try:
             bytes_col = img_col.field("bytes")          # struct<bytes, path>
@@ -79,6 +83,14 @@ def main() -> int:
     args = ap.parse_args()
 
     paths = sorted(Path(args.raw).glob("validation-*.parquet"))
+    # 只使用已完成的分片（与下载脚本的 .done 约定一致）；若没有任何 .done 则退回全部分片
+    done = {p.stem for p in Path(args.raw).glob("*.parquet.done")} | {
+        p.name[:-5] for p in Path(args.raw).glob("*.parquet.done")}
+    if done:
+        paths = [p for p in paths if p.name in done or p.stem in done]
+    if not paths:
+        print("没有可用的已完成分片（%s）" % args.raw)
+        return 2
     out_root = Path(args.out)
     man_dir = Path(args.manifest_dir)
     if not paths:
