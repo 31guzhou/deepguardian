@@ -30,14 +30,13 @@ def make_frames(env: np.ndarray, h=96, w=96):
     return frames
 
 
-def make_audio(env: np.ndarray, sr=16000, frame=1024, hop=256):
-    """按包络调幅的单音。"""
-    per = int(len(env) * 1.0)
+def make_audio(env: np.ndarray, sr=16000, dur=4.0):
+    """按包络调幅的单音；**时长与帧序列一致（4s）**，否则包络时间轴对不上。"""
+    seg = int(sr * dur / len(env))
     out = []
     for v in env:
-        n = hop * per
-        t = np.arange(n) / sr
-        out.append((0.2 + 0.3 * float(v)) * np.sin(2 * np.pi * 220 * t))
+        t = np.arange(seg) / sr
+        out.append((0.15 + 0.35 * float(v)) * np.sin(2 * np.pi * 200 * t))
     return np.concatenate(out).astype(np.float32)
 
 
@@ -95,6 +94,47 @@ class TestAnalyzeAV(unittest.TestCase):
         corr, lag = av_sync.correlate(base, shifted, max_lag=6)
         self.assertGreater(corr, 0.85, "对齐后的相关应接近 1（边界重采样会略降）")
         self.assertEqual(abs(lag), 3)
+
+
+class TestBackends(unittest.TestCase):
+    def setUp(self):
+        self.cfg = cfg_with()
+        self.t = np.linspace(0, 4, 48)
+        self.env = 0.5 + 0.5 * np.sin(2 * np.pi * 3.0 * self.t)
+        self.frames = make_frames(self.env)
+        self.wav = make_audio(self.env)
+
+    def test_features_shape_and_names(self):
+        feat, meta = av_sync.features(self.frames, self.wav, 16000, self.cfg)
+        self.assertEqual(feat.shape, (len(av_sync.FEATURE_NAMES),))
+        self.assertEqual(len(av_sync.FEATURE_NAMES), 8)
+        self.assertIn("corr", meta)
+
+    def test_lite_backend(self):
+        self.cfg.with_override("av.backend", "lite")
+        r = av_sync.analyze_av(self.frames, self.wav, 16000, 12.0, self.cfg)
+        self.assertEqual(r["backend"], "lite")
+        self.assertIn(r["status"], ("ok", "undetermined"))
+
+    def test_model_backend_with_trained_weights(self):
+        import os
+
+        w = self.cfg.get("av.model.weights")
+        if not w or not os.path.exists(str(w)):
+            self.skipTest("未训练权重：%s" % w)
+        self.cfg.with_override("av.backend", "model")
+        r = av_sync.analyze_av(self.frames, self.wav, 16000, 12.0, self.cfg)
+        self.assertEqual(r["backend"], "model")
+        self.assertEqual(r["status"], "ok")
+        self.assertGreaterEqual(r["score"], 0.0)
+        self.assertLessEqual(r["score"], 1.0)
+
+    def test_model_backend_missing_weights_falls_back(self):
+        self.cfg.with_override("av.backend", "model")
+        self.cfg.with_override("av.model.weights", r"D:\work\bin\nope.pt")
+        r = av_sync.analyze_av(self.frames, self.wav, 16000, 12.0, self.cfg)
+        self.assertEqual(r["backend"], "lite")
+        self.assertTrue(any("降级" in n for n in r["notes"]))
 
 
 class TestStatusAndDecode(unittest.TestCase):
