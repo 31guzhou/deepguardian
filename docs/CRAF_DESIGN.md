@@ -573,12 +573,32 @@ P2 式(6) 写作 j∈[n_p/10, 19n_p/10]，上界超过总对数，判定为排�
   （P6 的实验设定是 384×512 拼接图）；在 512×512、位移 100px 的结构化合成图上 K5 得 P=0.84/R=0.37/F1=0.52
   （`var/k5_struct.py`），说明实现链路是通的。
 
-### 11.5 未完成与风险
+### 11.5 消融矩阵（已执行，2026-11-29）
+
+评测集：`bench/gen_eval_set.py` 用 data_example 4 张**真实底图**生成 48 张（取前 24）；
+执行器 `bench/ablation.py`（12 构件 × 3 条件 × 10 指标，全部走真实开关）。
+完整表见 `bench/RESULTS.md`，可复跑：
+
+    python -m bench.gen_eval_set --out var/evalset --set realA --limit 48
+    python -m bench.ablation --set-dir var/evalset/realA --out bench/results/ablation_realA.csv --limit 24
+
+要点（clean n=18 / strong_compress n=6，**无统计效力**）：
+- 稳定正贡献：**K6（块级）**、**K2（对侧约束）**、**N 源融合（含块级源）**；
+- **K1/K3 是召回-精度互补对**：K1 偏精度、K3 偏召回，强压缩下两者都转正；
+- **K5 与 Q→R7 的耦合在 clean 下为负**（精度↑但 F1↓），强压缩下转正 → 故 K5 默认关闭；
+- `dual_factor_weight` / `removal_joint` 在本集无差异（未触发，不是"没用"）；
+- 结论**只能**作方向性判断：24 张、单一底图来源、multi_region 条件为空。
+
+### 11.6 未完成与风险
 
 | 项 | 状态 | 影响 |
 |---|---|---|
-| K2 MP-DBSCAN、K6 块级+Q | 进行中 | 三源仲裁目前最多两源（dense+sparse），Q 门控未启用 |
-| `bench/synth_gen.py` / `ablation.py` | 未落地 | 无正式消融表，"每块都有用"尚只有定性论证 |
+| 公开数据集（FAU/MICC-F600/GRIP/CASIA v2.0）消融 | 未做 | 只有 24+4 张小样本，阈值与权重都不敢标定 |
+| `multi_region` 条件 | 集内无样本 | K1/K2 在"多区域"下的作用面尚未验证 |
+| K3 密集点性能（3.2s@4800 点） | 未优化 | 超 2s 预算；稀疏真实分布可达标 |
+| 前端证据图谱视图 | 未做 | API 已有 `evidence_graph`，前端仍只显示六件套 |
+| K5 小图/小位移 | 适用边界 | 位移 <50px 或块数过少不报（论文阈值决定） |
+| 程序化合成集（synth_gen）对 SIFT 偏弱 | 已知限制 | 像素指标评测改用真实底图集 `gen_eval_set.py` |
 | 阈值标定 | 未做 | 全部 `calibrated=false`；4 图无统计效力 |
 | K3 密集点性能 | 3.2s @4800 点 | 超 2s 预算；稀疏真实分布可达标，需加速路径 |
 | K5 小图/小位移 | 适用边界 | 位移 <50px 或块数过少时不报（论文阈值决定，非 bug） |

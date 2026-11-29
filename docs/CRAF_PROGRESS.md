@@ -4,6 +4,8 @@
 > 规则：每完成一个任务就改一次状态；状态只用 `未开始 / 进行中 / 已完成 / 阻塞`。
 > 子代理必须额外维护 `D:/DG/var/ckpt/<agent-name>.md`（模板见 §5），失败也不丢上下文。
 
+> 仓库级协作约定见 `D:/DG/AGENTS.md`（断点可恢复是硬要求）。
+
 ## 1. 断点恢复协议
 
 1. 读 §2 任务板，找 `进行中/阻塞` 行；
@@ -30,11 +32,16 @@
 | T12 | 4 图内核级评测脚本 | 已完成 | `bench/eval_craf_kernels.py` | `python bench/eval_craf_kernels.py` | K2 在拼接样例把 0.023→0.220 |
 | T13 | 可控合成集生成器 | 已完成 | `bench/synth_gen.py`（子代理交付，根 agent 补细节层） | `python -m unittest bench.tests.test_synth_gen`（5 项 OK）；`python -m bench.synth_gen --quick` | **已知限制**：程序化底图即使补了 σ=8 细节层，SIFT/稀疏内核仍偏弱 → 像素指标评测改用 `gen_eval_set.py` 的真实底图集 |
 | T14 | 消融执行器 + 真实消融开关 | 已完成 | `bench/ablation.py`、`bench/gen_eval_set.py`、config 的 `craf.drop_kernels/disable_*/force_two_source`、`arbiter.removal.enabled` | `python -m bench.ablation --set-dir var/evalset/realA --out bench/results/ablation_realA.csv` | 下一步：跑全矩阵并把结论写入 RESULTS（进行中） |
-| T15 | CAPABILITIES 三态收口（K6/K2 行） | 未开始 | `docs/CAPABILITIES.md`、`scripts/audit_capabilities.py` | `python scripts/audit_capabilities.py` | T8/T6 已落地 → K2/K6 行可改 experimental（K6 需单测+实跑后再改） |
+| T15 | CAPABILITIES 三态收口（K2/K6 行） | 已完成 | `docs/CAPABILITIES.md`、`scripts/audit_capabilities.py` | `python scripts/audit_capabilities.py` → PASS | K2/K6 已改 experimental（有代码+单测+实跑） |
+| T18 | 消融矩阵实跑（12 构件 × 3 条件） | 已完成 | `bench/results/ablation_realA.csv`、`bench/RESULTS.md` | 见 RESULTS 的复跑命令 | 结论：K2/K6/N源 稳定正贡献；K5/Q 在 clean 下为负；multi_region 无样本 |
+| T19 | 断点可恢复机制（仓库级） | 已完成 | `AGENTS.md`、`docs/CRAF_PROGRESS.md`、`var/ckpt/` | 人工约定 | 后续 agent 必须先读台账再动手 |
 | T17 | 性能预算实测（1080p/4K，UFE ≤8s） | 已完成 | `var/perf_budget.py`（开发期脚本） | `python var/perf_budget.py`：1080p 1.26s / 4K 2.85s（unified，deep 关） | 4K 上 K6 占 1.33s，可后续降采样估计 Q |
 | T16 | 全量回归 + 提交 | 进行中 | — | `python -m unittest discover -s inference/tests -t .`（325 OK, skip 4）、`-s bench/tests`（20 OK, skip 3） | 每次提交前跑这三条 + audit + check_docs |
 
 ## 3. 最近验证基线（改动后必须重新跑并更新本行）
+
+> 2026-11-29 收口：inference 325 OK / bench 20 OK / audit PASS / check_docs PASS。
+
 
 | 门禁 | 命令 | 期望 |
 |---|---|---|
