@@ -71,7 +71,13 @@ def _run_dense(
         return DenseEvidence(status="failed", notes=["稠密通道不可用: %s" % exc])
 
 
-def _run_generated(bgr: np.ndarray, cfg: Any, timings: Dict[str, float]) -> List[Any]:
+def material_from_scene(scene: str) -> str:
+    """场景 → 材料类型：票据/财务属于版式材料，其余按自然图像处理。"""
+    return "document" if str(scene or "").lower() in ("financial", "ticket") else "natural"
+
+
+def _run_generated(bgr: np.ndarray, cfg: Any, timings: Dict[str, float],
+                   material: str = "any") -> List[Any]:
     """AIGC/整幅生成判据族：默认关闭（generated.enabled=false），开时只产证据、不改流程。"""
     if not bool(_get(cfg, "generated.enabled", False)):
         return []
@@ -79,7 +85,7 @@ def _run_generated(bgr: np.ndarray, cfg: Any, timings: Dict[str, float]) -> List
         from ..channels.generated import analyze_all
 
         t0 = time.perf_counter()
-        out = analyze_all(bgr, cfg, timings=timings)
+        out = analyze_all(bgr, cfg, timings=timings, material=material)
         timings["generated_ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
         return out
     except Exception as exc:  # noqa: BLE001  判据族不可用不得影响主流程
@@ -147,7 +153,8 @@ def _generated_sources(
     return out
 
 
-def run_channels(bgr: np.ndarray, cfg: Any, timings: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
+def run_channels(bgr: np.ndarray, cfg: Any, timings: Optional[Dict[str, float]] = None,
+                 material: str = "any") -> Dict[str, Any]:
     """跑 K6(Q) → 稀疏 → （按计划）稠密 →（可选）生成判据族；返回中间证据，不含仲裁。"""
     tim: Dict[str, float] = timings if timings is not None else {}
     block = _run_blocks(bgr, cfg, tim)
@@ -159,9 +166,9 @@ def run_channels(bgr: np.ndarray, cfg: Any, timings: Optional[Dict[str, float]] 
     dense = None
     if bool(plan_dict.get("dense", False)):
         dense = _run_dense(bgr, cfg, q, tim)
-    generated = _run_generated(bgr, cfg, tim)
+    generated = _run_generated(bgr, cfg, tim, material)
     return {"q": q, "block": block, "sparse": sparse, "dense": dense, "plan": plan_dict,
-            "generated": generated}
+            "generated": generated, "material": material}
 
 
 def _dense_source(
@@ -297,6 +304,7 @@ def arbitrate(
     extra = {
         "plan": dict(ev.get("plan") or {}),
         "quality": ev["q"].to_dict() if ev.get("q") is not None else None,
+        "material": ev.get("material"),
         "sources": [s.kind for s in sources],
         "source_scores": {s.kind: round(float(s.score), 6) for s in sources},
         "generated": [dict(p.to_dict()) if hasattr(p, "to_dict") else {"name": getattr(p, "name", "?")}

@@ -167,13 +167,14 @@ def _run_trad(bgr: Any, cfg: Any, timing: Dict[str, float]) -> Tuple[Optional[Tr
         return None, "traditional_failed"
 
 
-def _run_craf_channels(bgr: Any, cfg: Any, timing: Dict[str, float]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
-    """CRAF 三通道（K6 的 Q → 稀疏 → 按计划稠密）；返回 (中间证据, 错误码)。"""
+def _run_craf_channels(bgr: Any, cfg: Any, timing: Dict[str, float],
+                       scene_name: str = "") -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """CRAF 三通道（K6 的 Q → 稀疏 → 按计划稠密 → 可选生成判据族）；返回 (中间证据, 错误码)。"""
     try:
-        from .craf import run_channels
+        from .craf import material_from_scene, run_channels
 
         t0 = time.perf_counter()
-        ev = run_channels(bgr, cfg, timing)
+        ev = run_channels(bgr, cfg, timing, material=material_from_scene(scene_name))
         timing["craf_channels_ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
         return ev, None
     except Exception as exc:  # noqa: BLE001
@@ -218,7 +219,7 @@ def analyze_image(
                 and _trad_backend(cfg) == "cv2")
     fut = None
     if use_craf:
-        fut = _TRAD_POOL.submit(_run_craf_channels, bgr, cfg, timings)
+        fut = _TRAD_POOL.submit(_run_craf_channels, bgr, cfg, timings, scene["name"])
     elif bool(scene.get("traditional", True)) and bool(cfg.get("traditional.enabled", True)):
         fut = _TRAD_POOL.submit(_run_trad, bgr, cfg, timings)
     else:
@@ -342,8 +343,9 @@ def analyze_image(
         metrics["craf_sources"] = list(craf_extra.get("sources") or [])
         metrics["craf_source_scores"] = dict(craf_extra.get("source_scores") or {})
         metrics["craf_plan"] = dict(craf_extra.get("plan") or {})
-        # AIGC/整幅生成判据族：报告里必须能看到"哪些判据说了话、是否只上报"
+        # AIGC/整幅生成判据族：报告里必须能看到"哪些判据说了话、是否只上报、哪些因材料类型被跳过"
         if craf_extra.get("generated") is not None:
+            metrics["craf_material"] = craf_extra.get("material")
             metrics["craf_generated"] = list(craf_extra.get("generated") or [])
             metrics["craf_generated_report_only"] = list(craf_extra.get("generated_report_only") or [])
 

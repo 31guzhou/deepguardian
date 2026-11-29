@@ -57,6 +57,8 @@ def main() -> int:
     ap.add_argument("--out", default="")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--fpr", type=float, default=0.05)
+    ap.add_argument("--material", default="any", choices=["any", "natural", "document"],
+                    help="材料类型门控：不匹配的判据记 skipped，不计入 AUC")
     args = ap.parse_args()
 
     cfg = load_config()
@@ -64,7 +66,7 @@ def main() -> int:
     man = list(csv.DictReader(open(args.manifest, encoding="utf-8")))
     if args.limit:
         man = man[: args.limit]
-    print("清单 %d 条；判据状态 %s" % (len(man), list(status(cfg)["predicates"])))
+    print("清单 %d 条；material=%s；判据 %s" % (len(man), args.material, list(status(cfg)["predicates"])))
 
     per = defaultdict(list)
     per_gen = defaultdict(lambda: defaultdict(list))
@@ -80,7 +82,7 @@ def main() -> int:
         labels.append(lab)
         gen = row.get("generator", "?")
         per_gen_label[gen].append(lab)
-        got = {o.name: o for o in analyze_all(img, cfg)}
+        got = {o.name: o for o in analyze_all(img, cfg, material=args.material)}
         for name, o in got.items():
             if o.status == "ok":
                 per[name].append(o.score_raw)

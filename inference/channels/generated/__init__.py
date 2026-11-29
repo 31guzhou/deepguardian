@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional
 
 from .base import PredicateOut
 
-__all__ = ["PREDICATES", "analyze_all", "status"]
+__all__ = ["PREDICATES", "analyze_all", "status", "MATERIALS"]
 
 # 判据名 -> (模块相对名, 适用范围, 一句话说明)
 # 加判据只需在此登记 + 在同目录放实现（实现暴露 analyze(image_bgr, cfg) -> PredicateOut）
@@ -68,12 +68,35 @@ def _impl(name: str):
     return mod.analyze
 
 
+MATERIALS = ("natural", "document", "any")
+
+# 材料类型 → 判据适用范围白名单（不匹配的判据不跑，避免"把文档判据用在自然图上"）
+_MATERIAL_OK = {
+    "natural": ("generated_image", "any"),
+    "document": ("document", "any"),
+    "any": ("generated_image", "document", "any"),
+}
+
+
+def _applicable(applicable_to: str, material: str) -> bool:
+    allow = _MATERIAL_OK.get(str(material or "any").lower(), _MATERIAL_OK["any"])
+    return str(applicable_to) in allow
+
+
 def analyze_all(image_bgr: Any, cfg: Any = None,
-                timings: Optional[Dict[str, float]] = None) -> List[PredicateOut]:
-    """按配置逐个跑判据；单判据失败不影响其它判据，也不抛出。"""
+                timings: Optional[Dict[str, float]] = None,
+                material: str = "any") -> List[PredicateOut]:
+    """按配置 + 材料类型逐个跑判据；单个失败或"不适用"都只记状态，不抛出。"""
     out: List[PredicateOut] = []
     for name, info in PREDICATES.items():
         if not _enabled(cfg, name):
+            continue
+        if not _applicable(info["applicable_to"], material):
+            out.append(PredicateOut(
+                name=name, score_raw=0.0, applicable_to=info["applicable_to"],
+                status="skipped",
+                notes=["不适用于当前材料类型（material=%s，判据 applicable_to=%s）"
+                       % (material, info["applicable_to"])]))
             continue
         t0 = time.perf_counter()
         try:
