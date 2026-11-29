@@ -622,7 +622,9 @@ P2 式(6) 写作 j∈[n_p/10, 19n_p/10]，上界超过总对数，判定为排�
 4. **端口级契约**：`scripts/http_e2e.py` 新增 8 项 CRAF 检查（27→35），真实图经网关得到
    `craf_mode=unified`、三源分数、**`evidence_graph` 未被 API 裁剪**（10 nodes/7 edges）、
    传统六件套 + `trad_ms` 完好 → B6 只剩"前端视图"未做，API 侧契约成立。
-5. **敏感性扫描**（`bench/sensitivity.py`，OFAT，不是标定）：扫 `routing.min_pairs_density`、
-   `quality.min_confidence`、`arbiter.block_weight`；其中后两者在原定 0.3~0.5 区间平坦，原因是
-   Q 置信度实测约 0.6（门限 0.3~0.5 不翻转）与 block 权重只在跨 τ 时换分支（B9）。平台区写在 RESULTS。
+5. **敏感性扫描**（`bench/sensitivity.py`，OFAT，仍然不是标定）：12 个轴点 × 104 张。三条事实结论：
+   `routing.min_pairs_density` 12→20/30 是用 removal 召回（−0.038/−0.074）换 clean 精度（+0.015/+0.025），
+   当前 12 是"保移除侧"的选择；`quality.min_confidence` 0.3~0.9 在像素指标上全平（0.9 时 Q-GATE 确实触发，
+   但最终 mask 不变 → 该门限只作用于路由 Q 调制与状态标记）；`arbiter.block_weight` 0.3~0.5 全平、0.8 跨 τ 后
+   全条件下降（确认 B9 的"二值旋钮"判断）。全部阈值仍 `calibrated=false`。完整表见 RESULTS。
 

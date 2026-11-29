@@ -40,7 +40,7 @@
 | T20 | 评测集扩展（multi_region / removal / 三次压缩） | 已完成 | `bench/gen_eval_set.py`、`bench/ablation.py`（新增 removal 条件）、`var/evalset/realB` | `python -m bench.gen_eval_set --out var/evalset --set realB --bases <4 张大图> --max-side 1200` → 104 张；条件样本数 clean 36 / strong_compress 28 / multi_region 24 / removal 24 | 3 种移除补全（inpaint/clone/diffuse）+ 2~3 区域 + 3 次压缩 |
 | T21 | 真 GPU 三源端到端（首次） | 已完成 | `bench/RESULTS.md`「真 GPU 三源端到端（首次）」、`var/gpu3/` | `python var/gpu3/run_gpu3.py`（真实 torch/cuda） | 5/5 图 deep.status=ok、sources=dense,sparse,block；VRAM 增量 274.3MB、deep_ms 均值 74.7ms；`dense.enabled=false` 仍会命中 K5-OFF（R7 被覆盖） |
 | T22 | HTTP 端口级 smoke（craf 字段 + legacy 契约） | 已完成 | `scripts/http_e2e.py`（27→35 项）、`var/http_probe_craf.json`、`var/ckpt/http-smoke.md` | 起 8081（真实 torch/cv2）+8080 后 `python scripts/http_e2e.py` → **35/35 PASS** | 真实图经网关：craf_mode=unified、sources=dense,sparse,block、scores dense .418/sparse .801/block .380、**evidence_graph 未被裁剪（10 nodes/7 edges）**、六件套与 trad_ms 完好 → B6 只剩前端视图 |
-| T23 | 阈值敏感性扫描（OFAT，不做标定） | 进行中 | `bench/sensitivity.py`、`bench/results/sensitivity_realB.csv` | `python -m bench.sensitivity --set-dir var/evalset/realB --out bench/results/sensitivity_realB.csv` | 扫 min_pairs_density / quality.min_confidence / arbiter.block_weight，写平台区，**阈值仍标待标定** |
+| T23 | 阈值敏感性扫描（OFAT，不做标定） | 已完成 | `bench/sensitivity.py`、`bench/results/sensitivity_realB.csv`、`bench/RESULTS.md` | `python -m bench.sensitivity --set-dir var/evalset/realB --out bench/results/sensitivity_realB.csv` → 12 轴点 × 104 张 | 结论：min_pairs_density 12→20/30 用 removal(−0.038/−0.074) 换 clean(+0.015/+0.025)；min_confidence 0.3~0.9 像素上全平（Q-GATE 触发也改不了 mask）；block_weight 0.3~0.5 全平、0.8 跨 τ 后全降 → B9 确认；**阈值仍全部待标定** |
 
 ## 3. 最近验证基线（改动后必须重新跑并更新本行）
 
@@ -69,7 +69,8 @@
 - **B8** N 源融合无法单独消融：矩阵里 `N_source（退回两源）` 行与 `去掉 K6` 行逐位一致，
   因为退回两源等于去掉块级源；需要新增"三源都在、只换融合公式"的开关才能分离其增益。
 - **B9** `arbiter.block_weight` 的标定区间无效：权重只与 `arbiter.tau_weight`(0.5) 比较（w<τ 锚定 / w≥τ 直接并集），
-  0.3~0.5 全在锚定侧所以结果必然相同 → 该轴是二值旋钮，标定对象应是 τ 与 w 的比值。
+  0.3~0.5 全在锚定侧所以结果必然相同、0.8 跨 τ 后全条件下降（已由 `bench/results/sensitivity_realB.csv` 实测确认）
+  → 该轴是二值旋钮，标定对象应是 τ 与 w 的比值。
 
 ## 5. 子代理断点卡片模板（每个子代理必须写 `D:/DG/var/ckpt/<name>.md`）
 
