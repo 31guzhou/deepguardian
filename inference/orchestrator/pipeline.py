@@ -342,6 +342,10 @@ def analyze_image(
         metrics["craf_sources"] = list(craf_extra.get("sources") or [])
         metrics["craf_source_scores"] = dict(craf_extra.get("source_scores") or {})
         metrics["craf_plan"] = dict(craf_extra.get("plan") or {})
+        # AIGC/整幅生成判据族：报告里必须能看到"哪些判据说了话、是否只上报"
+        if craf_extra.get("generated") is not None:
+            metrics["craf_generated"] = list(craf_extra.get("generated") or [])
+            metrics["craf_generated_report_only"] = list(craf_extra.get("generated_report_only") or [])
 
     result = {
         "task_id": task_id,
