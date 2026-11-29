@@ -383,4 +383,4 @@ av:                          # L4 跨模态一致性（唇音同步/时序，全
     max_frames: 96           # 自定：约 8 秒
     max_lag_frames: 4        # 自定：±4 帧的对齐搜索
   model:
-    weights: ""              # torch 后端权重（scripts/train_av_sync.py 产出，M3）
+    weights: 'D:\data\models\av_sync.pt'   # scripts/train_av_sync.py 产出（**合成 A/V 训练**，非真实视频）

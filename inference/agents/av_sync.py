@@ -1,4 +1,4 @@
-"""L4 跨模态一致性（唇音同步 / 时序）—— lite 与 model 两条，配置开关。
+r"""L4 跨模态一致性（唇音同步 / 时序）—— lite 与 model 两条，配置开关。
 
 lite（默认，无模型、无新依赖）：
     口部 ROI 运动包络（帧差能量）× 音频短时能量包络 的归一化互相关；再叠两个辅助证据：
@@ -24,10 +24,22 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-__all__ = ["mouth_envelope", "audio_envelope", "correlate", "analyze_av",
-           "extract_wav", "analyze_video_bytes", "status"]
+__all__ = ["mouth_envelope", "audio_envelope", "correlate", "features", "analyze_av",
+           "extract_wav", "analyze_video_bytes", "status", "FEATURE_NAMES"]
 
 APPLICABLE_TO = "video"
+
+# model 后端输入特征（顺序必须与训练脚本一致，否则权重对不上）
+FEATURE_NAMES = [
+    "corr",            # 对齐后的最大互相关
+    "abs_lag_norm",    # |最优偏移| / max_lag
+    "speech_ratio",    # 1 - 静音占比
+    "silence_gap",     # 最长静音段占全长比例
+    "mouth_std",       # 口部亮度序列标准差
+    "audio_std",       # 音频包络标准差
+    "corr_lag0",       # 不做对齐的互相关（口型与声音是否本来就错位）
+    "peakiness",       # 音频包络 max/mean，区分音乐式平整与语音式起伏
+]
 
 
 def _get(cfg: Any, key: str, default: Any) -> Any:
@@ -162,30 +174,110 @@ def _silence_stats(env: np.ndarray, thr: float = 0.08) -> Dict[str, float]:
 
 def analyze_av(frames: Sequence[np.ndarray], wav: np.ndarray, sr: int, fps: float,
                cfg: Any = None) -> Dict[str, Any]:
-    """lite 版跨模态一致性。返回结构化证据（不是最终结论）。"""
+    """跨模态一致性：按 av.backend 选 lite / model，model 权重缺失时自动降级 lite。"""
     try:
-        env_m, meta_m = mouth_envelope(frames, cfg)
-        env_a = audio_envelope(wav, sr,
-                               frame=int(_get(cfg, "multimodal.audio.frame", 1024)),
-                               hop=int(_get(cfg, "multimodal.audio.hop", 256)))
+        feat, meta = features(frames, wav, sr, cfg, fps)
     except ValueError as exc:
         return {"status": "undetermined", "score": 0.0, "corr": None,
                 "notes": ["无法构成跨模态证据：%s" % exc]}
-    max_lag = int(_get(cfg, "av.lite.max_lag_frames", 4))
-    corr, lag = correlate(env_m, env_a, max_lag)
-    sil = _silence_stats(env_a)
-    # 低相关 → 高可疑度；静音过多（几乎无人声）→ 证据不足，向 0 收缩
-    speech = _clip01((1.0 - sil["silence_ratio"]) / 0.6)
-    fake = _clip01((0.45 - corr) / 0.45) * speech
+    backend = str(_get(cfg, "av.backend", "lite")).lower()
+    notes: List[str] = ["lite 版：口部 ROI 运动 × 音频包络互相关；低相关=可疑，音乐/旁白会假阳性"]
+    prob = None
+    if backend == "model":
+        prob, why = _model_prob(feat, cfg)
+        if prob is None:
+            notes.append("model 后端不可用（%s），已降级 lite" % why)
+        else:
+            notes = ["model 版：%d 维证据 → 小 MLP 输出同步概率；权重为自建合成 A/V 训练（非真实视频）"
+                     % len(FEATURE_NAMES)]
+    corr = float(feat[FEATURE_NAMES.index("corr")])
+    lag = int(round(float(feat[FEATURE_NAMES.index("abs_lag_norm")]) *
+                    float(_get(cfg, "av.lite.max_lag_frames", 4))))
+    speech = float(feat[FEATURE_NAMES.index("speech_ratio")])
+    if prob is None:
+        fake = _clip01((0.45 - corr) / 0.45) * _clip01(speech / 0.6)
+    else:
+        fake = _clip01(float(prob))
     return {
         "status": "ok",
         "score": round(fake, 6),
         "corr": round(corr, 6),
         "lag": int(lag),
-        "speech_ratio": round(1.0 - sil["silence_ratio"], 4),
-        "metrics": dict(meta_m, silence=sil, fps=float(fps)),
-        "notes": ["lite 版：口部 ROI 运动 × 音频包络互相关；无模型；低相关=可疑，音乐/旁白会假阳性"],
+        "speech_ratio": round(speech, 4),
+        "backend": "model" if prob is not None else "lite",
+        "features": dict(zip(FEATURE_NAMES, [round(float(v), 6) for v in feat])),
+        "metrics": dict(meta, fps=float(fps)),
+        "notes": notes,
     }
+
+
+_MODEL_CACHE: Dict[str, Any] = {}
+
+
+def _model_prob(feat: np.ndarray, cfg: Any = None) -> Tuple[Optional[float], str]:
+    """加载 av.model.weights 的 torch 小模型；不可用返回 (None, 原因)。"""
+    path = str(_get(cfg, "av.model.weights", "") or "")
+    if not path:
+        return None, "未配置 av.model.weights"
+    p = Path(path)
+    if not p.exists():
+        return None, "权重文件不存在：%s" % path
+    try:
+        import torch
+
+        cached = _MODEL_CACHE.get(str(p))
+        if cached is None:
+            blob = torch.load(str(p), map_location="cpu")
+            in_f = int(blob["in_features"])
+            model = torch.nn.Sequential(
+                torch.nn.Linear(in_f, 24), torch.nn.ReLU(),
+                torch.nn.Linear(24, 8), torch.nn.ReLU(), torch.nn.Linear(8, 1))
+            model.load_state_dict(blob["state_dict"])
+            model.eval()
+            cached = model
+            _MODEL_CACHE[str(p)] = model
+        with torch.no_grad():
+            x = torch.tensor(np.asarray(feat, dtype=np.float32).reshape(1, -1))
+            return float(torch.sigmoid(cached(x)).item()), ""
+    except Exception as exc:  # noqa: BLE001
+        return None, "加载失败：%s" % exc
+
+
+def features(frames: Sequence[np.ndarray], wav: np.ndarray, sr: int, cfg: Any = None,
+             fps: float = 12.0) -> Tuple[np.ndarray, Dict[str, Any]]:
+    """lite 与 model 共用的 8 维证据（顺序见 FEATURE_NAMES）。
+
+    时间轴对齐（关键）：音频包络的窗率是 sr/hop（默认 62.5 Hz），视频帧率是 fps（默认 12），
+    直接把两条包络互相关是错的。做法是**先按视频时长裁剪音频包络，再线性重采样到帧数**。
+    """
+    env_m, meta_m = mouth_envelope(frames, cfg)
+    env_a_raw = audio_envelope(wav, sr,
+                               frame=int(_get(cfg, "multimodal.audio.frame", 1024)),
+                               hop=int(_get(cfg, "multimodal.audio.hop", 256)))
+    hop = max(1, int(_get(cfg, "multimodal.audio.hop", 256)))
+    n_audio = max(8, int(round((len(frames) / max(fps, 1e-3)) * sr / hop)))
+    env_a = _resample(env_a_raw[:n_audio] if env_a_raw.size > n_audio else env_a_raw, env_m.size)
+    if env_a.size != env_m.size:
+        raise ValueError("无法对齐口型与音频包络")
+    max_lag = int(_get(cfg, "av.lite.max_lag_frames", 4))
+    corr, lag = correlate(env_m, env_a, max_lag)
+    corr0, _ = correlate(env_m, env_a, 0)
+    sil = _silence_stats(env_a)
+    speech = 1.0 - sil["silence_ratio"]
+    peakiness = float(np.max(env_a) / (np.mean(env_a) + 1e-9))
+    feat = np.asarray([
+        corr,
+        abs(float(lag)) / max(1.0, float(max_lag)),
+        speech,
+        sil["max_gap"],
+        float(np.std(env_m)),
+        float(np.std(env_a)),
+        corr0,
+        peakiness,
+    ], dtype=np.float32)
+    meta = dict(meta_m, silence=sil, lag=int(lag), corr=round(float(corr), 4),
+                corr_lag0=round(float(corr0), 4), peakiness=round(peakiness, 4))
+    return feat, meta
 
 
 def _which_ffmpeg(cfg: Any = None) -> Optional[str]:
