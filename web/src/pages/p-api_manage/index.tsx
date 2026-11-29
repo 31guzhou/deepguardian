@@ -1,71 +1,77 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { MouseEvent as ReactMouseEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { DeskShell } from '../../components/AppShell';
+import { Btn, Pill } from '../../design/ui';
+import { ApiError, createKey, getStats, listKeys, request } from '../../services/api';
+import type { ApiKeyCreated, ApiKeyRow, StatsPayload } from '../../services/api';
 
-
-import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import styles from './styles.module.css';
-import { getStats, ApiError, StatsPayload } from '../../services/api';
-
-// 声明Chart.js的全局类型
-declare global {
-  interface Window {
-    Chart: any;
-  }
+/** GET /v1/logs 审计行（repo.audit_log 字段） */
+interface AuditRow {
+  id?: number;
+  tenant_id?: string | null;
+  api_key_id?: string | null;
+  method: string;
+  path: string;
+  status_code: number;
+  ip?: string | null;
+  ms?: number;
+  request_id?: string;
+  created_at: string;
 }
 
-const ApiManagePage: React.FC = () => {
+const ROLE_LABEL: Record<string, string> = {
+  viewer: '只读',
+  editor: '检测',
+  admin: '管理员',
+};
+
+const formatTime = (value?: string | null): string => (value ? value.replace('T', ' ').slice(0, 16) : '—');
+
+const describeError = (error: unknown): string =>
+  error instanceof ApiError
+    ? error.message + '（' + error.code + '）'
+    : '网络错误：请确认 VITE_API_BASE_URL 与网关状态';
+
+const cellLine = { borderColor: 'var(--dg-desk-line)' } as const;
+const KEY_GRID = 'grid grid-cols-[minmax(190px,1.4fr)_104px_118px_88px_168px_150px] items-center gap-4';
+const LOG_GRID = 'grid grid-cols-[150px_58px_minmax(0,1fr)_140px_86px_74px_44px] items-center gap-3';
+
+const logPageSize = 12;
+
+export default function ApiManagePage() {
   const navigate = useNavigate();
-  
-  // 状态管理
-  const [showGenerateKeyModal, setShowGenerateKeyModal] = useState(false);
-  const [showKeyDetailDrawer, setShowKeyDetailDrawer] = useState(false);
-  const [showLogDetailDrawer, setShowLogDetailDrawer] = useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  
-  // 表单状态
-  const [keyName, setKeyName] = useState('');
-  const [keyPermission, setKeyPermission] = useState('standard');
-  const [keyQuota, setKeyQuota] = useState('10000');
-  const [logStatusFilter, setLogStatusFilter] = useState('');
-  const [logApiFilter, setLogApiFilter] = useState('');
-  const [dailyThreshold, setDailyThreshold] = useState(1000);
-  const [monthlyThreshold, setMonthlyThreshold] = useState(30000);
-  const [errorThreshold, setErrorThreshold] = useState(5);
-  const [emailNotification, setEmailNotification] = useState(true);
-  const [smsNotification, setSmsNotification] = useState(false);
-  const [inappNotification, setInappNotification] = useState(true);
-  const [notificationEmail, setNotificationEmail] = useState('admin@company.com');
-  const [notificationPhone, setNotificationPhone] = useState('+86 138****8888');
-  
-  // Chart.js实例引用
-  const trendChartRef = useRef<any>(null);
-  const statusChartRef = useRef<any>(null);
-  // 统计全部来自 GET /v1/stats?range=30d；页面不再写死调用量/成功率
+
+  // 密钥 / 统计 / 日志：全部来自现有接口
+  const [keys, setKeys] = useState<ApiKeyRow[] | null>(null);
+  const [keysLoading, setKeysLoading] = useState(true);
+  const [keysError, setKeysError] = useState('');
+  const [keyBusy, setKeyBusy] = useState('');
+
   const [stats, setStats] = useState<StatsPayload | null>(null);
   const [statsError, setStatsError] = useState('');
-  const [chartReady, setChartReady] = useState(false);
 
-  // 设置页面标题
+  const [logs, setLogs] = useState<AuditRow[] | null>(null);
+  const [logsLoading, setLogsLoading] = useState(true);
+  const [logsError, setLogsError] = useState('');
+  const [logStatusFilter, setLogStatusFilter] = useState('');
+  const [logApiFilter, setLogApiFilter] = useState('');
+  const [logPage, setLogPage] = useState(1);
+
+  // 生成密钥 / 详情抽屉
+  const [showGenerateKeyModal, setShowGenerateKeyModal] = useState(false);
+  const [keyRole, setKeyRole] = useState('editor');
+  const [keyQuota, setKeyQuota] = useState('10000');
+  const [creating, setCreating] = useState(false);
+  const [createdKey, setCreatedKey] = useState<ApiKeyCreated | null>(null);
+  const [copiedSecret, setCopiedSecret] = useState(false);
+  const [activeKey, setActiveKey] = useState<ApiKeyRow | null>(null);
+  const [activeLog, setActiveLog] = useState<AuditRow | null>(null);
+
   useEffect(() => {
     const originalTitle = document.title;
-    document.title = 'API管理后台 - DeepGuardian';
+    document.title = 'API 管理 - DeepGuardian';
     return () => { document.title = originalTitle; };
-  }, []);
-
-  // Chart.js 载入（沿用原有动态脚本方案；无网络时图表保持空并由页面提示）
-  useEffect(() => {
-    if (typeof window.Chart !== 'undefined') {
-      setChartReady(true);
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = 'https://unpkg.byted-static.com/chart.js/4.5.0/dist/chart.umd.js';
-    script.onload = () => setChartReady(true);
-    document.head.appendChild(script);
-    return () => {
-      if (script.parentNode) {
-        script.parentNode.removeChild(script);
-      }
-    };
   }, []);
 
   const loadStats = async () => {
@@ -75,962 +81,750 @@ const ApiManagePage: React.FC = () => {
       setStatsError('');
     } catch (error) {
       setStats(null);
-      setStatsError(
-        error instanceof ApiError
-          ? `统计加载失败：${error.message}（${error.code}）`
-          : '统计加载失败：网络错误，请确认 VITE_API_BASE_URL 与网关状态'
-      );
+      setStatsError('统计加载失败：' + describeError(error));
+    }
+  };
+
+  const loadKeys = async () => {
+    setKeysLoading(true);
+    try {
+      const res = await listKeys();
+      setKeys(res.items);
+      setKeysError('');
+    } catch (error) {
+      setKeys(null);
+      setKeysError('密钥读取失败：' + describeError(error));
+    } finally {
+      setKeysLoading(false);
+    }
+  };
+
+  const loadLogs = async () => {
+    setLogsLoading(true);
+    try {
+      const res = await request<{ items: AuditRow[]; total: number }>('/v1/logs?limit=100');
+      setLogs(res.items);
+      setLogsError('');
+    } catch (error) {
+      setLogs(null);
+      setLogsError('日志读取失败：' + describeError(error));
+    } finally {
+      setLogsLoading(false);
     }
   };
 
   useEffect(() => {
-    let cancelled = false;
-    const run = async () => {
-      if (!cancelled) await loadStats();
-    };
-    run();
-    return () => { cancelled = true; };
+    loadStats();
+    loadKeys();
+    loadLogs();
   }, []);
 
-  // 用 stats.series 重建两张图；无数据时为空图表（页面显示“暂无调用”）
-  useEffect(() => {
-    if (!chartReady) return;
-
-    const series = (stats?.series || []).filter((point) => point.total > 0);
-
-    const trendCanvas = document.querySelector('#call-trend-chart') as HTMLCanvasElement | null;
-    if (trendCanvas && !trendChartRef.current) {
-      const trendCtx = trendCanvas.getContext('2d');
-      if (trendCtx) {
-        trendChartRef.current = new window.Chart(trendCtx, {
-          type: 'line',
-          data: {
-            labels: series.map((point) => point.date.slice(5).replace('-', '/')),
-            datasets: [{
-              label: '调用量',
-              data: series.map((point) => point.total),
-              borderColor: '#3B82F6',
-              backgroundColor: 'rgba(59, 130, 246, 0.1)',
-              tension: 0.4,
-              fill: true
-            }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: {
-              y: { beginAtZero: true, grid: { color: 'rgba(0, 0, 0, 0.1)' } },
-              x: { grid: { display: false } }
-            }
-          }
-        });
-      }
-    }
-
-    const statusCanvas = document.querySelector('#status-stats-chart') as HTMLCanvasElement | null;
-    if (statusCanvas && !statusChartRef.current) {
-      const statusCtx = statusCanvas.getContext('2d');
-      const success = stats?.success || 0;
-      const failed = stats?.failed || 0;
-      if (statusCtx) {
-        statusChartRef.current = new window.Chart(statusCtx, {
-          type: 'doughnut',
-          data: {
-            labels: ['成功', '失败'],
-            datasets: [{
-              data: success + failed > 0 ? [success, failed] : [],
-              backgroundColor: ['#10B981', '#EF4444'],
-              borderWidth: 0
-            }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: {
-                position: 'bottom',
-                labels: { padding: 20, usePointStyle: true }
-              }
-            }
-          }
-        });
-      }
-    }
-
-    return () => {
-      if (trendChartRef.current) {
-        trendChartRef.current.destroy();
-        trendChartRef.current = null;
-      }
-      if (statusChartRef.current) {
-        statusChartRef.current.destroy();
-        statusChartRef.current = null;
-      }
-    };
-  }, [chartReady, stats]);
-
-  // 事件处理函数
-  const handleGenerateKey = () => {
-    if (!keyName.trim()) {
-      alert('请输入密钥名称');
-      return;
-    }
-    
-    console.log('生成新密钥:', { keyName, keyPermission, keyQuota });
-    setShowGenerateKeyModal(false);
-    alert('API密钥生成成功！');
-    
-    // 清空表单
-    setKeyName('');
-    setKeyPermission('standard');
-    setKeyQuota('10000');
+  const handleRefresh = () => {
+    loadStats();
+    loadKeys();
+    loadLogs();
   };
 
-  const handleKeyAction = (action: string, keyId: string) => {
-    if (action === '禁用' || action === '启用') {
-      if (confirm(`确定要${action}此API密钥吗？`)) {
-        console.log(`${action}密钥`, keyId);
-        alert(`密钥已${action}成功！`);
+  const openGenerateModal = () => {
+    setCreatedKey(null);
+    setCopiedSecret(false);
+    setShowGenerateKeyModal(true);
+  };
+
+  const closeGenerateModal = () => {
+    setShowGenerateKeyModal(false);
+    setCreatedKey(null);
+    setCopiedSecret(false);
+  };
+
+  const handleModalOverlayClick = (e: ReactMouseEvent, closeHandler: () => void) => {
+    if (e.target === e.currentTarget) closeHandler();
+  };
+
+  const handleGenerateKey = async () => {
+    if (creating) return;
+    setCreating(true);
+    try {
+      const created = await createKey(keyRole, Number(keyQuota));
+      setCreatedKey(created);
+      await loadKeys();
+    } catch (error) {
+      alert('生成失败：' + describeError(error));
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleCopySecret = async () => {
+    if (!createdKey) return;
+    try {
+      await navigator.clipboard.writeText(createdKey.api_key);
+      setCopiedSecret(true);
+      setTimeout(() => setCopiedSecret(false), 2000);
+    } catch (error) {
+      console.error('复制失败:', error);
+    }
+  };
+
+  const handleKeyAction = async (action: 'active' | 'disabled' | 'delete', keyId: string) => {
+    const actionText = action === 'delete' ? '删除' : action === 'disabled' ? '禁用' : '启用';
+    if (action === 'delete') {
+      if (!confirm('确定要删除此 API 密钥吗？服务端只置为禁用，不物理删除。')) return;
+    } else if (!confirm('确定要' + actionText + '此 API 密钥吗？')) {
+      return;
+    }
+    setKeyBusy(keyId);
+    try {
+      if (action === 'delete') {
+        await request('/v1/keys/' + encodeURIComponent(keyId), { method: 'DELETE' });
+      } else {
+        await request('/v1/keys/' + encodeURIComponent(keyId), { method: 'POST', json: { status: action } });
       }
-    } else if (action === '删除') {
-      if (confirm('确定要删除此API密钥吗？删除后无法恢复。')) {
-        console.log('删除密钥', keyId);
-        alert('密钥删除成功！');
-      }
+      await loadKeys();
+    } catch (error) {
+      alert(actionText + '失败：' + describeError(error));
+    } finally {
+      setKeyBusy('');
     }
   };
 
   const handleLogFilter = () => {
-    console.log('筛选日志:', { logStatusFilter, logApiFilter });
-    alert('筛选条件已应用！');
-  };
-
-  const handleAlertSettingsSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    console.log('保存预警设置:', { dailyThreshold, monthlyThreshold, errorThreshold });
-    console.log('保存通知设置:', { 
-      emailNotification, smsNotification, inappNotification, 
-      notificationEmail, notificationPhone 
-    });
-    
-    alert('预警设置保存成功！');
-  };
-
-  const handleRefresh = () => {
-    loadStats();
+    loadLogs();
   };
 
   const handleLogout = () => {
     if (confirm('确定要退出登录吗？')) {
-      console.log('退出登录');
       navigate('/login');
     }
   };
 
-  const handleModalOverlayClick = (e: React.MouseEvent, closeHandler: () => void) => {
-    if (e.target === e.currentTarget) {
-      closeHandler();
-    }
-  };
+  const successRate = stats && stats.success_rate !== null ? stats.success_rate * 100 : null;
+  const activeKeyCount = keys === null ? null : keys.filter((key) => key.status === 'active').length;
+  const quotaTotal = keys && keys.length > 0 ? keys.reduce((sum, key) => sum + (key.quota_month || 0), 0) : null;
+
+  const metricCells: Array<[string, string, string]> = [
+    [stats ? String(stats.total) : '—', '30 日调用', 'stats.total'],
+    [stats && stats.series.length > 0 ? String(stats.series[stats.series.length - 1].total) : '—', '最近一日调用', 'series 末点（仅有调用的日期）'],
+    [successRate === null ? '—' : successRate.toFixed(1) + '%', '成功率', 'success_rate = success / (success + failed)'],
+    [stats ? String(stats.failed) : '—', '失败次数', 'stats.failed'],
+    [stats && stats.avg_latency_ms !== null ? Math.round(stats.avg_latency_ms) + ' ms' : '—', '平均耗时', 'stats.avg_latency_ms'],
+    [activeKeyCount === null ? '—' : String(activeKeyCount) + ' / ' + String(keys ? keys.length : 0), '可用密钥', 'GET /v1/keys · status=active'],
+  ];
+
+  const series = stats?.series ?? [];
+  const maxTotal = series.reduce((max, point) => Math.max(max, point.total), 0);
+  const splitTotal = (stats?.success ?? 0) + (stats?.failed ?? 0);
+  const successPct = splitTotal > 0 && stats ? (stats.success / splitTotal) * 100 : 0;
+  const failedPct = splitTotal > 0 && stats ? (stats.failed / splitTotal) * 100 : 0;
+
+  const filteredLogs = useMemo(() => {
+    const rows = logs ?? [];
+    return rows.filter((row) => {
+      const ok = row.status_code >= 200 && row.status_code < 400;
+      if (logStatusFilter === 'ok' && !ok) return false;
+      if (logStatusFilter === 'fail' && ok) return false;
+      if (logApiFilter && row.path !== logApiFilter) return false;
+      return true;
+    });
+  }, [logs, logStatusFilter, logApiFilter]);
+
+  const logPaths = useMemo(() => Array.from(new Set((logs ?? []).map((row) => row.path))).sort(), [logs]);
+  const logPageCount = Math.max(1, Math.ceil(filteredLogs.length / logPageSize));
+  const safeLogPage = Math.min(logPage, logPageCount);
+  const pageLogs = filteredLogs.slice((safeLogPage - 1) * logPageSize, safeLogPage * logPageSize);
 
   return (
-    <div className={styles.pageWrapper}>
-      {/* 顶部导航栏 */}
-      <header className="fixed top-0 left-0 right-0 bg-white shadow-sm z-50 h-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            {/* Logo */}
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center">
-                    <i className="fas fa-shield-alt text-white text-sm"></i>
-                  </div>
-                  <span className="text-xl font-bold text-text-primary">DeepGuardian</span>
+    <DeskShell
+      title="API 管理"
+      meta="密钥 · 调用统计 · 调用日志　｜　数据来自 GET /v1/keys · /v1/stats?range=30d · /v1/logs（admin）"
+      actions={
+        <>
+          <Btn onClick={handleRefresh} variant="outline-invert" size="sm">刷新</Btn>
+          <Btn to="/api-doc" variant="invert" size="sm">接口文档</Btn>
+        </>
+      }
+    >
+      {/* 统计口径条 */}
+      <section className="dg-card">
+        <div className="flex flex-wrap items-baseline justify-between gap-3 border-b px-6 py-4" style={cellLine}>
+          <div>
+            <div className="dg-label">调用统计 · USAGE</div>
+            <h2 className="mt-1 text-[15px] font-semibold" style={{ color: 'var(--dg-desk-text)' }}>近 30 天调用</h2>
+          </div>
+          <span className="dg-num text-[10.5px]" style={{ color: 'var(--dg-desk-text-2)' }}>
+            GET /v1/stats?range=30d · total / success / failed 只含已完成样本
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-px md:grid-cols-3 xl:grid-cols-6" style={{ background: 'var(--dg-desk-line)' }}>
+          {metricCells.map(([value, label, note]) => (
+            <div key={label} className="p-4" style={{ background: 'var(--dg-desk-2)' }}>
+              <div className="dg-num text-[22px] font-semibold leading-none tracking-[-0.02em]">{value}</div>
+              <div className="mt-2 text-[12px]" style={{ color: 'var(--dg-desk-text)' }}>{label}</div>
+              <div className="dg-num mt-1 text-[10px]" style={{ color: 'var(--dg-desk-text-2)' }}>{note}</div>
+            </div>
+          ))}
+        </div>
+        {statsError ? (
+          <p className="border-t px-6 py-3 text-[11.5px]" style={{ ...cellLine, color: 'var(--dg-desk-text-2)' }}>
+            {statsError}
+          </p>
+        ) : null}
+      </section>
+
+      {/* API 密钥 */}
+      <section className="dg-card mt-6">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b px-6 py-4" style={cellLine}>
+          <div>
+            <div className="dg-label">密钥 · KEYS</div>
+            <h2 className="mt-1 text-[15px] font-semibold" style={{ color: 'var(--dg-desk-text)' }}>API 密钥</h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="dg-num text-[11px]" style={{ color: 'var(--dg-desk-text-2)' }}>
+              {keys ? '共 ' + String(keys.length) + ' 把' : '读取中…'}
+              {quotaTotal === null ? '' : ' · 月额度合计 ' + quotaTotal.toLocaleString()}
+            </span>
+            <Btn onClick={openGenerateModal} variant="invert" size="sm">生成新密钥</Btn>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <div className="min-w-[880px]">
+            <div className={KEY_GRID + ' border-b px-6 py-2.5'} style={cellLine}>
+              <span className="dg-label">密钥 ID / 前缀</span>
+              <span className="dg-label">角色</span>
+              <span className="dg-label">月额度</span>
+              <span className="dg-label">状态</span>
+              <span className="dg-label">创建时间</span>
+              <span className="dg-label text-right">操作</span>
+            </div>
+
+            {keysLoading ? (
+              <p className="px-6 py-10 text-center text-[12.5px]" style={{ color: 'var(--dg-desk-text-2)' }}>
+                正在读取 GET /v1/keys…
+              </p>
+            ) : keysError ? (
+              <div className="px-6 py-8">
+                <p className="border-l-2 pl-3 text-[12.5px]" style={{ borderColor: 'var(--dg-forged)', color: 'var(--dg-desk-text-2)' }}>
+                  {keysError}　·　该接口要求 admin 角色，请确认登录态
+                </p>
+              </div>
+            ) : !keys || keys.length === 0 ? (
+              <div className="px-6 py-10 text-center">
+                <p className="text-[13px]" style={{ color: 'var(--dg-desk-text)' }}>暂无 API 密钥</p>
+                <p className="mt-1 text-[12px]" style={{ color: 'var(--dg-desk-text-2)' }}>
+                  GET /v1/keys 返回 0 条。签发后密钥只在这里展示前缀，明文仅在创建时返回一次。
+                </p>
+                <div className="mt-4 flex justify-center">
+                  <Btn onClick={openGenerateModal} variant="outline-invert" size="sm">生成新密钥</Btn>
                 </div>
               </div>
+            ) : (
+              keys.map((key) => (
+                <div
+                  key={key.api_key_id}
+                  className={KEY_GRID + ' border-b px-6 py-3 text-[12.5px] last:border-b-0'}
+                  style={cellLine}
+                >
+                  <div className="min-w-0">
+                    <div className="dg-num truncate" title={key.api_key_id} style={{ color: 'var(--dg-desk-text)' }}>
+                      {key.api_key_id}
+                    </div>
+                    <div className="dg-num mt-0.5 text-[10px]" style={{ color: 'var(--dg-desk-text-2)' }}>
+                      {key.key_prefix ? key.key_prefix + '…' : '—'}
+                    </div>
+                  </div>
+                  <span style={{ color: 'var(--dg-desk-text)' }}>{ROLE_LABEL[key.role] ?? key.role}</span>
+                  <span className="dg-num" style={{ color: 'var(--dg-desk-text-2)' }}>
+                    {typeof key.quota_month === 'number' ? key.quota_month.toLocaleString() + ' /月' : '—'}
+                  </span>
+                  <span>
+                    {key.status === 'active' ? <Pill tone="clear">启用</Pill> : <Pill tone="muted">禁用</Pill>}
+                  </span>
+                  <span className="dg-num" style={{ color: 'var(--dg-desk-text-2)' }}>{formatTime(key.created_at)}</span>
+                  <span className="flex items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setActiveKey(key)}
+                      className="h-6 px-2 text-[11px]"
+                      style={{ border: '1px solid var(--dg-desk-line)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk-text-2)' }}
+                    >
+                      详情
+                    </button>
+                    <button
+                      type="button"
+                      disabled={keyBusy === key.api_key_id}
+                      onClick={() => handleKeyAction(key.status === 'active' ? 'disabled' : 'active', key.api_key_id)}
+                      className="h-6 px-2 text-[11px] disabled:opacity-40"
+                      style={{ border: '1px solid var(--dg-desk-line)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk-text-2)' }}
+                    >
+                      {key.status === 'active' ? '禁用' : '启用'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={keyBusy === key.api_key_id}
+                      onClick={() => handleKeyAction('delete', key.api_key_id)}
+                      className="h-6 px-2 text-[11px] disabled:opacity-40"
+                      style={{ border: '1px solid var(--dg-desk-line)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk-text-2)' }}
+                    >
+                      删除
+                    </button>
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* 趋势 + 状态分布 */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        <section className="dg-card">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b px-6 py-4" style={cellLine}>
+            <div>
+              <div className="dg-label">调用趋势 · SERIES</div>
+              <h2 className="mt-1 text-[15px] font-semibold" style={{ color: 'var(--dg-desk-text)' }}>每日调用量</h2>
             </div>
-            
-            {/* 主导航菜单 */}
-            <nav className="hidden md:flex items-center space-x-8">
-              <Link to="/home" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>首页</Link>
-              <Link to="/free-detect" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>免费检测</Link>
-              <Link to="/smart-consult" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>智能咨询</Link>
-              <Link to="/solution" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>解决方案</Link>
-              <Link to="/tech-adv" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>技术优势</Link>
-              <Link to="/pricing" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>定价</Link>
-              <Link to="/api-doc" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>API文档</Link>
-              <Link to="/about-us" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>关于我们</Link>
-            </nav>
-            
-            {/* 用户操作区 */}
-            <div className="flex items-center space-x-4">
-              <button className="p-2 text-text-secondary hover:text-primary rounded-lg hover:bg-gray-100 transition-colors">
-                <i className="fas fa-search"></i>
-              </button>
-              <Link to="/user-center" className={`text-text-secondary hover:text-primary ${styles.navLink}`}>个人中心</Link>
-              <button onClick={handleLogout} className={`text-text-secondary hover:text-danger ${styles.navLink}`}>退出登录</button>
-            </div>
-            
-            {/* 移动端菜单按钮 */}
-            <button 
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="md:hidden p-2 text-text-secondary hover:text-primary rounded-lg hover:bg-gray-100"
+            <span className="dg-num text-[10.5px]" style={{ color: 'var(--dg-desk-text-2)' }}>按天 · 仅含有调用的日期</span>
+          </div>
+          <div className="px-6 py-5">
+            {series.length === 0 ? (
+              <div className="border-l-2 pl-3" style={{ borderColor: 'var(--dg-desk-line)' }}>
+                <p className="text-[12.5px]" style={{ color: 'var(--dg-desk-text)' }}>暂无调用</p>
+                <p className="mt-1 text-[11.5px]" style={{ color: 'var(--dg-desk-text-2)' }}>
+                  GET /v1/stats 的 series 为空：近 30 天没有已落库的检测任务。
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="flex h-[150px] items-end gap-[4px]">
+                  {series.map((point) => (
+                    <div
+                      key={point.date}
+                      className="shrink-0"
+                      title={point.date + ' · 调用 ' + String(point.total) + '（成功 ' + String(point.success) + ' / 失败 ' + String(point.failed) + '）'}
+                      style={{
+                        width: 10,
+                        height: maxTotal > 0 ? Math.max(2, (point.total / maxTotal) * 150) : 2,
+                        background: point.total > 0 ? 'var(--dg-desk-accent)' : 'var(--dg-desk-line)',
+                      }}
+                    />
+                  ))}
+                </div>
+                <div className="mt-2 flex items-baseline justify-between border-t pt-2" style={cellLine}>
+                  <span className="dg-num text-[10px]" style={{ color: 'var(--dg-desk-text-2)' }}>{series[0].date}</span>
+                  <span className="dg-num text-[10px]" style={{ color: 'var(--dg-desk-text-2)' }}>
+                    {String(series.length) + ' 天 · 峰值 ' + String(maxTotal)}
+                  </span>
+                  <span className="dg-num text-[10px]" style={{ color: 'var(--dg-desk-text-2)' }}>{series[series.length - 1].date}</span>
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+
+        <section className="dg-card p-6">
+          <div className="flex items-baseline justify-between">
+            <div className="dg-label">状态分布 · STATUS</div>
+            <span className="dg-num text-[10.5px]" style={{ color: 'var(--dg-desk-text-2)' }}>success / failed</span>
+          </div>
+
+          <div className="mt-5 flex items-baseline gap-2">
+            <span className="dg-num text-[30px] font-semibold leading-none tracking-[-0.02em]">
+              {successRate === null ? '—' : successRate.toFixed(1) + '%'}
+            </span>
+            <span className="text-[12px]" style={{ color: 'var(--dg-desk-text-2)' }}>成功率</span>
+          </div>
+
+          <div className="mt-4 flex h-[7px]" style={{ background: 'var(--dg-desk-line)' }}>
+            {splitTotal > 0 ? (
+              <>
+                <div style={{ width: successPct + '%', background: 'var(--dg-desk-accent)' }} />
+                <div style={{ width: failedPct + '%', background: 'var(--dg-desk-text-2)' }} />
+              </>
+            ) : null}
+          </div>
+          <div className="mt-2 flex items-baseline justify-between text-[11px]">
+            <span className="dg-num" style={{ color: 'var(--dg-desk-text-2)' }}>成功 {stats ? stats.success : '—'}</span>
+            <span className="dg-num" style={{ color: 'var(--dg-desk-text-2)' }}>失败 {stats ? stats.failed : '—'}</span>
+          </div>
+
+          <dl className="mt-5">
+            {[
+              ['完成样本', splitTotal > 0 ? String(splitTotal) : '—', 'status=done|failed'],
+              ['调用总量', stats ? String(stats.total) : '—', '含未完成'],
+              ['平均耗时', stats && stats.avg_latency_ms !== null ? Math.round(stats.avg_latency_ms) + ' ms' : '—', 'started_at → finished_at'],
+            ].map(([label, value, note]) => (
+              <div key={label} className="flex items-baseline justify-between gap-3 border-t py-2.5 first:border-t-0" style={cellLine}>
+                <dt className="text-[12px]" style={{ color: 'var(--dg-desk-text-2)' }}>{label}</dt>
+                <dd className="dg-num text-[12px] text-right" style={{ color: 'var(--dg-desk-text)' }} title={note}>{value}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <p className="mt-3 text-[11px] leading-relaxed" style={{ color: 'var(--dg-desk-text-2)' }}>
+            成功率分母只含已完成样本；无完成样本显示「—」，不以 0% 代替。
+          </p>
+        </section>
+      </div>
+
+      {/* 调用日志 */}
+      <section className="dg-card mt-6">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b px-6 py-4" style={cellLine}>
+          <div>
+            <div className="dg-label">调用日志 · AUDIT</div>
+            <h2 className="mt-1 text-[15px] font-semibold" style={{ color: 'var(--dg-desk-text)' }}>调用日志</h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={logStatusFilter}
+              onChange={(e) => { setLogStatusFilter(e.target.value); setLogPage(1); }}
+              aria-label="按状态筛选日志"
+              className="h-8 bg-transparent px-2 text-[12px] outline-none"
+              style={{ border: '1px solid var(--dg-desk-line)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk-text)' }}
             >
-              <i className="fas fa-bars"></i>
+              <option value="" style={{ color: 'var(--dg-ink)', background: 'var(--dg-surface)' }}>全部状态</option>
+              <option value="ok" style={{ color: 'var(--dg-ink)', background: 'var(--dg-surface)' }}>2xx 成功</option>
+              <option value="fail" style={{ color: 'var(--dg-ink)', background: 'var(--dg-surface)' }}>4xx / 5xx 失败</option>
+            </select>
+            <select
+              value={logApiFilter}
+              onChange={(e) => { setLogApiFilter(e.target.value); setLogPage(1); }}
+              aria-label="按接口路径筛选日志"
+              className="h-8 max-w-[190px] bg-transparent px-2 text-[12px] outline-none"
+              style={{ border: '1px solid var(--dg-desk-line)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk-text)' }}
+            >
+              <option value="" style={{ color: 'var(--dg-ink)', background: 'var(--dg-surface)' }}>全部路径</option>
+              {logPaths.map((path) => (
+                <option key={path} value={path} style={{ color: 'var(--dg-ink)', background: 'var(--dg-surface)' }}>{path}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={handleLogFilter}
+              className="h-8 px-3 text-[12px]"
+              style={{ border: '1px solid var(--dg-desk-line)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk-text-2)' }}
+            >
+              刷新日志
             </button>
           </div>
         </div>
-      </header>
 
-      {/* 左侧菜单 */}
-      <aside className={`fixed left-0 top-16 bottom-0 w-60 bg-white shadow-sm z-40 transform transition-transform duration-300 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
-        <div className="p-4">
-          <nav className="space-y-2">
-            <Link to="/home" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-home w-5"></i>
-              <span>首页</span>
-            </Link>
-            <Link to="/free-detect" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-search w-5"></i>
-              <span>免费检测</span>
-            </Link>
-            <Link to="/smart-consult" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-comments w-5"></i>
-              <span>智能咨询</span>
-            </Link>
-            <Link to="/enterprise-consult" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-building w-5"></i>
-              <span>企业方案</span>
-            </Link>
-            <Link to="/judicial-detect" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-balance-scale w-5"></i>
-              <span>司法检测</span>
-            </Link>
-            <Link to="/user-center" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-user w-5"></i>
-              <span>个人中心</span>
-            </Link>
-            <Link to="/api-manage" className="flex items-center space-x-3 px-3 py-2 rounded-lg bg-primary/10 text-primary font-medium">
-              <i className="fas fa-code w-5"></i>
-              <span>API管理</span>
-            </Link>
-          </nav>
-        </div>
-      </aside>
+        <div className="overflow-x-auto">
+          <div className="min-w-[860px]">
+            <div className={LOG_GRID + ' border-b px-6 py-2.5'} style={cellLine}>
+              <span className="dg-label">调用时间</span>
+              <span className="dg-label">方法</span>
+              <span className="dg-label">路径</span>
+              <span className="dg-label">密钥</span>
+              <span className="dg-label">状态</span>
+              <span className="dg-label text-right">耗时</span>
+              <span className="dg-label text-right">详情</span>
+            </div>
 
-      {/* 主内容区 */}
-      <main className="ml-60 mt-16 min-h-screen">
-        {/* 页面头部 */}
-        <div className="bg-white border-b border-border-light px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-text-primary">API管理后台</h1>
-              <nav className="flex items-center space-x-2 text-sm text-text-secondary mt-1">
-                <Link to="/home" className="hover:text-primary">首页</Link>
-                <i className="fas fa-chevron-right text-xs"></i>
-                <span>API管理</span>
-              </nav>
-            </div>
-            <div className="flex items-center space-x-3">
-              <button onClick={handleRefresh} className="px-4 py-2 text-text-secondary hover:text-primary border border-border-light rounded-lg hover:bg-gray-50 transition-colors">
-                <i className="fas fa-sync-alt mr-2"></i>刷新
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* API密钥管理区 */}
-        <section className="p-6">
-          <div className="bg-white rounded-2xl shadow-card p-6">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-bold text-text-primary">API密钥管理</h2>
-              <button 
-                onClick={() => setShowGenerateKeyModal(true)}
-                className={`${styles.btnPrimary} text-white px-6 py-2 rounded-lg font-medium`}
-              >
-                <i className="fas fa-plus mr-2"></i>生成新密钥
-              </button>
-            </div>
-            
-            {/* API密钥列表 */}
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-border-light">
-                    <th className="text-left py-3 px-4 font-semibold text-text-primary">密钥ID</th>
-                    <th className="text-left py-3 px-4 font-semibold text-text-primary">创建时间</th>
-                    <th className="text-left py-3 px-4 font-semibold text-text-primary">状态</th>
-                    <th className="text-left py-3 px-4 font-semibold text-text-primary">权限</th>
-                    <th className="text-left py-3 px-4 font-semibold text-text-primary">操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="border-b border-border-light hover:bg-gray-50 transition-colors">
-                    <td className="py-3 px-4 text-text-primary">API_KEY_001</td>
-                    <td className="py-3 px-4 text-text-secondary">2024-01-15 14:30:25</td>
-                    <td className="py-3 px-4">
-                      <span className={`px-3 py-1 rounded-full text-sm font-medium ${styles.statusActive}`}>启用</span>
-                    </td>
-                    <td className="py-3 px-4 text-text-secondary">标准权限</td>
-                    <td className="py-3 px-4">
-                      <div className="flex items-center space-x-2">
-                        <button 
-                          onClick={() => setShowKeyDetailDrawer(true)}
-                          className="text-text-secondary hover:text-primary" 
-                          title="查看详情"
-                        >
-                          <i className="fas fa-eye"></i>
-                        </button>
-                        <button 
-                          onClick={() => handleKeyAction('禁用', 'API_KEY_001')}
-                          className="text-text-secondary hover:text-warning" 
-                          title="禁用"
-                        >
-                          <i className="fas fa-ban"></i>
-                        </button>
-                        <button 
-                          onClick={() => handleKeyAction('删除', 'API_KEY_001')}
-                          className="text-text-secondary hover:text-danger" 
-                          title="删除"
-                        >
-                          <i className="fas fa-trash"></i>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                  <tr className="border-b border-border-light hover:bg-gray-50 transition-colors">
-                    <td className="py-3 px-4 text-text-primary">API_KEY_002</td>
-                    <td className="py-3 px-4 text-text-secondary">2024-01-10 09:15:30</td>
-                    <td className="py-3 px-4">
-                      <span className={`px-3 py-1 rounded-full text-sm font-medium ${styles.statusInactive}`}>禁用</span>
-                    </td>
-                    <td className="py-3 px-4 text-text-secondary">只读权限</td>
-                    <td className="py-3 px-4">
-                      <div className="flex items-center space-x-2">
-                        <button 
-                          onClick={() => setShowKeyDetailDrawer(true)}
-                          className="text-text-secondary hover:text-primary" 
-                          title="查看详情"
-                        >
-                          <i className="fas fa-eye"></i>
-                        </button>
-                        <button 
-                          onClick={() => handleKeyAction('启用', 'API_KEY_002')}
-                          className="text-text-secondary hover:text-success" 
-                          title="启用"
-                        >
-                          <i className="fas fa-check"></i>
-                        </button>
-                        <button 
-                          onClick={() => handleKeyAction('删除', 'API_KEY_002')}
-                          className="text-text-secondary hover:text-danger" 
-                          title="删除"
-                        >
-                          <i className="fas fa-trash"></i>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                  <tr className="border-b border-border-light hover:bg-gray-50 transition-colors">
-                    <td className="py-3 px-4 text-text-primary">API_KEY_003</td>
-                    <td className="py-3 px-4 text-text-secondary">2024-01-05 16:45:12</td>
-                    <td className="py-3 px-4">
-                      <span className={`px-3 py-1 rounded-full text-sm font-medium ${styles.statusActive}`}>启用</span>
-                    </td>
-                    <td className="py-3 px-4 text-text-secondary">管理员权限</td>
-                    <td className="py-3 px-4">
-                      <div className="flex items-center space-x-2">
-                        <button 
-                          onClick={() => setShowKeyDetailDrawer(true)}
-                          className="text-text-secondary hover:text-primary" 
-                          title="查看详情"
-                        >
-                          <i className="fas fa-eye"></i>
-                        </button>
-                        <button 
-                          onClick={() => handleKeyAction('禁用', 'API_KEY_003')}
-                          className="text-text-secondary hover:text-warning" 
-                          title="禁用"
-                        >
-                          <i className="fas fa-ban"></i>
-                        </button>
-                        <button 
-                          onClick={() => handleKeyAction('删除', 'API_KEY_003')}
-                          className="text-text-secondary hover:text-danger" 
-                          title="删除"
-                        >
-                          <i className="fas fa-trash"></i>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        {/* 调用量统计区 */}
-        <section className="px-6 pb-6">
-          <div className="bg-white rounded-2xl shadow-card p-6">
-            <h2 className="text-xl font-bold text-text-primary mb-6">调用量统计</h2>
-            
-            <div className="grid md:grid-cols-2 gap-6 mb-6">
-              {/* 调用趋势图 */}
-              <div className="bg-gray-50 rounded-xl p-4">
-                <h3 className="font-semibold text-text-primary mb-4">调用趋势</h3>
-                <canvas id="call-trend-chart" width="400" height="200"></canvas>
-                {(!stats || stats.total === 0) && (
-                  <p className="text-sm text-text-secondary text-center mt-2">暂无调用</p>
-                )}
+            {logsLoading ? (
+              <p className="px-6 py-10 text-center text-[12.5px]" style={{ color: 'var(--dg-desk-text-2)' }}>
+                正在读取 GET /v1/logs?limit=100…
+              </p>
+            ) : logsError ? (
+              <div className="px-6 py-8">
+                <p className="border-l-2 pl-3 text-[12.5px]" style={{ borderColor: 'var(--dg-forged)', color: 'var(--dg-desk-text-2)' }}>
+                  {logsError}　·　该接口要求 admin 角色，请确认登录态
+                </p>
               </div>
-              
-              {/* 状态统计 */}
-              <div className="bg-gray-50 rounded-xl p-4">
-                <h3 className="font-semibold text-text-primary mb-4">状态统计</h3>
-                <canvas id="status-stats-chart" width="400" height="200"></canvas>
-                {(!stats || stats.total === 0) && (
-                  <p className="text-sm text-text-secondary text-center mt-2">暂无调用</p>
-                )}
+            ) : filteredLogs.length === 0 ? (
+              <div className="px-6 py-10 text-center">
+                <p className="text-[13px]" style={{ color: 'var(--dg-desk-text)' }}>暂无调用日志</p>
+                <p className="mt-1 text-[12px]" style={{ color: 'var(--dg-desk-text-2)' }}>
+                  {logs && logs.length > 0 ? '当前筛选条件没有命中记录。' : 'GET /v1/logs 返回 0 条；产生调用后会按时间倒序出现在这里。'}
+                </p>
               </div>
-            </div>
-            
-            {/* 关键指标：GET /v1/stats 字段，未测/无数据显示 — */}
-            {statsError && (
-              <div className="mb-4 bg-danger/5 border border-danger/20 rounded-lg p-3 text-sm text-danger">
-                {statsError}
-              </div>
-            )}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="bg-gradient-to-br from-primary/10 to-primary/5 rounded-xl p-4 text-center">
-                <div className="text-2xl font-bold text-primary">
-                  {stats && stats.series.length > 0 ? stats.series[stats.series.length - 1].total : '—'}
-                </div>
-                <div className="text-sm text-text-secondary">今日调用</div>
-              </div>
-              <div className="bg-gradient-to-br from-success/10 to-success/5 rounded-xl p-4 text-center">
-                <div className="text-2xl font-bold text-success">
-                  {stats && stats.success_rate !== null && stats.success_rate !== undefined
-                    ? `${(stats.success_rate * 100).toFixed(1)}%`
-                    : '—'}
-                </div>
-                <div className="text-sm text-text-secondary">成功率</div>
-              </div>
-              <div className="bg-gradient-to-br from-warning/10 to-warning/5 rounded-xl p-4 text-center">
-                <div className="text-2xl font-bold text-warning">
-                  {stats && typeof stats.failed === 'number' ? stats.failed : '—'}
-                </div>
-                <div className="text-sm text-text-secondary">失败次数</div>
-              </div>
-              <div className="bg-gradient-to-br from-secondary/10 to-secondary/5 rounded-xl p-4 text-center">
-                <div className="text-2xl font-bold text-secondary">
-                  {stats && stats.avg_latency_ms !== null && stats.avg_latency_ms !== undefined
-                    ? `${(stats.avg_latency_ms / 1000).toFixed(2)}s`
-                    : '—'}
-                </div>
-                <div className="text-sm text-text-secondary">平均响应时间</div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 调用日志查询区 */}
-        <section className="px-6 pb-6">
-          <div className="bg-white rounded-2xl shadow-card p-6">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-bold text-text-primary">调用日志</h2>
-              <div className="flex items-center space-x-3">
-                <select 
-                  value={logStatusFilter}
-                  onChange={(e) => setLogStatusFilter(e.target.value)}
-                  className="px-3 py-2 border border-border-light rounded-lg text-sm"
-                >
-                  <option value="">全部状态</option>
-                  <option value="success">成功</option>
-                  <option value="failed">失败</option>
-                </select>
-                <select 
-                  value={logApiFilter}
-                  onChange={(e) => setLogApiFilter(e.target.value)}
-                  className="px-3 py-2 border border-border-light rounded-lg text-sm"
-                >
-                  <option value="">全部接口</option>
-                  <option value="image">图片检测</option>
-                  <option value="audio">音频检测</option>
-                  <option value="video">视频检测</option>
-                  <option value="text">文本检测</option>
-                </select>
-                <button onClick={handleLogFilter} className="px-4 py-2 bg-primary text-white rounded-lg text-sm">
-                  <i className="fas fa-filter mr-2"></i>筛选
-                </button>
-              </div>
-            </div>
-            
-            {/* 调用日志列表 */}
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-border-light">
-                    <th className="text-left py-3 px-4 font-semibold text-text-primary">调用时间</th>
-                    <th className="text-left py-3 px-4 font-semibold text-text-primary">API密钥</th>
-                    <th className="text-left py-3 px-4 font-semibold text-text-primary">接口</th>
-                    <th className="text-left py-3 px-4 font-semibold text-text-primary">状态</th>
-                    <th className="text-left py-3 px-4 font-semibold text-text-primary">响应时间(ms)</th>
-                    <th className="text-left py-3 px-4 font-semibold text-text-primary">操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="border-b border-border-light hover:bg-gray-50 transition-colors">
-                    <td className="py-3 px-4 text-text-secondary">2024-01-15 14:30:25</td>
-                    <td className="py-3 px-4 text-text-primary">API_KEY_001</td>
-                    <td className="py-3 px-4 text-text-secondary">图片检测</td>
-                    <td className="py-3 px-4">
-                      <span className={`px-3 py-1 rounded-full text-sm font-medium ${styles.statusSuccess}`}>成功</span>
-                    </td>
-                    <td className="py-3 px-4 text-text-secondary">245</td>
-                    <td className="py-3 px-4">
-                      <button 
-                        onClick={() => setShowLogDetailDrawer(true)}
-                        className="text-text-secondary hover:text-primary" 
-                        title="查看详情"
-                      >
-                        <i className="fas fa-eye"></i>
-                      </button>
-                    </td>
-                  </tr>
-                  <tr className="border-b border-border-light hover:bg-gray-50 transition-colors">
-                    <td className="py-3 px-4 text-text-secondary">2024-01-15 14:28:15</td>
-                    <td className="py-3 px-4 text-text-primary">API_KEY_003</td>
-                    <td className="py-3 px-4 text-text-secondary">视频检测</td>
-                    <td className="py-3 px-4">
-                      <span className={`px-3 py-1 rounded-full text-sm font-medium ${styles.statusSuccess}`}>成功</span>
-                    </td>
-                    <td className="py-3 px-4 text-text-secondary">1,256</td>
-                    <td className="py-3 px-4">
-                      <button 
-                        onClick={() => setShowLogDetailDrawer(true)}
-                        className="text-text-secondary hover:text-primary" 
-                        title="查看详情"
-                      >
-                        <i className="fas fa-eye"></i>
-                      </button>
-                    </td>
-                  </tr>
-                  <tr className="border-b border-border-light hover:bg-gray-50 transition-colors">
-                    <td className="py-3 px-4 text-text-secondary">2024-01-15 14:25:42</td>
-                    <td className="py-3 px-4 text-text-primary">API_KEY_001</td>
-                    <td className="py-3 px-4 text-text-secondary">音频检测</td>
-                    <td className="py-3 px-4">
-                      <span className={`px-3 py-1 rounded-full text-sm font-medium ${styles.statusFailed}`}>失败</span>
-                    </td>
-                    <td className="py-3 px-4 text-text-secondary">500</td>
-                    <td className="py-3 px-4">
-                      <button 
-                        onClick={() => setShowLogDetailDrawer(true)}
-                        className="text-text-secondary hover:text-primary" 
-                        title="查看详情"
-                      >
-                        <i className="fas fa-eye"></i>
-                      </button>
-                    </td>
-                  </tr>
-                  <tr className="border-b border-border-light hover:bg-gray-50 transition-colors">
-                    <td className="py-3 px-4 text-text-secondary">2024-01-15 14:22:18</td>
-                    <td className="py-3 px-4 text-text-primary">API_KEY_002</td>
-                    <td className="py-3 px-4 text-text-secondary">文本检测</td>
-                    <td className="py-3 px-4">
-                      <span className={`px-3 py-1 rounded-full text-sm font-medium ${styles.statusSuccess}`}>成功</span>
-                    </td>
-                    <td className="py-3 px-4 text-text-secondary">189</td>
-                    <td className="py-3 px-4">
-                      <button 
-                        onClick={() => setShowLogDetailDrawer(true)}
-                        className="text-text-secondary hover:text-primary" 
-                        title="查看详情"
-                      >
-                        <i className="fas fa-eye"></i>
-                      </button>
-                    </td>
-                  </tr>
-                  <tr className="border-b border-border-light hover:bg-gray-50 transition-colors">
-                    <td className="py-3 px-4 text-text-secondary">2024-01-15 14:20:33</td>
-                    <td className="py-3 px-4 text-text-primary">API_KEY_003</td>
-                    <td className="py-3 px-4 text-text-secondary">图片检测</td>
-                    <td className="py-3 px-4">
-                      <span className={`px-3 py-1 rounded-full text-sm font-medium ${styles.statusSuccess}`}>成功</span>
-                    </td>
-                    <td className="py-3 px-4 text-text-secondary">312</td>
-                    <td className="py-3 px-4">
-                      <button 
-                        onClick={() => setShowLogDetailDrawer(true)}
-                        className="text-text-secondary hover:text-primary" 
-                        title="查看详情"
-                      >
-                        <i className="fas fa-eye"></i>
-                      </button>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            
-            {/* 分页 */}
-            <div className="flex items-center justify-between mt-6">
-              <div className="text-sm text-text-secondary">
-                显示 1-10 条，共 156 条记录
-              </div>
-              <div className="flex items-center space-x-2">
-                <button className="px-3 py-1 border border-border-light rounded text-sm hover:bg-gray-50">上一页</button>
-                <button className="px-3 py-1 bg-primary text-white rounded text-sm">1</button>
-                <button className="px-3 py-1 border border-border-light rounded text-sm hover:bg-gray-50">2</button>
-                <button className="px-3 py-1 border border-border-light rounded text-sm hover:bg-gray-50">3</button>
-                <button className="px-3 py-1 border border-border-light rounded text-sm hover:bg-gray-50">下一页</button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 使用量预警设置区 */}
-        <section className="px-6 pb-6">
-          <div className="bg-white rounded-2xl shadow-card p-6">
-            <h2 className="text-xl font-bold text-text-primary mb-6">使用量预警设置</h2>
-            
-            <div className="grid md:grid-cols-2 gap-6">
-              {/* 预警阈值设置 */}
-              <div className="bg-gray-50 rounded-xl p-6">
-                <h3 className="font-semibold text-text-primary mb-4">预警阈值</h3>
-                <form onSubmit={handleAlertSettingsSubmit} className="space-y-4">
-                  <div>
-                    <label htmlFor="daily-threshold" className="block text-sm font-medium text-text-primary mb-2">每日调用量预警阈值</label>
-                    <input 
-                      type="number" 
-                      id="daily-threshold" 
-                      value={dailyThreshold}
-                      onChange={(e) => setDailyThreshold(Number(e.target.value))}
-                      className="w-full px-3 py-2 border border-border-light rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="monthly-threshold" className="block text-sm font-medium text-text-primary mb-2">每月调用量预警阈值</label>
-                    <input 
-                      type="number" 
-                      id="monthly-threshold" 
-                      value={monthlyThreshold}
-                      onChange={(e) => setMonthlyThreshold(Number(e.target.value))}
-                      className="w-full px-3 py-2 border border-border-light rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="error-threshold" className="block text-sm font-medium text-text-primary mb-2">错误率预警阈值(%)</label>
-                    <input 
-                      type="number" 
-                      id="error-threshold" 
-                      value={errorThreshold}
-                      onChange={(e) => setErrorThreshold(Number(e.target.value))}
-                      className="w-full px-3 py-2 border border-border-light rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
-                    />
-                  </div>
-                  <button type="submit" className={`w-full ${styles.btnPrimary} text-white py-2 rounded-lg font-medium`}>
-                    <i className="fas fa-save mr-2"></i>保存设置
-                  </button>
-                </form>
-              </div>
-              
-              {/* 通知方式设置 */}
-              <div className="bg-gray-50 rounded-xl p-6">
-                <h3 className="font-semibold text-text-primary mb-4">通知方式</h3>
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <label className="text-sm font-medium text-text-primary">邮件通知</label>
-                    <input 
-                      type="checkbox" 
-                      checked={emailNotification}
-                      onChange={(e) => setEmailNotification(e.target.checked)}
-                      className="w-4 h-4 text-primary border-border-light rounded focus:ring-primary"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <label className="text-sm font-medium text-text-primary">短信通知</label>
-                    <input 
-                      type="checkbox" 
-                      checked={smsNotification}
-                      onChange={(e) => setSmsNotification(e.target.checked)}
-                      className="w-4 h-4 text-primary border-border-light rounded focus:ring-primary"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <label className="text-sm font-medium text-text-primary">站内信通知</label>
-                    <input 
-                      type="checkbox" 
-                      checked={inappNotification}
-                      onChange={(e) => setInappNotification(e.target.checked)}
-                      className="w-4 h-4 text-primary border-border-light rounded focus:ring-primary"
-                    />
-                  </div>
-                  <div className="pt-4">
-                    <h4 className="text-sm font-medium text-text-primary mb-2">接收邮箱</h4>
-                    <input 
-                      type="email" 
-                      value={notificationEmail}
-                      onChange={(e) => setNotificationEmail(e.target.value)}
-                      className="w-full px-3 py-2 border border-border-light rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary text-sm"
-                    />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-medium text-text-primary mb-2">接收手机号</h4>
-                    <input 
-                      type="tel" 
-                      value={notificationPhone}
-                      onChange={(e) => setNotificationPhone(e.target.value)}
-                      className="w-full px-3 py-2 border border-border-light rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary text-sm"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      {/* 生成新密钥模态框 */}
-      {showGenerateKeyModal && (
-        <div className="fixed inset-0 z-50">
-          <div 
-            className={styles.modalOverlay}
-            onClick={(e) => handleModalOverlayClick(e, () => setShowGenerateKeyModal(false))}
-          ></div>
-          <div className="relative flex items-center justify-center min-h-screen p-4">
-            <div className="bg-white rounded-2xl shadow-xl max-w-md w-full">
-              <div className="p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-bold text-text-primary">生成新API密钥</h3>
-                  <button 
-                    onClick={() => setShowGenerateKeyModal(false)}
-                    className="text-text-secondary hover:text-text-primary"
+            ) : (
+              pageLogs.map((row) => {
+                const ok = row.status_code >= 200 && row.status_code < 400;
+                return (
+                  <div
+                    key={String(row.id ?? row.request_id ?? row.created_at + row.path)}
+                    className={LOG_GRID + ' border-b px-6 py-3 text-[12.5px] last:border-b-0'}
+                    style={cellLine}
                   >
-                    <i className="fas fa-times"></i>
+                    <span className="dg-num" style={{ color: 'var(--dg-desk-text-2)' }}>{formatTime(row.created_at)}</span>
+                    <span className="dg-num" style={{ color: 'var(--dg-desk-text)' }}>{row.method}</span>
+                    <span className="dg-num min-w-0 truncate" title={row.path} style={{ color: 'var(--dg-desk-text)' }}>{row.path}</span>
+                    <span className="dg-num min-w-0 truncate" title={row.api_key_id ?? undefined} style={{ color: 'var(--dg-desk-text-2)' }}>
+                      {row.api_key_id ?? '—'}
+                    </span>
+                    <span>{ok ? <Pill tone="clear">成功</Pill> : <Pill tone="forged">失败</Pill>}</span>
+                    <span className="dg-num text-right" style={{ color: 'var(--dg-desk-text-2)' }}>
+                      {typeof row.ms === 'number' ? String(row.ms) : '—'}
+                    </span>
+                    <span className="text-right">
+                      <button
+                        type="button"
+                        onClick={() => setActiveLog(row)}
+                        className="text-[12px] underline decoration-1 underline-offset-2"
+                        style={{ color: 'var(--dg-desk-text)' }}
+                        title="查看日志详情"
+                      >
+                        →
+                      </button>
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t px-6 py-3.5" style={cellLine}>
+          <span className="dg-num text-[11px]" style={{ color: 'var(--dg-desk-text-2)' }}>
+            {logsLoading
+              ? 'GET /v1/logs?limit=100'
+              : '共 ' + String(filteredLogs.length) + ' 条' + (logs && logs.length !== filteredLogs.length ? '（原始 ' + String(logs.length) + ' 条）' : '')}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setLogPage(safeLogPage - 1)}
+              disabled={safeLogPage <= 1}
+              className="h-7 px-2.5 text-[11.5px] disabled:opacity-40"
+              style={{ border: '1px solid var(--dg-desk-line)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk-text-2)' }}
+            >
+              上一页
+            </button>
+            <span className="dg-num text-[11px]" style={{ color: 'var(--dg-desk-text-2)' }}>
+              {String(safeLogPage) + ' / ' + String(logPageCount)}
+            </span>
+            <button
+              type="button"
+              onClick={() => setLogPage(safeLogPage + 1)}
+              disabled={safeLogPage >= logPageCount}
+              className="h-7 px-2.5 text-[11.5px] disabled:opacity-40"
+              style={{ border: '1px solid var(--dg-desk-line)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk-text-2)' }}
+            >
+              下一页
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <p className="mt-4 text-[11.5px] leading-relaxed" style={{ color: 'var(--dg-desk-text-2)' }}>
+        口径：total / success / failed 来自 GET /v1/stats?range=30d，只统计 status=done 或 failed 的任务；
+        series 仅含有调用的日期。日志取 GET /v1/logs?limit=100（admin），筛选按状态码与路径在本地进行。
+        使用量预警与通知设置没有后端接口，本页不提供入口；密钥明文只在创建时返回一次，服务端只存 sha256。
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="ml-2 underline decoration-1 underline-offset-2"
+          style={{ color: 'var(--dg-desk-text-2)' }}
+        >
+          退出登录
+        </button>
+      </p>
+
+      {/* 生成新密钥 */}
+      {showGenerateKeyModal ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0"
+            style={{ background: 'rgba(6, 10, 14, 0.62)' }}
+            onClick={(e) => handleModalOverlayClick(e, closeGenerateModal)}
+          />
+          <div
+            className="relative w-[440px] max-w-full border"
+            style={{ borderColor: 'var(--dg-desk-line)', background: 'var(--dg-desk-2)', borderRadius: 'var(--dg-r)' }}
+          >
+            <div className="flex items-center justify-between border-b px-6 py-4" style={cellLine}>
+              <div>
+                <div className="dg-label">新增 · CREATE</div>
+                <h3 className="mt-1 text-[14px] font-semibold" style={{ color: 'var(--dg-desk-text)' }}>
+                  {createdKey ? '密钥已签发' : '生成新 API 密钥'}
+                </h3>
+              </div>
+              <button type="button" onClick={closeGenerateModal} className="text-[12px]" style={{ color: 'var(--dg-desk-text-2)' }}>
+                关闭
+              </button>
+            </div>
+
+            {createdKey ? (
+              <div className="px-6 py-5">
+                <p className="text-[12px]" style={{ color: 'var(--dg-desk-text-2)' }}>
+                  明文只返回这一次，关闭后无法再次查看。请立即复制保存。
+                </p>
+                <div className="mt-3 border p-3" style={{ borderColor: 'var(--dg-desk-line)', borderRadius: 'var(--dg-r)' }}>
+                  <code className="dg-num break-all text-[12px] leading-relaxed" style={{ color: 'var(--dg-desk-text)' }}>
+                    {createdKey.api_key}
+                  </code>
+                </div>
+                <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[11px]">
+                  <span className="dg-num" style={{ color: 'var(--dg-desk-text-2)' }}>ID {createdKey.api_key_id}</span>
+                  <span className="dg-num" style={{ color: 'var(--dg-desk-text-2)' }}>角色 {ROLE_LABEL[createdKey.role] ?? createdKey.role}</span>
+                  <span className="dg-num" style={{ color: 'var(--dg-desk-text-2)' }}>月额度 {createdKey.quota_month.toLocaleString()}</span>
+                </div>
+                <p className="mt-3 text-[11.5px] leading-relaxed" style={{ color: 'var(--dg-desk-text-2)' }}>{createdKey.notice}</p>
+                <div className="mt-5 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCopySecret}
+                    className="h-8 px-3 text-[12px]"
+                    style={{ border: '1px solid var(--dg-desk-line)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk-text-2)' }}
+                  >
+                    {copiedSecret ? '已复制' : '复制密钥'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeGenerateModal}
+                    className="h-8 px-3 text-[12px]"
+                    style={{ background: '#fff', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk)' }}
+                  >
+                    完成
                   </button>
                 </div>
-                
-                <div className="space-y-4">
-                  <div>
-                    <label htmlFor="key-name" className="block text-sm font-medium text-text-primary mb-2">密钥名称</label>
-                    <input 
-                      type="text" 
-                      id="key-name" 
-                      value={keyName}
-                      onChange={(e) => setKeyName(e.target.value)}
-                      placeholder="请输入密钥名称" 
-                      className="w-full px-3 py-2 border border-border-light rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
-                    />
-                  </div>
-                  
-                  <div>
-                    <label htmlFor="key-permission" className="block text-sm font-medium text-text-primary mb-2">权限级别</label>
-                    <select 
-                      id="key-permission" 
-                      value={keyPermission}
-                      onChange={(e) => setKeyPermission(e.target.value)}
-                      className="w-full px-3 py-2 border border-border-light rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
-                    >
-                      <option value="standard">标准权限</option>
-                      <option value="read-only">只读权限</option>
-                      <option value="admin">管理员权限</option>
-                    </select>
-                  </div>
-                  
-                  <div>
-                    <label htmlFor="key-quota" className="block text-sm font-medium text-text-primary mb-2">月调用额度</label>
-                    <select 
-                      id="key-quota" 
-                      value={keyQuota}
-                      onChange={(e) => setKeyQuota(e.target.value)}
-                      className="w-full px-3 py-2 border border-border-light rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
-                    >
-                      <option value="10000">1万次/月</option>
-                      <option value="50000">5万次/月</option>
-                      <option value="100000">10万次/月</option>
-                      <option value="unlimited">无限制</option>
-                    </select>
-                  </div>
-                </div>
               </div>
-              
-              <div className="bg-gray-50 px-6 py-4 rounded-b-2xl">
-                <div className="flex items-center justify-end space-x-3">
-                  <button 
-                    onClick={() => setShowGenerateKeyModal(false)}
-                    className="px-4 py-2 text-text-secondary border border-border-light rounded-lg hover:bg-gray-50 transition-colors"
+            ) : (
+              <div className="px-6 py-5">
+                <label htmlFor="key-role" className="dg-label">角色</label>
+                <select
+                  id="key-role"
+                  value={keyRole}
+                  onChange={(e) => setKeyRole(e.target.value)}
+                  className="mt-1.5 h-9 w-full bg-transparent px-2 text-[12.5px] outline-none"
+                  style={{ border: '1px solid var(--dg-desk-line)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk-text)' }}
+                >
+                  <option value="viewer" style={{ color: 'var(--dg-ink)', background: 'var(--dg-surface)' }}>viewer · 只读</option>
+                  <option value="editor" style={{ color: 'var(--dg-ink)', background: 'var(--dg-surface)' }}>editor · 可检测</option>
+                  <option value="admin" style={{ color: 'var(--dg-ink)', background: 'var(--dg-surface)' }}>admin · 管密钥与统计</option>
+                </select>
+
+                <label htmlFor="key-quota" className="dg-label mt-4 block">月调用额度</label>
+                <select
+                  id="key-quota"
+                  value={keyQuota}
+                  onChange={(e) => setKeyQuota(e.target.value)}
+                  className="mt-1.5 h-9 w-full bg-transparent px-2 text-[12.5px] outline-none"
+                  style={{ border: '1px solid var(--dg-desk-line)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk-text)' }}
+                >
+                  <option value="10000" style={{ color: 'var(--dg-ink)', background: 'var(--dg-surface)' }}>1 万次 / 月</option>
+                  <option value="50000" style={{ color: 'var(--dg-ink)', background: 'var(--dg-surface)' }}>5 万次 / 月</option>
+                  <option value="100000" style={{ color: 'var(--dg-ink)', background: 'var(--dg-surface)' }}>10 万次 / 月</option>
+                </select>
+
+                <p className="mt-4 text-[11.5px] leading-relaxed" style={{ color: 'var(--dg-desk-text-2)' }}>
+                  提交 POST /v1/keys；密钥明文仅在响应中出现一次，服务端只存 sha256，本页之后只展示前缀。
+                </p>
+
+                <div className="mt-5 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={closeGenerateModal}
+                    className="h-8 px-3 text-[12px]"
+                    style={{ border: '1px solid var(--dg-desk-line)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk-text-2)' }}
                   >
                     取消
                   </button>
-                  <button 
+                  <button
+                    type="button"
                     onClick={handleGenerateKey}
-                    className={`px-4 py-2 ${styles.btnPrimary} text-white rounded-lg font-medium`}
+                    disabled={creating}
+                    className="h-8 px-3 text-[12px] disabled:opacity-40"
+                    style={{ background: '#fff', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk)' }}
                   >
-                    生成密钥
+                    {creating ? '生成中…' : '生成密钥'}
                   </button>
                 </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
-      )}
+      ) : null}
 
       {/* 密钥详情抽屉 */}
-      {showKeyDetailDrawer && (
-        <div className="fixed inset-y-0 right-0 z-50">
-          <div 
-            className={styles.drawerOverlay}
-            onClick={(e) => handleModalOverlayClick(e, () => setShowKeyDetailDrawer(false))}
-          ></div>
-          <div className="relative flex h-full max-w-md w-full">
-            <div className="bg-white shadow-xl flex flex-col w-full">
-              <div className="flex items-center justify-between p-6 border-b border-border-light">
-                <h3 className="text-lg font-bold text-text-primary">密钥详情</h3>
-                <button 
-                  onClick={() => setShowKeyDetailDrawer(false)}
-                  className="text-text-secondary hover:text-text-primary"
-                >
-                  <i className="fas fa-times"></i>
-                </button>
+      {activeKey ? (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div
+            className="absolute inset-0"
+            style={{ background: 'rgba(6, 10, 14, 0.55)' }}
+            onClick={(e) => handleModalOverlayClick(e, () => setActiveKey(null))}
+          />
+          <aside
+            className="relative h-full w-[380px] max-w-full overflow-y-auto border-l"
+            style={{ borderColor: 'var(--dg-desk-line)', background: 'var(--dg-desk-2)' }}
+          >
+            <div className="flex items-center justify-between border-b px-6 py-4" style={cellLine}>
+              <div>
+                <div className="dg-label">密钥详情 · KEY</div>
+                <h3 className="mt-1 text-[14px] font-semibold" style={{ color: 'var(--dg-desk-text)' }}>安全字段</h3>
               </div>
-              
-              <div className="flex-1 p-6 overflow-y-auto">
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-1">密钥ID</label>
-                    <div className="text-text-primary font-mono text-sm">API_KEY_001</div>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-1">密钥值</label>
-                    <div className="bg-gray-50 px-3 py-2 rounded-lg font-mono text-sm text-text-primary">
-                      sk_live_5f8d9a7b2c4e6f8a1b3c5e7f9a2b4c6d
-                    </div>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-1">创建时间</label>
-                    <div className="text-text-primary">2024-01-15 14:30:25</div>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-1">状态</label>
-                    <span className={`px-3 py-1 rounded-full text-sm font-medium ${styles.statusActive}`}>启用</span>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-1">权限级别</label>
-                    <div className="text-text-primary">标准权限</div>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-1">月调用额度</label>
-                    <div className="text-text-primary">10万次/月</div>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-1">本月已使用</label>
-                    <div className="text-text-primary">2,456 次 (2.46%)</div>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-1">创建人</label>
-                    <div className="text-text-primary">管理员</div>
-                  </div>
-                </div>
-              </div>
+              <button type="button" onClick={() => setActiveKey(null)} className="text-[12px]" style={{ color: 'var(--dg-desk-text-2)' }}>
+                关闭
+              </button>
             </div>
-          </div>
+            <dl className="p-6">
+              {[
+                ['密钥 ID', activeKey.api_key_id],
+                ['前缀', activeKey.key_prefix ? activeKey.key_prefix + '…' : '—'],
+                ['角色', ROLE_LABEL[activeKey.role] ?? activeKey.role],
+                ['月额度', typeof activeKey.quota_month === 'number' ? activeKey.quota_month.toLocaleString() : '—'],
+                ['状态', activeKey.status === 'active' ? '启用' : '禁用'],
+                ['创建时间', formatTime(activeKey.created_at)],
+              ].map(([label, value]) => (
+                <div key={label} className="grid grid-cols-[78px_minmax(0,1fr)] gap-3 border-t py-2.5 first:border-t-0" style={cellLine}>
+                  <dt className="text-[12px]" style={{ color: 'var(--dg-desk-text-2)' }}>{label}</dt>
+                  <dd className="dg-num break-all text-[12px]" style={{ color: 'var(--dg-desk-text)' }}>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="border-t px-6 py-4 text-[11.5px] leading-relaxed" style={{ ...cellLine, color: 'var(--dg-desk-text-2)' }}>
+              接口只返回安全字段（GET /v1/keys 白名单），不含 key_hash；明文密钥在创建时一次性返回，之后不可再取，页面因此不展示。
+            </p>
+          </aside>
         </div>
-      )}
+      ) : null}
 
       {/* 日志详情抽屉 */}
-      {showLogDetailDrawer && (
-        <div className="fixed inset-y-0 right-0 z-50">
-          <div 
-            className={styles.drawerOverlay}
-            onClick={(e) => handleModalOverlayClick(e, () => setShowLogDetailDrawer(false))}
-          ></div>
-          <div className="relative flex h-full max-w-md w-full">
-            <div className="bg-white shadow-xl flex flex-col w-full">
-              <div className="flex items-center justify-between p-6 border-b border-border-light">
-                <h3 className="text-lg font-bold text-text-primary">调用日志详情</h3>
-                <button 
-                  onClick={() => setShowLogDetailDrawer(false)}
-                  className="text-text-secondary hover:text-text-primary"
-                >
-                  <i className="fas fa-times"></i>
-                </button>
+      {activeLog ? (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div
+            className="absolute inset-0"
+            style={{ background: 'rgba(6, 10, 14, 0.55)' }}
+            onClick={(e) => handleModalOverlayClick(e, () => setActiveLog(null))}
+          />
+          <aside
+            className="relative h-full w-[380px] max-w-full overflow-y-auto border-l"
+            style={{ borderColor: 'var(--dg-desk-line)', background: 'var(--dg-desk-2)' }}
+          >
+            <div className="flex items-center justify-between border-b px-6 py-4" style={cellLine}>
+              <div>
+                <div className="dg-label">日志详情 · AUDIT</div>
+                <h3 className="mt-1 text-[14px] font-semibold" style={{ color: 'var(--dg-desk-text)' }}>请求记录</h3>
               </div>
-              
-              <div className="flex-1 p-6 overflow-y-auto">
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-1">调用时间</label>
-                    <div className="text-text-primary">2024-01-15 14:30:25</div>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-1">API密钥</label>
-                    <div className="text-text-primary">API_KEY_001</div>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-1">调用接口</label>
-                    <div className="text-text-primary">图片检测API</div>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-1">请求参数</label>
-                    <div className="bg-gray-50 px-3 py-2 rounded-lg font-mono text-sm text-text-primary overflow-x-auto">
-                      {`{
-  "image_url": "https://s.coze.cn/image/BNZ28UhmU5c/",
-  "detect_type": "all",
-  "confidence_threshold": 0.8
-}`}
-                    </div>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-1">响应结果</label>
-                    <div className="bg-gray-50 px-3 py-2 rounded-lg font-mono text-sm text-text-primary overflow-x-auto">
-                      {`{
-  "status": "success",
-  "result": "real",
-  "confidence": 0.95,
-  "analysis": "未检测到明显伪造痕迹"
-}`}
-                    </div>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-1">状态</label>
-                    <span className={`px-3 py-1 rounded-full text-sm font-medium ${styles.statusSuccess}`}>成功</span>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-1">响应时间</label>
-                    <div className="text-text-primary">245 ms</div>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-1">IP地址</label>
-                    <div className="text-text-primary">192.168.1.100</div>
-                  </div>
-                </div>
-              </div>
+              <button type="button" onClick={() => setActiveLog(null)} className="text-[12px]" style={{ color: 'var(--dg-desk-text-2)' }}>
+                关闭
+              </button>
             </div>
-          </div>
+            <dl className="p-6">
+              {[
+                ['调用时间', formatTime(activeLog.created_at)],
+                ['方法', activeLog.method],
+                ['路径', activeLog.path],
+                ['密钥', activeLog.api_key_id ?? '—'],
+                ['状态码', String(activeLog.status_code)],
+                ['耗时', typeof activeLog.ms === 'number' ? String(activeLog.ms) + ' ms' : '—'],
+                ['IP', activeLog.ip ?? '—'],
+                ['请求号', activeLog.request_id ?? '—'],
+                ['租户', activeLog.tenant_id ?? '—'],
+              ].map(([label, value]) => (
+                <div key={label} className="grid grid-cols-[78px_minmax(0,1fr)] gap-3 border-t py-2.5 first:border-t-0" style={cellLine}>
+                  <dt className="text-[12px]" style={{ color: 'var(--dg-desk-text-2)' }}>{label}</dt>
+                  <dd className="dg-num break-all text-[12px]" style={{ color: 'var(--dg-desk-text)' }}>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="border-t px-6 py-4 text-[11.5px] leading-relaxed" style={{ ...cellLine, color: 'var(--dg-desk-text-2)' }}>
+              日志字段以审计表行为准（method / path / status_code / ip / ms / request_id）；请求与响应正文不入审计表，因此不在本页展示。
+            </p>
+          </aside>
         </div>
-      )}
-    </div>
+      ) : null}
+    </DeskShell>
   );
-};
-
-export default ApiManagePage;
-
+}

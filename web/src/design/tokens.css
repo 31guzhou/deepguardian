@@ -28,8 +28,8 @@
   --dg-desk-text-2: #9dabb8;
   --dg-desk-accent: #d8a24a;
 
-  --dg-font-ui: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  --dg-font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
+  --dg-font-ui: "DG Sans", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --dg-font-serif: "DG Serif", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
   --dg-font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
 
   --dg-r: 2px;

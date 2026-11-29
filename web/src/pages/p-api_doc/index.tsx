@@ -1,8 +1,6 @@
-
-
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import styles from './styles.module.css';
+import { useEffect, useState } from 'react';
+import { PublicShell } from '../../components/AppShell';
+import { Btn, Honesty, Pill, Section, SectionHead } from '../../design/ui';
 import { API_BASE } from '../../services/api';
 
 interface ApiDetail {
@@ -11,7 +9,7 @@ interface ApiDetail {
   description: string;
   method: 'GET' | 'POST' | 'PUT' | 'DELETE';
   url: string;
-  /** 未实装能力标注（后端 501 / 规划中） */
+  /** 未实现能力标注（后端 501 not_implemented） */
   statusBadge?: string;
   requestParams: Array<{
     name: string;
@@ -30,54 +28,76 @@ interface ApiDetail {
   }>;
 }
 
-const ApiDocPage: React.FC = () => {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+const NAV_GROUPS: Array<{ label: string; ids: string[] }> = [
+  { label: '检测 / DETECT', ids: ['image-detect', 'audio-detect', 'video-detect', 'text-detect', 'deepfake-detect'] },
+  { label: '批量与报告', ids: ['batch-detect', 'report-get'] },
+  { label: '未实现', ids: ['custom-algorithm'] },
+];
+
+const ERRORS: Array<[string, string, string]> = [
+  ['400', 'invalid_request', '缺字段 / 参数非法 / 路径穿越'],
+  ['401', 'unauthorized', '无密钥、密钥错误、JWT 无效或过期'],
+  ['403', 'forbidden', '角色越权、访问他人任务或报告'],
+  ['404', 'not_found', '任务 / 报告 / 密钥 / 路径不存在'],
+  ['413', 'image_too_large', '图片超过 10 MB 或尺寸上限'],
+  ['413', 'payload_too_large', '请求体超过 500 MB'],
+  ['415', 'unsupported_media', '扩展名或媒体类型不支持'],
+  ['422', 'invalid_image', '图像解码失败'],
+  ['422', 'batch_too_large', '批量超过 50 个文件'],
+  ['429', 'quota_exceeded', '月度配额用尽（附 Retry-After）'],
+  ['429', 'rate_limited', '每分钟超过限流'],
+  ['500', 'internal_error', '未捕获异常'],
+  ['501', 'not_implemented', '自定义算法上传；报告 PDF 导出'],
+  ['503', 'detector_unavailable', '深度与传统两路均不可用；/readyz 未就绪同样 503'],
+  ['400', 'path_traversal', '文件名含 .. 或路径分隔符'],
+];
+
+function buildHttpExample(api: ApiDetail): string {
+  const lines: string[] = [`${api.method} ${api.url}`, 'X-Api-Key: <dgk_…>'];
+  const bodyParams = api.requestParams.filter((p) => p.name !== 'api_key');
+  if (api.method !== 'GET' && bodyParams.length > 0) {
+    lines.push('', '# 请求体 / 表单字段');
+    bodyParams.forEach((p) => {
+      lines.push(`#   ${p.name}  ${p.type}${p.required ? '（必填）' : ''}`);
+    });
+  }
+  lines.push('', '# 响应：统一包裹');
+  lines.push('{"code":0,"message":"ok","request_id":"…","data":{…}}');
+  return lines.join('\n');
+}
+
+const cellLine = { borderColor: 'var(--dg-line)' } as const;
+const deskLine = { borderColor: 'var(--dg-line-2)' } as const;
+
+export default function ApiDocPage() {
   const [activeApiId, setActiveApiId] = useState('image-detect');
+  const [exampleIndex, setExampleIndex] = useState(0);
+  const [copiedKey, setCopiedKey] = useState('');
 
   useEffect(() => {
     const originalTitle = document.title;
-    document.title = 'API文档 - DeepGuardian';
+    document.title = 'API 文档 - DeepGuardian';
     return () => { document.title = originalTitle; };
   }, []);
 
   const apiDetails: ApiDetail[] = [
     {
       id: 'image-detect',
-      title: '图片检测API',
-      description: '检测图片是否为AI生成、PS篡改或合成内容',
+      title: '图片检测 API',
+      description: '检测图片是否为 AI 生成、PS 篡改或合成内容；单请求返回判定、置信度、证据与依据。',
       method: 'POST',
       url: `${API_BASE}/v1/detect/image`,
       requestParams: [
-        {
-          name: 'file',
-          type: 'file',
-          required: true,
-          description: '待检测的图片文件（multipart 字段名 file），支持 JPG/PNG/WEBP，最大 10MB'
-        },
-        {
-          name: 'scene',
-          type: 'string',
-          required: false,
-          description: '场景：free/judicial/financial/ticket，默认 free'
-        },
-        {
-          name: 'api_key',
-          type: 'string',
-          required: true,
-          description: '以请求头 X-Api-Key（或 Authorization: Bearer）发送，不放在表单'
-        },
-        {
-          name: 'detect_types',
-          type: 'array',
-          required: false,
-          description: '检测类型，可选值：ai_generated, photoshop, splicing'
-        }
+        { name: 'file', type: 'file', required: true, description: '待检测图片（multipart 字段名 file），支持 JPG/PNG/WEBP，最大 10MB' },
+        { name: 'scene', type: 'string', required: false, description: '场景：free / judicial / financial / ticket，默认 free' },
+        { name: 'api_key', type: 'string', required: true, description: '以请求头 X-Api-Key（或 Authorization: Bearer）发送，不放在表单' },
+        { name: 'detect_types', type: 'array', required: false, description: '检测类型，可选值：ai_generated, photoshop, splicing' },
       ],
       responseFields: [
-        { name: 'task_id', type: 'string', description: '检测任务ID' },
-        { name: 'result', type: 'string', description: '检测结果：real, fake, suspicious' },
-        { name: 'confidence', type: 'number', description: '置信度，0-100%' },
-        { name: 'analysis', type: 'object', description: '详细分析结果' }
+        { name: 'task_id', type: 'string', description: '检测任务 ID（已落库）' },
+        { name: 'result', type: 'string', description: '检测结果：real / fake / suspicious' },
+        { name: 'confidence', type: 'number', description: '置信度，0–100' },
+        { name: 'analysis', type: 'object', description: '详细分析结果' },
       ],
       codeExamples: [
         {
@@ -94,7 +114,7 @@ headers = {"X-Api-Key": api_key}
 response = requests.post(url, files=files, headers=headers)
 result = response.json()
 
-print(result)`
+print(result)`,
         },
         {
           language: 'JavaScript',
@@ -117,191 +137,115 @@ axios.post(url, form, {
 })
 .catch(error => {
   console.error(error);
-});`
-        }
-      ]
+});`,
+        },
+      ],
     },
     {
       id: 'audio-detect',
-      title: '音频检测API',
-      description: '检测 WAV 中的复制段与拼接突变（基线规则，阈值未校准）',
+      title: '音频检测 API',
+      description: '检测 WAV 中的复制段与拼接突变（基线规则，阈值未校准）；仅接受 WAV PCM。',
       method: 'POST',
       url: `${API_BASE}/v1/detect/audio`,
       requestParams: [
-        {
-          name: 'file',
-          type: 'file',
-          required: true,
-          description: '待检测音频（multipart 字段名 file）；仅 WAV PCM，最大 50MB（无 ffmpeg，MP3 请先转 WAV）'
-        },
-        {
-          name: 'api_key',
-          type: 'string',
-          required: true,
-          description: '以请求头 X-Api-Key（或 Authorization: Bearer）发送，不放在表单'
-        }
+        { name: 'file', type: 'file', required: true, description: '待检测音频（multipart 字段名 file）；仅 WAV PCM，最大 50MB（无 ffmpeg，MP3 请先转 WAV）' },
+        { name: 'api_key', type: 'string', required: true, description: '以请求头 X-Api-Key（或 Authorization: Bearer）发送，不放在表单' },
       ],
-      responseFields: [
-        { name: 'task_id', type: 'string', description: '检测任务ID' },
-        { name: 'result', type: 'string', description: '检测结果：real, fake, suspicious' },
-        { name: 'confidence', type: 'number', description: '置信度，0-100%' },
-        { name: 'analysis', type: 'object', description: '详细分析结果' }
-      ]
     },
     {
       id: 'video-detect',
-      title: '视频检测API',
-      description: '按 1fps 最多抽 6 帧复用图像通道（基线，抽样参数未标定）',
+      title: '视频检测 API',
+      description: '按 1fps 最多抽 6 帧复用图像通道（基线，抽样参数未标定）。',
       method: 'POST',
       url: `${API_BASE}/v1/detect/video`,
       requestParams: [
-        {
-          name: 'file',
-          type: 'file',
-          required: true,
-          description: '待检测视频（multipart 字段名 file），MP4/AVI/MOV 等，最大 200MB'
-        },
-        {
-          name: 'scene',
-          type: 'string',
-          required: false,
-          description: '场景：free/judicial/financial/ticket'
-        },
-        {
-          name: 'api_key',
-          type: 'string',
-          required: true,
-          description: '以请求头 X-Api-Key（或 Authorization: Bearer）发送，不放在表单'
-        }
-      ]
+        { name: 'file', type: 'file', required: true, description: '待检测视频（multipart 字段名 file），MP4/AVI/MOV 等，最大 200MB' },
+        { name: 'scene', type: 'string', required: false, description: '场景：free / judicial / financial / ticket' },
+        { name: 'api_key', type: 'string', required: true, description: '以请求头 X-Api-Key（或 Authorization: Bearer）发送，不放在表单' },
+      ],
     },
     {
       id: 'text-detect',
-      title: '文本检测API',
-      description: '检测复制粘贴型重复段落（字符 n-gram；基线，阈值未校准）',
+      title: '文本检测 API',
+      description: '检测复制粘贴型重复段落（字符 n-gram；基线，阈值未校准）。',
       method: 'POST',
       url: `${API_BASE}/v1/detect/text`,
       requestParams: [
-        {
-          name: 'text',
-          type: 'string',
-          required: true,
-          description: '待检测的文本内容（JSON body），最大 10000 字符'
-        },
-        {
-          name: 'scene',
-          type: 'string',
-          required: false,
-          description: '场景：free/judicial/financial/ticket'
-        },
-        {
-          name: 'api_key',
-          type: 'string',
-          required: true,
-          description: '以请求头 X-Api-Key（或 Authorization: Bearer）发送'
-        }
-      ]
+        { name: 'text', type: 'string', required: true, description: '待检测文本内容（JSON body），最大 10000 字符，超限返回 400' },
+        { name: 'scene', type: 'string', required: false, description: '场景：free / judicial / financial / ticket' },
+        { name: 'api_key', type: 'string', required: true, description: '以请求头 X-Api-Key（或 Authorization: Bearer）发送' },
+      ],
     },
     {
       id: 'deepfake-detect',
-      title: '深度伪造检测API',
-      description: '肤色人脸候选 + 高通残差/块效应/色度高频取证（基线启发式，不是 deepfake 模型）',
+      title: '深度伪造检测 API',
+      description: '肤色人脸候选 + 高通残差 / 块效应 / 色度高频取证（基线启发式，不是 deepfake 模型）。',
       method: 'POST',
       url: `${API_BASE}/v1/detect/deepfake`,
       requestParams: [
-        {
-          name: 'file',
-          type: 'file',
-          required: true,
-          description: '含人脸的图片（multipart 字段名 file），最大 10MB；未检出人脸时返回 undetermined'
-        },
-        {
-          name: 'api_key',
-          type: 'string',
-          required: true,
-          description: '以请求头 X-Api-Key（或 Authorization: Bearer）发送'
-        }
+        { name: 'file', type: 'file', required: true, description: '含人脸的图片（multipart 字段名 file），最大 10MB；未检出人脸时返回 undetermined' },
+        { name: 'api_key', type: 'string', required: true, description: '以请求头 X-Api-Key（或 Authorization: Bearer）发送' },
       ],
       responseFields: [
-        { name: 'task_id', type: 'string', description: '检测任务ID（已落库）' },
+        { name: 'task_id', type: 'string', description: '检测任务 ID（已落库）' },
         { name: 'verdict', type: 'string', description: 'real / fake / suspicious / undetermined' },
-        { name: 'report_id', type: 'string', description: '报告ID（GET /v1/report/{id}）' },
-        { name: 'evidence.boxes', type: 'array', description: '人脸候选框（归一化 0-1）' }
-      ]
+        { name: 'report_id', type: 'string', description: '报告 ID（GET /v1/report/{id}）' },
+        { name: 'evidence.boxes', type: 'array', description: '人脸候选框（归一化 0–1）' },
+      ],
     },
     {
       id: 'batch-detect',
-      title: '批量检测API',
-      description: '批量提交多个文件进行检测，提高检测效率',
+      title: '批量检测 API',
+      description: '批量提交多个文件，返回 202 与 batch_id / task_ids；单次最多 50 个文件。',
       method: 'POST',
       url: `${API_BASE}/v1/detect/batch`,
       requestParams: [
-        {
-          name: 'files',
-          type: 'array',
-          required: true,
-          description: '待检测的文件数组，支持混合类型，单次最多50个文件'
-        },
-        {
-          name: 'api_key',
-          type: 'string',
-          required: true,
-          description: 'API密钥，用于身份验证'
-        },
-        {
-          name: 'callback_url',
-          type: 'string',
-          required: false,
-          description: '检测完成后的回调地址'
-        }
-      ]
+        { name: 'files', type: 'array', required: true, description: '待检测文件数组（multipart 字段名 files，可重复追加），支持混合类型，单次最多 50 个' },
+        { name: 'scene', type: 'string', required: false, description: '场景：free / judicial / financial / ticket' },
+        { name: 'callback_url', type: 'string', required: false, description: '检测完成后的回调地址' },
+        { name: 'api_key', type: 'string', required: true, description: '以请求头 X-Api-Key（或 Authorization: Bearer）发送' },
+      ],
+      responseFields: [
+        { name: 'batch_id', type: 'string', description: '批次号' },
+        { name: 'task_ids', type: 'array', description: '该批次下的任务 ID 列表' },
+        { name: 'count', type: 'number', description: '本批文件数' },
+        { name: 'items', type: 'array', description: '逐文件 task_id / filename / file_bytes / sha256' },
+      ],
     },
     {
       id: 'report-get',
-      title: '报告获取API',
-      description: '获取检测报告的详细信息',
+      title: '报告获取 API',
+      description: '获取检测报告与存证链；JSON 与 HTML 已实现，PDF 导出未实现。',
       method: 'GET',
       url: `${API_BASE}/v1/report/{report_id}`,
       requestParams: [
-        {
-          name: 'task_id',
-          type: 'string',
-          required: true,
-          description: '检测任务ID，在URL路径中'
-        },
-        {
-          name: 'api_key',
-          type: 'string',
-          required: true,
-          description: 'API密钥，用于身份验证'
-        },
-        {
-          name: 'format',
-          type: 'string',
-          required: false,
-          description: '报告格式，可选值：json, pdf, html'
-        }
-      ]
+        { name: 'report_id', type: 'string', required: true, description: '报告 ID，在 URL 路径中（GET /v1/report/{report_id}）' },
+        { name: 'format', type: 'string', required: false, description: '报告格式：json（默认）/ html；pdf 返回 501' },
+        { name: 'api_key', type: 'string', required: true, description: '以请求头 X-Api-Key（或 Authorization: Bearer）发送' },
+      ],
+      responseFields: [
+        { name: 'report_id', type: 'string', description: '报告 ID' },
+        { name: 'verdict', type: 'string', description: 'real / fake / suspicious / undetermined' },
+        { name: 'confidence', type: 'number', description: '置信度' },
+        { name: 'report_sha256', type: 'string', description: '报告哈希' },
+        { name: 'chain_json', type: 'array', description: '存证链步骤（时间 / 哈希 / 版本 / 设备）' },
+        { name: 'report', type: 'object', description: '检测 data 段（metrics / evidence / rationale）' },
+      ],
     },
     {
       id: 'custom-algorithm',
-      title: '自定义算法API',
-      description: '未实装：后端返回 501 not_implemented，首版仅支持平台内置算法，不接收 .py 上传',
+      title: '自定义算法 API',
+      description: '未实现 · 501：后端返回 not_implemented。首版仅支持平台内置算法，不接收 .py 上传。',
       method: 'POST',
       url: `${API_BASE}/v1/algorithm/custom`,
-      statusBadge: '501 暂不支持',
+      statusBadge: '未实现 · 501',
       requestParams: [
-        {
-          name: '（无）',
-          type: '-',
-          required: false,
-          description: '首版不接收算法文件上传；任意代码执行能力不在承诺范围内'
-        }
+        { name: '（无）', type: '-', required: false, description: '首版不接收算法文件上传；任意代码执行能力不在承诺范围内' },
       ],
       responseFields: [
         { name: 'code', type: 'number', description: '501' },
         { name: 'message', type: 'string', description: 'not_implemented' },
-        { name: 'data', type: 'null', description: '无算法注册结果' }
+        { name: 'data', type: 'null', description: '无算法注册结果' },
       ],
       codeExamples: [
         {
@@ -311,395 +255,398 @@ Authorization: Bearer <JWT>
 
 # 响应（HTTP 501）
 {"code":501,"message":"not_implemented","request_id":"...","data":null,
- "details":{"feature":"algorithm/custom","note":"首版仅支持平台内置算法"}}`
-        }
-      ]
-    }
+ "details":{"feature":"algorithm/custom","note":"首版仅支持平台内置算法"}}`,
+        },
+      ],
+    },
   ];
-
-  const handleMobileMenuToggle = () => {
-    setIsMobileMenuOpen(!isMobileMenuOpen);
-  };
 
   const handleApiSelection = (apiId: string) => {
     setActiveApiId(apiId);
+    setExampleIndex(0);
   };
 
-  const handleCopyCode = async (code: string, button: HTMLButtonElement) => {
+  const handleCopyCode = async (text: string, key: string) => {
     try {
-      await navigator.clipboard.writeText(code);
-      button.classList.add(styles.copied);
-      button.innerHTML = '<i class="fas fa-check mr-1"></i>已复制';
-      
-      setTimeout(() => {
-        button.classList.remove(styles.copied);
-        button.innerHTML = '<i class="fas fa-copy mr-1"></i>复制';
-      }, 2000);
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey((current) => (current === key ? '' : current)), 2000);
     } catch (err) {
       console.error('复制失败:', err);
     }
   };
 
-  const getApiMethodClass = (method: string) => {
-    switch (method) {
-      case 'GET':
-        return styles.apiMethodGet;
-      case 'POST':
-        return styles.apiMethodPost;
-      case 'PUT':
-        return styles.apiMethodPut;
-      case 'DELETE':
-        return styles.apiMethodDelete;
-      default:
-        return styles.apiMethodPost;
-    }
-  };
+  const activeApi = apiDetails.find((api) => api.id === activeApiId) ?? apiDetails[0];
+  const examples: NonNullable<ApiDetail['codeExamples']> =
+    activeApi.codeExamples && activeApi.codeExamples.length > 0
+      ? activeApi.codeExamples
+      : [{ language: 'HTTP', code: buildHttpExample(activeApi) }];
+  const safeExampleIndex = Math.min(exampleIndex, examples.length - 1);
+  const currentExample = examples[safeExampleIndex];
+  const baseLabel = API_BASE === '' ? '/v1（same-origin 相对路径）' : API_BASE;
+  const exampleKey = activeApi.id + '-' + safeExampleIndex;
 
-  const activeApi = apiDetails.find(api => api.id === activeApiId);
+  const headerFacts: Array<[string, string]> = [
+    ['基地址', baseLabel],
+    ['鉴权', 'X-Api-Key: dgk_… 或 Authorization: Bearer'],
+    ['响应包裹', '{code, message, request_id, data}'],
+    ['版本', 'v1 · 失败 code = HTTP 状态'],
+  ];
 
-  return (
-    <div className={styles.pageWrapper}>
-      {/* 顶部导航栏 */}
-      <header className="fixed top-0 left-0 right-0 bg-white shadow-sm z-50 h-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            {/* Logo */}
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center">
-                    <i className="fas fa-shield-alt text-white text-sm"></i>
-                  </div>
-                  <span className="text-xl font-bold text-text-primary">DeepGuardian</span>
-                </div>
-              </div>
-            </div>
-            
-            {/* 主导航菜单 */}
-            <nav className="hidden md:flex items-center space-x-8">
-              <Link to="/home" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>首页</Link>
-              <Link to="/free-detect" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>免费检测</Link>
-              <Link to="/smart-consult" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>智能咨询</Link>
-              <Link to="/solution" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>解决方案</Link>
-              <Link to="/tech-adv" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>技术优势</Link>
-              <Link to="/pricing" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>定价</Link>
-              <Link to="/api-doc" className="text-primary font-medium border-b-2 border-primary py-1">API文档</Link>
-              <Link to="/about-us" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>关于我们</Link>
-            </nav>
-            
-            {/* 用户操作区 */}
-            <div className="flex items-center space-x-4">
-              <button className="p-2 text-text-secondary hover:text-primary rounded-lg hover:bg-gray-100 transition-colors">
-                <i className="fas fa-search"></i>
+  /* 右栏：示例代码 + 鉴权与限制；xl 以下随正文下沉，避免窄屏三栏 */
+  const rightRail = (
+    <div className="space-y-6">
+      <div className="border" style={cellLine}>
+        <div className="flex items-center justify-between border-b px-4 py-3" style={cellLine}>
+          <span className="dg-label">示例代码 · {currentExample.language}</span>
+          <button
+            type="button"
+            onClick={() => handleCopyCode(currentExample.code, exampleKey)}
+            className="h-6 px-2 text-[11px]"
+            style={{ border: '1px solid var(--dg-line-2)', borderRadius: 'var(--dg-r)', color: 'var(--dg-ink-2)' }}
+          >
+            {copiedKey === exampleKey ? '已复制' : '复制'}
+          </button>
+        </div>
+        {examples.length > 1 ? (
+          <div className="flex flex-wrap gap-1.5 border-b px-4 py-2.5" style={cellLine}>
+            {examples.map((ex, index) => (
+              <button
+                key={ex.language}
+                type="button"
+                onClick={() => setExampleIndex(index)}
+                className="h-6 px-2.5 text-[11px]"
+                style={{
+                  border: '1px solid ' + (index === safeExampleIndex ? 'var(--dg-ink)' : 'var(--dg-line)'),
+                  borderRadius: 'var(--dg-r)',
+                  background: index === safeExampleIndex ? 'var(--dg-ink)' : 'transparent',
+                  color: index === safeExampleIndex ? '#fff' : 'var(--dg-ink-2)',
+                }}
+              >
+                {ex.language}
               </button>
-              <Link to="/login" className={`text-text-secondary hover:text-primary ${styles.navLink}`}>登录</Link>
-              <Link to="/register" className={`${styles.btnPrimary} text-white px-4 py-2 rounded-lg font-medium`}>注册</Link>
-            </div>
-            
-            {/* 移动端菜单按钮 */}
-            <button 
-              onClick={handleMobileMenuToggle}
-              className="md:hidden p-2 text-text-secondary hover:text-primary rounded-lg hover:bg-gray-100"
-            >
-              <i className="fas fa-bars"></i>
-            </button>
+            ))}
           </div>
+        ) : null}
+        <pre
+          className="dg-num max-h-[380px] overflow-auto px-4 py-3 text-[11.5px] leading-[1.7]"
+          style={{ color: 'var(--dg-ink-2)' }}
+        >
+          <code>{currentExample.code}</code>
+        </pre>
+        <div className="border-t px-4 py-2.5" style={cellLine}>
+          <p className="dg-num text-[10px]" style={{ color: 'var(--dg-ink-3)' }}>
+            API_BASE = VITE_API_BASE_URL；构建为 same-origin 时走 /v1 相对路径
+          </p>
         </div>
-      </header>
+      </div>
 
-      {/* 左侧菜单 */}
-      <aside className={`fixed left-0 top-16 bottom-0 w-60 bg-white shadow-sm z-40 transform transition-transform duration-300 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
-        <div className="p-4">
-          <nav className="space-y-2">
-            <Link to="/home" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-home w-5"></i>
-              <span>首页</span>
-            </Link>
-            <Link to="/free-detect" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-search w-5"></i>
-              <span>免费检测</span>
-            </Link>
-            <Link to="/smart-consult" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-comments w-5"></i>
-              <span>智能咨询</span>
-            </Link>
-            <Link to="/enterprise-consult" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-building w-5"></i>
-              <span>企业方案</span>
-            </Link>
-            <Link to="/judicial-detect" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-balance-scale w-5"></i>
-              <span>司法检测</span>
-            </Link>
-            <Link to="/user-center" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-user w-5"></i>
-              <span>个人中心</span>
-            </Link>
-            <Link to="/api-manage" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-code w-5"></i>
-              <span>API管理</span>
-            </Link>
-          </nav>
-        </div>
-      </aside>
-
-      {/* 主内容区 */}
-      <main className="ml-60 mt-16 min-h-screen">
-        {/* 页面头部 */}
-        <section className="bg-white border-b border-border-light py-6">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-3xl font-bold text-text-primary">API文档</h1>
-                <nav className="mt-2">
-                  <ol className="flex items-center space-x-2 text-sm text-text-secondary">
-                    <li><Link to="/home" className="hover:text-primary">首页</Link></li>
-                    <li><i className="fas fa-chevron-right text-xs"></i></li>
-                    <li className="text-text-primary">API文档</li>
-                  </ol>
-                </nav>
-              </div>
-              <div className="flex items-center space-x-4">
-                <Link to="/api-manage" className={`${styles.btnPrimary} text-white px-6 py-2 rounded-lg font-medium`}>
-                  <i className="fas fa-key mr-2"></i>
-                  申请API密钥
-                </Link>
-              </div>
+      <div className="border p-4" style={cellLine}>
+        <div className="dg-label">鉴权与限制</div>
+        <dl className="mt-3">
+          {[
+            ['鉴权头', 'X-Api-Key: dgk_<32 hex>；或 Authorization: Bearer <JWT>（8h）'],
+            ['限流', '每密钥默认 60 次/分（可配）；超限 429 rate_limited'],
+            ['配额', '密钥字段 quota_month；用尽 429 quota_exceeded + Retry-After'],
+            ['上限', '图片 10MB · 音频 50MB · 视频 200MB · 批量 50 个'],
+            ['未实现', '自定义算法 501 · 报告 PDF 501'],
+          ].map(([k, v]) => (
+            <div key={k} className="flex gap-3 border-t py-2 first:border-t-0" style={cellLine}>
+              <dt className="w-[52px] shrink-0 text-[11.5px]" style={{ color: 'var(--dg-ink-3)' }}>{k}</dt>
+              <dd className="text-[11.5px] leading-relaxed" style={{ color: 'var(--dg-ink-2)' }}>{v}</dd>
             </div>
-          </div>
-        </section>
-
-        {/* API概览 */}
-        <section className="py-12 bg-white">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-8">
-              <h2 className="text-2xl font-bold text-text-primary mb-4">API概览</h2>
-              <p className="text-lg text-text-secondary max-w-3xl mx-auto">
-                DeepGuardian 提供媒体真伪检测 API 服务。已实装五个模态：图像（/v1/detect/image、/v1/detect/batch）、深度伪造（/v1/detect/deepfake）、音频（/v1/detect/audio）、视频（/v1/detect/video）、文本（/v1/detect/text）。其中视频/音频/文本/深度伪造为基线算法、阈值未校准（calibrated=false），接口可用但不承诺准确率；自定义算法与 PDF 导出仍为 501。
-              </p>
-            </div>
-            
-            <div className="grid md:grid-cols-3 gap-8">
-              <div className="bg-bg-secondary rounded-xl p-6 text-center">
-                <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center mx-auto mb-4">
-                  <i className="fas fa-bolt text-primary text-xl"></i>
-                </div>
-                <h3 className="font-semibold text-text-primary mb-2">快速响应</h3>
-                <p className="text-sm text-text-secondary">平均响应时间&lt;1秒，支持高并发请求</p>
-              </div>
-              
-              <div className="bg-bg-secondary rounded-xl p-6 text-center">
-                <div className="w-12 h-12 bg-secondary/10 rounded-lg flex items-center justify-center mx-auto mb-4">
-                  <i className="fas fa-shield-alt text-secondary text-xl"></i>
-                </div>
-                <h3 className="font-semibold text-text-primary mb-2">安全可靠</h3>
-                <p className="text-sm text-text-secondary">HTTPS加密传输，数据隐私保护</p>
-              </div>
-              
-              <div className="bg-bg-secondary rounded-xl p-6 text-center">
-                <div className="w-12 h-12 bg-tertiary/10 rounded-lg flex items-center justify-center mx-auto mb-4">
-                  <i className="fas fa-code-branch text-tertiary text-xl"></i>
-                </div>
-                <h3 className="font-semibold text-text-primary mb-2">多语言支持</h3>
-                <p className="text-sm text-text-secondary">Python、Java、JavaScript等多种语言示例</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* API接口列表和详情 */}
-        <section className="py-12 bg-bg-primary">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid lg:grid-cols-4 gap-8">
-              {/* API接口列表 */}
-              <div className="lg:col-span-1">
-                <div className="bg-white rounded-xl shadow-card p-6 sticky top-24">
-                  <h3 className="text-lg font-semibold text-text-primary mb-4">API接口</h3>
-                  <nav className="space-y-2">
-                    {apiDetails.map((api) => (
-                      <button
-                        key={api.id}
-                        onClick={() => handleApiSelection(api.id)}
-                        className={`${styles.sidebarItem} w-full text-left px-4 py-3 rounded-lg ${activeApiId === api.id ? styles.active : ''}`}
-                      >
-                        <i className={`${getApiIcon(api.id)} mr-3`}></i>
-                        {api.title}
-                        {api.statusBadge && (
-                          <span className="ml-2 text-xs text-warning">（{api.statusBadge}）</span>
-                        )}
-                      </button>
-                    ))}
-                  </nav>
-                </div>
-              </div>
-
-              {/* API接口详情 */}
-              <div className="lg:col-span-3">
-                {activeApi && (
-                  <div className="bg-white rounded-xl shadow-card p-8 mb-8">
-                    <div className="flex items-center justify-between mb-6">
-                      <div>
-                        <h2 className="text-2xl font-bold text-text-primary">{activeApi.title}</h2>
-                        <p className="text-text-secondary mt-1">{activeApi.description}</p>
-                      </div>
-                      <div className="flex items-center">
-                        <span className={`${getApiMethodClass(activeApi.method)} px-4 py-2 rounded-lg text-sm font-medium`}>
-                          {activeApi.method}
-                        </span>
-                        {activeApi.statusBadge && (
-                          <span className="ml-2 px-3 py-2 rounded-lg text-sm font-medium bg-warning/10 text-warning">
-                            {activeApi.statusBadge}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    
-                    <div className="mb-6">
-                      <h3 className="text-lg font-semibold text-text-primary mb-3">接口地址</h3>
-                      <div className="bg-bg-secondary rounded-lg p-4">
-                        <code className="text-primary font-mono">{activeApi.url}</code>
-                      </div>
-                    </div>
-
-                    <div className="mb-6">
-                      <h3 className="text-lg font-semibold text-text-primary mb-3">请求参数</h3>
-                      <div className="overflow-x-auto">
-                        <table className={`${styles.paramTable} w-full`}>
-                          <thead>
-                            <tr>
-                              <th>参数名</th>
-                              <th>类型</th>
-                              <th>是否必填</th>
-                              <th>描述</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {activeApi.requestParams.map((param, index) => (
-                              <tr key={index}>
-                                <td>{param.name}</td>
-                                <td>{param.type}</td>
-                                <td>{param.required ? '是' : '否'}</td>
-                                <td>{param.description}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-
-                    {activeApi.responseFields && (
-                      <div className="mb-6">
-                        <h3 className="text-lg font-semibold text-text-primary mb-3">响应格式</h3>
-                        <div className="overflow-x-auto">
-                          <table className={`${styles.paramTable} w-full`}>
-                            <thead>
-                              <tr>
-                                <th>字段名</th>
-                                <th>类型</th>
-                                <th>描述</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {activeApi.responseFields.map((field, index) => (
-                                <tr key={index}>
-                                  <td>{field.name}</td>
-                                  <td>{field.type}</td>
-                                  <td>{field.description}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    )}
-
-                    {activeApi.codeExamples && (
-                      <div className="mb-6">
-                        <h3 className="text-lg font-semibold text-text-primary mb-3">调用示例</h3>
-                        <div className="space-y-4">
-                          {activeApi.codeExamples.map((example, index) => (
-                            <div key={index}>
-                              <h4 className="font-medium text-text-primary mb-2">{example.language}</h4>
-                              <div className="relative">
-                                <button 
-                                  className={styles.copyButton}
-                                  onClick={(e) => handleCopyCode(example.code, e.currentTarget)}
-                                >
-                                  <i className="fas fa-copy mr-1"></i>复制
-                                </button>
-                                <pre className={styles.codeBlock}>
-                                  <code>{example.code}</code>
-                                </pre>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 常见问题 */}
-        <section className="py-12 bg-white">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-8">
-              <h2 className="text-2xl font-bold text-text-primary mb-4">常见问题</h2>
-              <p className="text-lg text-text-secondary">API集成过程中可能遇到的问题及解决方案</p>
-            </div>
-            
-            <div className="space-y-6">
-              <div className="bg-bg-secondary rounded-xl p-6">
-                <h3 className="font-semibold text-text-primary mb-3">如何获取API密钥？</h3>
-                <p className="text-text-secondary">注册DeepGuardian账号后，在个人中心的API管理页面可以生成API密钥。企业用户可以联系客服获取更高权限的API密钥。</p>
-              </div>
-              
-              <div className="bg-bg-secondary rounded-xl p-6">
-                <h3 className="font-semibold text-text-primary mb-3">API调用有什么限制？</h3>
-                <p className="text-text-secondary">调用配额由 API 密钥的 quota_month 决定（超限返回 429 quota_exceeded）。文件大小上限：图片 10MB、音频 50MB、视频 200MB；以接口返回为准。</p>
-              </div>
-              
-              <div className="bg-bg-secondary rounded-xl p-6">
-                <h3 className="font-semibold text-text-primary mb-3">如何处理API调用失败？</h3>
-                <p className="text-text-secondary">API调用失败时会返回相应的错误码和错误信息。常见原因包括：API密钥无效、文件格式不支持、文件大小超限等。请根据错误信息进行排查。</p>
-              </div>
-              
-              <div className="bg-bg-secondary rounded-xl p-6">
-                <h3 className="font-semibold text-text-primary mb-3">是否支持HTTPS？</h3>
-                <p className="text-text-secondary">是的，DeepGuardian所有API接口都支持HTTPS加密传输，确保数据传输的安全性。</p>
-              </div>
-              
-              <div className="bg-bg-secondary rounded-xl p-6">
-                <h3 className="font-semibold text-text-primary mb-3">如何查看API调用统计？</h3>
-                <p className="text-text-secondary">在API管理后台可以查看详细的API调用统计，包括调用量、成功率、错误率等数据。</p>
-              </div>
-            </div>
-            <p className="text-center text-sm text-text-secondary mt-8">
-              体积上限（图片 10MB / 音频 50MB / 视频 200MB）与批量上限（50 个文件）为文档口径，
-              实际以接口返回的错误码（413 image_too_large / payload_too_large、422 batch_too_large）为准。
-            </p>
-          </div>
-        </section>
-      </main>
+          ))}
+        </dl>
+      </div>
     </div>
   );
-};
 
-const getApiIcon = (apiId: string): string => {
-  const iconMap: { [key: string]: string } = {
-    'image-detect': 'fas fa-image',
-    'audio-detect': 'fas fa-microphone',
-    'video-detect': 'fas fa-video',
-    'text-detect': 'fas fa-file-alt',
-    'batch-detect': 'fas fa-layer-group',
-    'report-get': 'fas fa-download',
-    'custom-algorithm': 'fas fa-cogs'
-  };
-  return iconMap[apiId] || 'fas fa-code';
-};
+  return (
+    <PublicShell>
+      {/* 文档头 */}
+      <section className="border-b" style={cellLine}>
+        <div className="dg-wrap py-14">
+          <p className="dg-label">API 文档 / API DOCS · v1</p>
+          <h1 className="dg-display mt-5 text-[42px] leading-[1.12]" style={{ maxWidth: 820 }}>
+            五模态接口，
+            <br />
+            <em>一套判定契约</em>
+          </h1>
+          <p className="dg-lede mt-6 max-w-[680px]">
+            已实装五个模态：图像、视频、音频、文本、深度伪造。图像之外的四个模态为基线算法、阈值未校准
+            （calibrated=false），接口可用但不承诺准确率；自定义算法与报告 PDF 导出未实现，返回 501。
+          </p>
 
-export default ApiDocPage;
+          <div className="mt-10 grid grid-cols-1 gap-px border-y sm:grid-cols-2 lg:grid-cols-4" style={{ background: 'var(--dg-line)' }}>
+            {headerFacts.map(([k, v]) => (
+              <div key={k} className="px-5 py-4" style={{ background: 'var(--dg-paper)' }}>
+                <div className="dg-label">{k}</div>
+                <div className="dg-num mt-1.5 break-all text-[11.5px] leading-relaxed" style={{ color: 'var(--dg-ink)' }}>{v}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
+      {/* 三栏文档 */}
+      <div className="dg-wrap py-12">
+        {/* 窄屏：接口横向导航 */}
+        <div className="mb-6 flex gap-1.5 overflow-x-auto pb-2 lg:hidden">
+          {apiDetails.map((api) => {
+            const on = api.id === activeApiId;
+            return (
+              <button
+                key={api.id}
+                type="button"
+                onClick={() => handleApiSelection(api.id)}
+                className="shrink-0 whitespace-nowrap px-3 py-1.5 text-[12px]"
+                style={{
+                  border: '1px solid ' + (on ? 'var(--dg-ink)' : 'var(--dg-line)'),
+                  borderRadius: 'var(--dg-r)',
+                  background: on ? 'var(--dg-ink)' : 'transparent',
+                  color: on ? '#fff' : 'var(--dg-ink-2)',
+                }}
+              >
+                {api.title}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid gap-8 lg:grid-cols-[184px_minmax(0,1fr)] xl:grid-cols-[184px_minmax(0,1fr)_300px]">
+          {/* 左：接口导航 */}
+          <aside className="hidden self-start lg:sticky lg:block" style={{ top: 'calc(var(--dg-nav-h) + 28px)' }}>
+            <div className="border-l" style={{ borderColor: 'var(--dg-line)' }}>
+              {NAV_GROUPS.map((group) => (
+                <div key={group.label} className="mb-5">
+                  <div className="dg-label mb-2 pl-3">{group.label}</div>
+                  {group.ids.map((id) => {
+                    const api = apiDetails.find((item) => item.id === id);
+                    if (!api) return null;
+                    const on = api.id === activeApiId;
+                    return (
+                      <button
+                        key={api.id}
+                        type="button"
+                        aria-current={on ? 'true' : undefined}
+                        onClick={() => handleApiSelection(api.id)}
+                        className="-ml-px flex w-full items-baseline justify-between gap-2 border-l-2 py-1.5 pl-3 pr-2 text-left text-[12.5px]"
+                        style={{
+                          borderColor: on ? 'var(--dg-ink)' : 'transparent',
+                          color: on ? 'var(--dg-ink)' : 'var(--dg-ink-2)',
+                          fontWeight: on ? 600 : 400,
+                        }}
+                      >
+                        <span>{api.title}</span>
+                        {api.statusBadge ? (
+                          <span className="dg-num text-[9.5px]" style={{ color: 'var(--dg-ink-3)' }}>501</span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+            <div className="mt-6 border-t pt-4" style={cellLine}>
+              <Btn to="/api-manage" variant="ghost" size="sm">签发密钥</Btn>
+            </div>
+          </aside>
+
+          {/* 中：正文 */}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h2 className="dg-h2 text-[26px] leading-tight">{activeApi.title}</h2>
+              {activeApi.statusBadge ? <Pill tone="muted">{activeApi.statusBadge}</Pill> : null}
+            </div>
+            <p className="dg-body mt-2 max-w-[720px]">{activeApi.description}</p>
+
+            {/* 方法与路径 */}
+            <div className="mt-6 border" style={deskLine}>
+              <div className="flex items-center gap-3 px-4 py-3">
+                <span
+                  className="dg-num inline-flex h-6 shrink-0 items-center px-2 text-[11px]"
+                  style={{ border: '1px solid var(--dg-line-2)', borderRadius: 'var(--dg-r)', color: 'var(--dg-ink)' }}
+                >
+                  {activeApi.method}
+                </span>
+                <code className="dg-num min-w-0 flex-1 truncate text-[12px]" style={{ color: 'var(--dg-ink)' }} title={activeApi.url}>
+                  {activeApi.url}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => handleCopyCode(activeApi.url, 'url')}
+                  className="h-6 shrink-0 px-2 text-[11px]"
+                  style={{ border: '1px solid var(--dg-line-2)', borderRadius: 'var(--dg-r)', color: 'var(--dg-ink-2)' }}
+                >
+                  {copiedKey === 'url' ? '已复制' : '复制地址'}
+                </button>
+              </div>
+            </div>
+
+            {/* 请求参数 */}
+            <section className="mt-8">
+              <div className="dg-label mb-2.5">请求参数 · REQUEST</div>
+              <div className="overflow-x-auto border" style={cellLine}>
+                <table className="dg-table">
+                  <thead>
+                    <tr>
+                      <th>参数名</th>
+                      <th>类型</th>
+                      <th>必填</th>
+                      <th>说明</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activeApi.requestParams.map((param) => (
+                      <tr key={param.name + param.type}>
+                        <td className="dg-num whitespace-nowrap text-[12px]">{param.name}</td>
+                        <td className="dg-num whitespace-nowrap text-[11.5px]" style={{ color: 'var(--dg-ink-3)' }}>{param.type}</td>
+                        <td className="whitespace-nowrap text-[12px]" style={{ color: param.required ? 'var(--dg-ink)' : 'var(--dg-ink-3)' }}>
+                          {param.required ? '是' : '否'}
+                        </td>
+                        <td style={{ color: 'var(--dg-ink-2)' }}>{param.description}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            {/* 响应字段 */}
+            <section className="mt-8">
+              <div className="dg-label mb-2.5">响应字段 · RESPONSE</div>
+              {activeApi.responseFields ? (
+                <div className="overflow-x-auto border" style={cellLine}>
+                  <table className="dg-table">
+                    <thead>
+                      <tr>
+                        <th>字段</th>
+                        <th>类型</th>
+                        <th>说明</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {activeApi.responseFields.map((field) => (
+                        <tr key={field.name}>
+                          <td className="dg-num whitespace-nowrap text-[12px]">{field.name}</td>
+                          <td className="dg-num whitespace-nowrap text-[11.5px]" style={{ color: 'var(--dg-ink-3)' }}>{field.type}</td>
+                          <td style={{ color: 'var(--dg-ink-2)' }}>{field.description}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="border-l-2 px-4 py-2" style={{ borderColor: 'var(--dg-line-2)' }}>
+                  <p className="text-[12.5px]" style={{ color: 'var(--dg-ink-2)' }}>
+                    本接口沿用统一包裹，data 段与图像检测同构（task_id / verdict / confidence / metrics / evidence / rationale）；
+                    逐字段定义见下方统一响应与「报告获取 API」。
+                  </p>
+                </div>
+              )}
+            </section>
+
+            {activeApi.statusBadge ? (
+              <div className="mt-6 border-l-2 px-4 py-2" style={{ borderColor: 'var(--dg-line-2)' }}>
+                <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--dg-ink-2)' }}>
+                  未实现 · 501：请求返回 code=501、message=not_implemented，details 注明 feature 与原因；
+                  页面按契约展示，不提供可用性承诺。
+                </p>
+              </div>
+            ) : null}
+
+            {/* 窄屏：示例下沉 */}
+            <div className="mt-8 xl:hidden">{rightRail}</div>
+          </div>
+
+          {/* 右：示例代码 */}
+          <aside className="hidden self-start xl:block">{rightRail}</aside>
+        </div>
+      </div>
+
+      {/* 统一响应与错误码 */}
+      <Section tone="surface">
+        <SectionHead
+          index="契约 / CONTRACT"
+          title="统一包裹 + 十五个错误码"
+          lead="成功与失败共用同一包裹；code 为 0 表示成功，失败时 code 等于 HTTP 状态，message 取固定的符号名。"
+        />
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+          <div className="space-y-4">
+            {[
+              ['成功', '{"code":0,"message":"ok","request_id":"9f1c…","data":{ … }}'],
+              ['失败', '{"code":413,"message":"image_too_large","request_id":"9f1c…",\n "data":null,"details":{"limit_bytes":10485760}}'],
+            ].map(([label, code]) => (
+              <div key={label} className="border" style={cellLine}>
+                <div className="border-b px-4 py-2.5" style={cellLine}>
+                  <span className="dg-label">{label} · HTTP 包裹</span>
+                </div>
+                <pre className="dg-num overflow-x-auto px-4 py-3 text-[11.5px] leading-[1.7]" style={{ color: 'var(--dg-ink-2)' }}>
+                  <code>{code}</code>
+                </pre>
+              </div>
+            ))}
+            <p className="dg-small">
+              每个请求与响应都带 X-Request-Id；排障时以 request_id 对齐网关与推理日志，不靠时间戳猜测。
+            </p>
+          </div>
+
+          <div className="overflow-x-auto border" style={cellLine}>
+            <table className="dg-table">
+              <thead>
+                <tr>
+                  <th>HTTP</th>
+                  <th>message</th>
+                  <th>触发</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ERRORS.map(([http, message, trigger]) => (
+                  <tr key={message}>
+                    <td className="dg-num whitespace-nowrap text-[12px]">{http}</td>
+                    <td className="dg-num whitespace-nowrap text-[12px]">{message}</td>
+                    <td style={{ color: 'var(--dg-ink-2)' }}>{trigger}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </Section>
+
+      {/* 常见问题 */}
+      <Section>
+        <SectionHead
+          index="接入 / FAQ"
+          title="集成时最常问的四件事"
+          lead="答案与代码同源：不写文档里不存在的能力，未实现的部分直接标 501。"
+        />
+        <div className="grid gap-px md:grid-cols-2" style={{ background: 'var(--dg-line)' }}>
+          {[
+            ['如何获取密钥？', '登录后在 API 管理页签发（POST /v1/keys，admin 角色）。默认额度 quota_month=10000；密钥明文仅创建时返回一次，服务端只存 sha256。'],
+            ['调用有什么限制？', '配额由密钥的 quota_month 决定，用尽返回 429 quota_exceeded；每密钥默认 60 次/分，超限 429 rate_limited。文件大小上限以接口返回为准（413 / 422）。'],
+            ['调用失败怎么排查？', '先看包裹里的 code 与 message（见上表），再用 request_id 对齐服务端日志；401 是身份问题，403 是角色或归属问题，422 是材料本身无法解码。'],
+            ['调用量与日志在哪看？', 'API 管理页读取 GET /v1/stats?range=30d 与 GET /v1/logs（admin）；统计只含 status=done / failed 的完成样本。'],
+          ].map(([q, a]) => (
+            <div key={q} className="p-6" style={{ background: 'var(--dg-surface)' }}>
+              <h3 className="text-[14px] font-medium">{q}</h3>
+              <p className="dg-small mt-2 max-w-[520px]">{a}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-8 border-t pt-6" style={cellLine}>
+          <Honesty>
+            视频 / 音频 / 文本 / 深度伪造为基线实现，阈值未完成生产标定（calibrated=false），跨模态精度不作承诺；
+            自定义算法与报告 PDF 导出未实现 · 501。本页示例为接口契约示例，调用结果以实际响应为准。
+          </Honesty>
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+          <p className="dg-small">需要签发密钥或核对调用量，进入取证台的 API 管理页。</p>
+          <Btn to="/api-manage">打开 API 管理</Btn>
+        </div>
+      </Section>
+    </PublicShell>
+  );
+}

@@ -1,8 +1,22 @@
-
 @import './design/tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@font-face {
+  font-family: 'DG Sans';
+  src: url('./assets/fonts/dgsans.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DG Serif';
+  src: url('./assets/fonts/dgserif.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
 
 @layer base {
   html { -webkit-text-size-adjust: 100%; }

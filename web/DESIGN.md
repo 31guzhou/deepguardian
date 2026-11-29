@@ -58,13 +58,13 @@
 |---|---|---|
 | p-home | PublicShell | ✅ 已重设计（2026-11-30） |
 | p-tech_adv | PublicShell | ✅ 已重设计（2026-11-30） |
-| p-free_detect | PublicShell | ✅ 已换壳（2026-11-30）；上传/结果区内部细节待精修 |
-| p-judicial_detect | DeskShell | ⬜ 待迁移 |
+| p-free_detect | PublicShell | ✅ 已重做（含上传区/结果区/历史表配色统一） |
+| p-judicial_detect | DeskShell | ✅ 已重做 |
 | p-report_detail | PublicShell（打印友好） | ✅ 已重做（含证据查看器、B10 回退读取） |
-| p-api_doc | PublicShell | ⬜ 待迁移（三栏文档版式） |
-| p-api_manage | DeskShell | ⬜ 待迁移（接 listKeys/getStats/logs，去静态表） |
+| p-api_doc | PublicShell | ✅ 已重做（三栏文档） |
+| p-api_manage | DeskShell | ✅ 已重做（接 listKeys/getStats/logs） |
 | p-user_center | DeskShell | ✅ 已重做 |
-| p-objection_handle | DeskShell | ⬜ 待迁移 |
+| p-objection_handle | DeskShell | ✅ 已重做 |
 | p-login / p-register / p-forgot_password | 左右分栏 | ✅ 已重做 |
 | p-solution / p-pricing / p-enterprise_consult / p-about_us / p-smart_consult | PublicShell | ✅ 已重做（营销数字带口径） |
 
@@ -78,7 +78,7 @@
 
 ## 8. 未完成（如实记录）
 
-- **思源子集未接入**：当前回退系统字体；离线部署需自托管 woff2 子集（常用字 + 术语表，2 字重 ≈ 300–500KB）
+- ✅ **思源子集已接入**：src/assets/fonts/dgsans.woff2（308KB）+ dgserif.woff2（401KB），按源码用字 1076 字 + 基础符号裁剪，@font-face 注册为 DG Sans / DG Serif，离线可用
 - **B6 CRAF 证据图谱**：技术页有示意 SVG，报告页未接真实 evidence_graph
-- **大屏演示模式**、A4 报告打印版式、视觉回归基线脚本未做
-- 其余 15 页仍是旧版：styles.module.css + FA 图标 + 圆角阴影卡片
+- **大屏演示模式**、视觉回归基线脚本未做；A4 打印版式已有 @media print 基础规则（页眉/页脚待补）
+- 17 页已全部迁入新设计语言（2026-11-30 收口）；个别页内部仍有少量旧间距待逐像素调

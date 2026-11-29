@@ -391,8 +391,11 @@ const FreeDetectorPage: React.FC = () => {
                   />
                   {!imageFile ? (
                     <div className="space-y-4">
-                      <div className="w-16 h-16 bg-[#14181d]/[0.06] rounded-full flex items-center justify-center mx-auto">
-                        <i className="fas fa-cloud-upload-alt text-[#14181d] text-2xl"></i>
+                      <div className="mx-auto flex h-14 w-14 items-center justify-center border" style={{ borderColor: 'var(--dg-line-2)' }}>
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+                          <path d="M12 16V4M7 9l5-5 5 5" />
+                          <path d="M4 20h16" />
+                        </svg>
                       </div>
                       <div>
                         <p className="text-lg font-medium text-[#14181d] mb-2">拖拽图片到此处或点击上传</p>
@@ -432,7 +435,7 @@ const FreeDetectorPage: React.FC = () => {
                     disabled={!imageFile || isDetecting}
                     className="dg-btn dg-btn--primary"
                   >
-                    <i className="fas fa-search mr-2"></i>开始检测
+                    开始检测
                   </button>
                 </div>
               </div>
@@ -458,8 +461,7 @@ const FreeDetectorPage: React.FC = () => {
                   {!deepfakeFile ? (
                     <div className="space-y-4">
                       <div className="w-16 h-16 bg-[#14181d]/10 rounded-full flex items-center justify-center mx-auto">
-                        <i className="fas fa-user-shield text-primary text-2xl"></i>
-                      </div>
+                        </div>
                       <div>
                         <p className="text-lg font-medium text-[#14181d] mb-2">拖拽人脸图片到此处或点击上传</p>
                         <p className="text-sm text-[#6d757e]">支持 JPG、PNG、WEBP，最大 10MB</p>
@@ -480,7 +482,7 @@ const FreeDetectorPage: React.FC = () => {
                       />
                       <div className="mt-4">
                         <p className="text-sm text-[#6d757e]">{deepfakeFile.name}</p>
-                        <button onClick={handleRemoveDeepfake} className="text-danger hover:underline mt-2">
+                        <button onClick={handleRemoveDeepfake} className="text-[#ad3529] hover:underline mt-2">
                           移除图片
                         </button>
                       </div>
@@ -494,7 +496,7 @@ const FreeDetectorPage: React.FC = () => {
                     disabled={!deepfakeFile || isDetecting}
                     className="dg-btn dg-btn--primary"
                   >
-                    <i className="fas fa-search mr-2"></i>开始检测
+                    开始检测
                   </button>
                 </div>
               </div>
@@ -519,9 +521,8 @@ const FreeDetectorPage: React.FC = () => {
                   />
                   {!audioFile ? (
                     <div className="space-y-4">
-                      <div className="w-16 h-16 bg-secondary/10 rounded-full flex items-center justify-center mx-auto">
-                        <i className="fas fa-microphone text-secondary text-2xl"></i>
-                      </div>
+                      <div className="w-16 h-16 bg-[#14181d]/10 rounded-full flex items-center justify-center mx-auto">
+                        </div>
                       <div>
                         <p className="text-lg font-medium text-[#14181d] mb-2">拖拽音频到此处或点击上传</p>
                         <p className="text-sm text-[#6d757e]">仅 WAV PCM，最大 50MB</p>
@@ -537,9 +538,8 @@ const FreeDetectorPage: React.FC = () => {
                     <div>
                       <div className="bg-[#ece8e1] rounded-lg p-4 max-w-md mx-auto">
                         <div className="flex items-center space-x-4">
-                          <div className="w-12 h-12 bg-secondary/10 rounded-lg flex items-center justify-center">
-                            <i className="fas fa-music text-secondary"></i>
-                          </div>
+                          <div className="w-12 h-12 bg-[#14181d]/10 rounded-lg flex items-center justify-center">
+                            </div>
                           <div className="flex-1 text-left">
                             <p className="font-medium text-[#14181d]">{audioFile.name}</p>
                             <p className="text-sm text-[#6d757e]">{formatFileSize(audioFile.size)}</p>
@@ -549,7 +549,7 @@ const FreeDetectorPage: React.FC = () => {
                       <div className="mt-4">
                         <button 
                           onClick={handleRemoveAudio}
-                          className="text-danger hover:underline"
+                          className="text-[#ad3529] hover:underline"
                         >
                           移除音频
                         </button>
@@ -565,7 +565,7 @@ const FreeDetectorPage: React.FC = () => {
                     disabled={!audioFile || isDetecting}
                     className="dg-btn dg-btn--ghost"
                   >
-                    <i className="fas fa-search mr-2"></i>开始检测
+                    开始检测
                   </button>
                 </div>
               </div>
@@ -590,8 +590,11 @@ const FreeDetectorPage: React.FC = () => {
                   />
                   {!videoFile ? (
                     <div className="space-y-4">
-                      <div className="w-16 h-16 bg-tertiary/10 rounded-full flex items-center justify-center mx-auto">
-                        <i className="fas fa-video text-tertiary text-2xl"></i>
+                      <div className="mx-auto flex h-14 w-14 items-center justify-center border" style={{ borderColor: 'var(--dg-line-2)' }}>
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+                          <path d="M12 16V4M7 9l5-5 5 5" />
+                          <path d="M4 20h16" />
+                        </svg>
                       </div>
                       <div>
                         <p className="text-lg font-medium text-[#14181d] mb-2">拖拽视频到此处或点击上传</p>
@@ -599,7 +602,7 @@ const FreeDetectorPage: React.FC = () => {
                       </div>
                       <button 
                         onClick={() => videoInputRef.current?.click()}
-                        className="bg-[#ece8e1]"
+                        className="dg-btn dg-btn--ghost"
                       >
                         选择视频文件
                       </button>
@@ -617,7 +620,7 @@ const FreeDetectorPage: React.FC = () => {
                         <p className="text-sm text-[#6d757e]">{videoFile.name}</p>
                         <button 
                           onClick={handleRemoveVideo}
-                          className="text-danger hover:underline mt-2"
+                          className="text-[#ad3529] hover:underline mt-2"
                         >
                           移除视频
                         </button>
@@ -631,9 +634,9 @@ const FreeDetectorPage: React.FC = () => {
                   <button 
                     onClick={handleStartDetection}
                     disabled={!videoFile || isDetecting}
-                    className="bg-[#ece8e1]"
+                    className="dg-btn dg-btn--ghost"
                   >
-                    <i className="fas fa-search mr-2"></i>开始检测
+                    开始检测
                   </button>
                 </div>
               </div>
@@ -655,7 +658,7 @@ const FreeDetectorPage: React.FC = () => {
                     rows={8}
                     value={textContent}
                     onChange={handleTextChange}
-                    className="w-full px-4 py-3 border border-[#ddd8d0] rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent resize-none" 
+                    className="w-full px-4 py-3 border border-[#ddd8d0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#14181d] focus:border-transparent resize-none" 
                     placeholder="在此输入文本内容..."
                   />
                   <div className="flex justify-between items-center mt-2">
@@ -669,9 +672,9 @@ const FreeDetectorPage: React.FC = () => {
                   <button 
                     onClick={handleStartDetection}
                     disabled={!textContent || isDetecting}
-                    className="bg-[#ece8e1]"
+                    className="dg-btn dg-btn--ghost"
                   >
-                    <i className="fas fa-search mr-2"></i>开始检测
+                    开始检测
                   </button>
                 </div>
               </div>
@@ -694,8 +697,11 @@ const FreeDetectorPage: React.FC = () => {
                   />
                   {!algorithmFile ? (
                     <div className="space-y-4">
-                      <div className="w-16 h-16 bg-tertiary/10 rounded-full flex items-center justify-center mx-auto">
-                        <i className="fas fa-code text-tertiary text-2xl"></i>
+                      <div className="mx-auto flex h-14 w-14 items-center justify-center border" style={{ borderColor: 'var(--dg-line-2)' }}>
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+                          <path d="M12 16V4M7 9l5-5 5 5" />
+                          <path d="M4 20h16" />
+                        </svg>
                       </div>
                       <div>
                         <p className="text-lg font-medium text-[#14181d] mb-2">上传您的自定义算法</p>
@@ -703,18 +709,17 @@ const FreeDetectorPage: React.FC = () => {
                       </div>
                       <button 
                         onClick={() => algorithmInputRef.current?.click()}
-                        className="bg-[#ece8e1]"
+                        className="dg-btn dg-btn--ghost"
                       >
                         选择算法文件
                       </button>
                     </div>
                   ) : (
                     <div>
-                      <div className="bg-bg-secondary rounded-lg p-4 max-w-md mx-auto">
+                      <div className="bg-[#ece8e1] rounded-lg p-4 max-w-md mx-auto">
                         <div className="flex items-center space-x-4">
-                          <div className="w-12 h-12 bg-tertiary/10 rounded-lg flex items-center justify-center">
-                            <i className="fas fa-file-code text-tertiary"></i>
-                          </div>
+                          <div className="w-12 h-12 bg-[#14181d]/[0.06] rounded-lg flex items-center justify-center">
+                            </div>
                           <div className="flex-1 text-left">
                             <p className="font-medium text-[#14181d]">{algorithmFile.name}</p>
                             <p className="text-sm text-[#6d757e]">{formatFileSize(algorithmFile.size)}</p>
@@ -724,7 +729,7 @@ const FreeDetectorPage: React.FC = () => {
                       <div className="mt-4">
                         <button 
                           onClick={handleRemoveAlgorithm}
-                          className="text-danger hover:underline"
+                          className="text-[#ad3529] hover:underline"
                         >
                           移除算法
                         </button>
@@ -745,7 +750,7 @@ const FreeDetectorPage: React.FC = () => {
                           id="algorithm-name"
                           value={algorithmName}
                           onChange={(e) => setAlgorithmName(e.target.value)}
-                          className="w-full px-4 py-2 border border-border-light rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" 
+                          className="w-full px-4 py-2 border border-[#ddd8d0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#14181d] focus:border-transparent" 
                           placeholder="请输入算法名称"
                         />
                       </div>
@@ -756,7 +761,7 @@ const FreeDetectorPage: React.FC = () => {
                           rows={3}
                           value={algorithmDescription}
                           onChange={(e) => setAlgorithmDescription(e.target.value)}
-                          className="w-full px-4 py-2 border border-border-light rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" 
+                          className="w-full px-4 py-2 border border-[#ddd8d0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#14181d] focus:border-transparent" 
                           placeholder="请简要描述算法功能和用途"
                         />
                       </div>
@@ -766,7 +771,7 @@ const FreeDetectorPage: React.FC = () => {
                           id="algorithm-type"
                           value={algorithmType}
                           onChange={(e) => setAlgorithmType(e.target.value)}
-                          className="w-full px-4 py-2 border border-border-light rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+                          className="w-full px-4 py-2 border border-[#ddd8d0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#14181d] focus:border-transparent"
                         >
                           <option value="image">图像检测</option>
                           <option value="audio">音频检测</option>
@@ -783,26 +788,23 @@ const FreeDetectorPage: React.FC = () => {
                   <button 
                     onClick={handleIntegrateAlgorithm}
                     disabled={!algorithmFile || !algorithmName.trim()}
-                    className="bg-[#ece8e1]"
+                    className="dg-btn dg-btn--ghost"
                   >
-                    <i className="fas fa-plug mr-2"></i>集成算法
+                    集成算法
                   </button>
                 </div>
                 
                 {/* 集成说明 */}
-                <div className="mt-8 bg-bg-secondary rounded-lg p-6">
+                <div className="mt-8 bg-[#ece8e1] rounded-lg p-6">
                   <h4 className="font-medium text-[#14181d] mb-3">集成说明</h4>
                   <ul className="text-[#6d757e] space-y-2">
                     <li className="flex items-start">
-                      <i className="fas fa-check-circle text-[#1d6152] mt-1 mr-2"></i>
-                      <span>Python算法需实现标准接口，详情请参考<Link to="/api-doc" className="text-primary hover:underline">API文档</Link></span>
+                      <span>Python算法需实现标准接口，详情请参考<Link to="/api-doc" className="text-[#14181d] hover:underline">API文档</Link></span>
                     </li>
                     <li className="flex items-start">
-                      <i className="fas fa-check-circle text-success mt-1 mr-2"></i>
                       <span>算法集成后，您可以在检测任务中选择使用自定义算法</span>
                     </li>
                     <li className="flex items-start">
-                      <i className="fas fa-check-circle text-success mt-1 mr-2"></i>
                       <span>企业用户可联系技术支持获取更多集成帮助</span>
                     </li>
                   </ul>
@@ -813,9 +815,9 @@ const FreeDetectorPage: React.FC = () => {
 
           {/* 检测失败：只显示错误卡片，不显示真假结论 */}
           {detectError && (
-            <div className="mt-6 bg-danger/5 border border-danger/20 rounded-[2px] p-6">
-              <h3 className="font-semibold text-danger mb-2">
-                <i className="fas fa-exclamation-triangle mr-2"></i>检测未完成
+            <div className="mt-6 bg-[#f8ebe8] border border-[#e6ccc6] rounded-[2px] p-6">
+              <h3 className="font-semibold text-[#ad3529] mb-2">
+                检测未完成
               </h3>
               <p className="text-sm text-[#6d757e]">{detectError}</p>
             </div>
@@ -829,16 +831,15 @@ const FreeDetectorPage: React.FC = () => {
                   <h3 className="text-xl font-bold text-[#14181d]">检测结果</h3>
                   <button 
                     onClick={() => setShowDetectionResult(false)}
-                    className="text-[#6d757e] hover:text-danger transition-colors"
+                    className="text-[#6d757e] text-[#14181d]:text-[#ad3529] transition-colors"
                   >
-                    <i className="fas fa-times"></i>
-                  </button>
+                    </button>
                 </div>
                 
                 <div className={`${styles.resultCard} rounded-[2px] p-6 mb-6`}>
                   <div className="flex items-center space-x-4 mb-4">
                     <div className={`w-16 h-16 ${isReal ? 'bg-[#e9f2ef]' : 'bg-[#f8ebe8]'} rounded-full flex items-center justify-center`}>
-                      <i className={`fas ${isReal ? 'fa-check text-success' : 'fa-exclamation-triangle text-danger'} text-2xl`}></i>
+                      <i className={`fas ${isReal ? 'fa-check text-[#1d6152]' : 'fa-exclamation-triangle text-[#ad3529]'} text-2xl`}></i>
                     </div>
                     <div>
                       <h4 className="text-xl font-bold text-[#14181d]">
@@ -860,22 +861,22 @@ const FreeDetectorPage: React.FC = () => {
                   
                   <div className="grid md:grid-cols-3 gap-6 mb-6">
                     <div className="text-center">
-                      <div className={`text-3xl font-bold ${isReal ? 'text-success' : 'text-danger'} mb-1`}>
+                      <div className={`text-3xl font-bold ${isReal ? 'text-[#1d6152]' : 'text-[#ad3529]'} mb-1`}>
                         {confidenceText}
                       </div>
                       <div className="text-sm text-[#6d757e]">置信度{calibrated ? '' : '（未校准）'}</div>
                     </div>
                     <div className="text-center">
-                      <div className="text-3xl font-bold text-primary mb-1">{timeText}</div>
+                      <div className="text-3xl font-bold text-[#14181d] mb-1">{timeText}</div>
                       <div className="text-sm text-[#6d757e]">检测时间</div>
                     </div>
                     <div className="text-center">
-                      <div className="text-3xl font-bold text-secondary mb-1">{agentsText}</div>
+                      <div className="text-3xl font-bold text-[#6d757e] mb-1">{agentsText}</div>
                       <div className="text-sm text-[#6d757e]">智能体数量</div>
                     </div>
                   </div>
                   
-                  <div className="bg-bg-secondary rounded-lg p-4">
+                  <div className="bg-[#ece8e1] rounded-lg p-4">
                     <h5 className="font-medium text-[#14181d] mb-3">检测分析摘要</h5>
                     <p className="text-[#6d757e]">
                       {analysisText}
@@ -894,7 +895,7 @@ const FreeDetectorPage: React.FC = () => {
                       showBoxes={true}
                     />
                   ) : (
-                    <div className="bg-bg-secondary rounded-[2px] p-6 text-sm text-[#6d757e] flex items-center">
+                    <div className="bg-[#ece8e1] rounded-[2px] p-6 text-sm text-[#6d757e] flex items-center">
                       该模态无图像证据图；判定依据与指标见右侧。
                     </div>
                   )}
@@ -912,7 +913,7 @@ const FreeDetectorPage: React.FC = () => {
                       to={reportHref}
                       className="dg-btn dg-btn--primary"
                     >
-                      <i className="fas fa-file-alt mr-2"></i>查看详细报告
+                      查看详细报告
                     </Link>
                   ) : (
                     <span className="text-sm text-[#6d757e] self-center">本次未生成报告（report_id=null）</span>
@@ -926,9 +927,9 @@ const FreeDetectorPage: React.FC = () => {
                       handleRemoveVideo();
                       setTextContent('');
                     }}
-                    className="border-2 border-primary text-primary px-6 py-3 rounded-lg font-medium hover:bg-primary hover:text-white transition-colors text-center"
+                    className="border-2 border-[#14181d] text-[#14181d] px-6 py-3 rounded-lg font-medium text-[#14181d]:bg-[#14181d] text-[#14181d]:text-white transition-colors text-center"
                   >
-                    <i className="fas fa-redo mr-2"></i>开始新的检测
+                    开始新的检测
                   </button>
                 </div>
               </div>
@@ -940,15 +941,14 @@ const FreeDetectorPage: React.FC = () => {
             <div className="dg-card  p-8">
               <div className="flex items-center justify-between mb-6">
                 <h3 className="text-xl font-bold text-[#14181d]">检测历史</h3>
-                <Link to="/user-center" className="text-primary hover:text-primary/80 text-sm font-medium">
-                  查看全部 <i className="fas fa-arrow-right ml-1"></i>
-                </Link>
+                <Link to="/user-center" className="text-[#14181d] text-[#14181d]:text-[#14181d]/80 text-sm font-medium">
+                  查看全部 </Link>
               </div>
               
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead>
-                    <tr className="border-b border-border-light">
+                    <tr className="border-b border-[#ddd8d0]">
                       <th className="text-left py-3 px-4 font-medium text-[#6d757e]">内容类型</th>
                       <th className="text-left py-3 px-4 font-medium text-[#6d757e]">提交时间</th>
                       <th className="text-left py-3 px-4 font-medium text-[#6d757e]">检测结果</th>
@@ -957,10 +957,10 @@ const FreeDetectorPage: React.FC = () => {
                   </thead>
                   <tbody>
                     {recentTasks.map((task) => (
-                      <tr key={task.id} className="border-b border-border-light hover:bg-bg-secondary/50 transition-colors">
+                      <tr key={task.id} className="border-b border-[#ddd8d0] text-[#14181d]:bg-[#ece8e1]/50 transition-colors">
                         <td className="py-3 px-4">
                           <div className="flex items-center space-x-2">
-                            <i className={`fas ${contentTypeIcon(task.contentType)} text-primary`}></i>
+                            <i className={`fas ${contentTypeIcon(task.contentType)} text-[#14181d]`}></i>
                             <span>{contentTypeLabel(task.contentType)}</span>
                           </div>
                         </td>
@@ -969,10 +969,10 @@ const FreeDetectorPage: React.FC = () => {
                           <span
                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                               task.status === 'done'
-                                ? 'bg-success/10 text-success'
+                                ? 'bg-[#1d6152]/10 text-[#1d6152]'
                                 : task.status === 'failed'
-                                ? 'bg-danger/10 text-danger'
-                                : 'bg-bg-secondary text-[#6d757e]'
+                                ? 'bg-[#ad3529]/10 text-[#ad3529]'
+                                : 'bg-[#ece8e1] text-[#6d757e]'
                             }`}
                           >
                             {task.status === 'done'
@@ -986,7 +986,7 @@ const FreeDetectorPage: React.FC = () => {
                           {task.reportId ? (
                             <Link
                               to={`/report-detail?report_id=${task.reportId}`}
-                              className="text-primary hover:text-primary/80 text-sm font-medium"
+                              className="text-[#14181d] text-[#14181d]:text-[#14181d]/80 text-sm font-medium"
                             >
                               查看报告
                             </Link>
