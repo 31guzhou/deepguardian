@@ -165,14 +165,17 @@ def arbitrate_sources(
     """N 源仲裁入口。两源 (dense, sparse) → B03 逐位一致；三源 → N 源合成。"""
     t0 = time.perf_counter()
     usable = [s for s in sources if s is not None and s.status == "ok"
-              and (s.soft is not None or s.mask is not None)]
+              and (s.soft is not None or s.mask is not None or str(s.kind).startswith("gen:"))]
     if not usable:
         raise ValueError("没有任何可用证据源，无法仲裁")
     shape: Tuple[int, int]
     if image_shape is not None:
         shape = (int(image_shape[0]), int(image_shape[1]))
     else:
-        base = usable[0].soft if usable[0].soft is not None else usable[0].mask
+        spatial = [s for s in usable if s.soft is not None or s.mask is not None]
+        if not spatial:
+            raise ValueError("没有任何空间证据源（生成判据只能上报分数，不足以定位）")
+        base = spatial[0].soft if spatial[0].soft is not None else spatial[0].mask
         arr = np.asarray(base)
         shape = (int(arr.shape[0]), int(arr.shape[1]))
 
@@ -228,7 +231,8 @@ def arbitrate_sources(
     gen_report_only: List[str] = []
     for s in gen_sources:
         w_gen = float((s.meta or {}).get("fuse_weight") or 0.0) * c_factor
-        if w_gen <= 0.0:          # 未标定：只上报，不进求和
+        if w_gen <= 0.0 or (s.soft is None and s.mask is None):
+            # 未标定 / 配置未给权重 / 纯全局判据（无空间图）→ 只上报，不进求和
             gen_report_only.append(str(s.kind))
             continue
         softs.append(_as_soft(s, shape))

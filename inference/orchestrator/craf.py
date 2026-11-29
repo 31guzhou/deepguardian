@@ -20,6 +20,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from ..arbiter.nsource import SourceEvidence, arbitrate_sources
+from ..channels.generated.base import PredicateOut
 from ..channels.traditional import unified
 from ..dgcommon.types import (
     ArbiterResult,
@@ -70,8 +71,84 @@ def _run_dense(
         return DenseEvidence(status="failed", notes=["稠密通道不可用: %s" % exc])
 
 
+def _run_generated(bgr: np.ndarray, cfg: Any, timings: Dict[str, float]) -> List[Any]:
+    """AIGC/整幅生成判据族：默认关闭（generated.enabled=false），开时只产证据、不改流程。"""
+    if not bool(_get(cfg, "generated.enabled", False)):
+        return []
+    try:
+        from ..channels.generated import analyze_all
+
+        t0 = time.perf_counter()
+        out = analyze_all(bgr, cfg, timings=timings)
+        timings["generated_ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
+        return out
+    except Exception as exc:  # noqa: BLE001  判据族不可用不得影响主流程
+        timings["generated_ms"] = 0.0
+        return [PredicateOut.failed("generated", exc)]
+
+
+def _generated_sources(
+    preds: List[Any], cfg: Any, shape: Tuple[int, int], spatial_exists: bool
+) -> List[SourceEvidence]:
+    """判据输出 → SourceEvidence(kind="gen:<name>")。
+
+    硬规则（docs/AIGC_PREDICATES.md §2）：
+    - **未标定（无 calib 表）→ meta.fuse_weight=None**，仲裁里只上报、不进求和；
+    - 已标定但配置 fuse_weight 为空 → 同样只上报（不擅自给权重）；
+    - 全局判据（soft=None）只有在"完全没有空间源"且 `generated.global_as_full_image` 打开时，
+      才铺成整幅均匀图参与融合，否则只上报分数。
+    """
+    from ..channels.generated import calib as gen_calib
+
+    calib_dir = _get(cfg, "generated.calib_dir", "")
+    allow_global = bool(_get(cfg, "generated.global_as_full_image", False))
+    out: List[SourceEvidence] = []
+    for p in preds:
+        if p is None or getattr(p, "status", "failed") != "ok":
+            continue
+        name = str(p.name)
+        key = "generated.predicates.%s.fuse_weight" % name
+        weight = _get(cfg, key, None)
+        p_val = None
+        try:
+            p_val = gen_calib.to_p(name, float(p.score_raw), calib_dir,
+                                   str(getattr(p, "applicable_to", "any")))
+        except Exception:  # noqa: BLE001  标定缺失不是错误
+            p_val = None
+        calibrated = p_val is not None
+        fuse_w = float(weight) if (calibrated and weight not in (None, "", 0, 0.0)) else None
+
+        soft = None
+        if p.soft is not None:
+            soft = np.clip(np.asarray(p.soft, dtype=np.float32), 0.0, 1.0)
+        elif allow_global and not spatial_exists and p_val is not None:
+            soft = np.full(shape, float(p_val), dtype=np.float32)   # 整幅模式：全图证据
+
+        meta = {
+            "predicate": name,
+            "score_p": None if p_val is None else round(float(p_val), 6),
+            "fuse_weight": None if fuse_w is None else round(float(fuse_w), 6),
+            "calibrated": bool(calibrated),
+            "applicable_to": str(getattr(p, "applicable_to", "any")),
+            "report_only": fuse_w is None,
+        }
+        out.append(SourceEvidence(
+            kind="gen:%s" % name,
+            score=float(p_val if p_val is not None else p.score_raw),
+            density=float(getattr(p, "density", 0.0)),
+            soft=soft,
+            mask=None,
+            peak=float(np.max(soft)) if soft is not None and soft.size else 0.0,
+            area_ratio=float((soft >= 0.5).mean()) if soft is not None and soft.size else float(
+                getattr(p, "density", 0.0)),
+            status="ok",
+            meta=meta,
+        ))
+    return out
+
+
 def run_channels(bgr: np.ndarray, cfg: Any, timings: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
-    """跑 K6(Q) → 稀疏 → （按计划）稠密；返回中间证据，不含仲裁。"""
+    """跑 K6(Q) → 稀疏 → （按计划）稠密 →（可选）生成判据族；返回中间证据，不含仲裁。"""
     tim: Dict[str, float] = timings if timings is not None else {}
     block = _run_blocks(bgr, cfg, tim)
     q = block.quality if block is not None and getattr(block, "quality", None) is not None else None
@@ -82,7 +159,9 @@ def run_channels(bgr: np.ndarray, cfg: Any, timings: Optional[Dict[str, float]] 
     dense = None
     if bool(plan_dict.get("dense", False)):
         dense = _run_dense(bgr, cfg, q, tim)
-    return {"q": q, "block": block, "sparse": sparse, "dense": dense, "plan": plan_dict}
+    generated = _run_generated(bgr, cfg, tim)
+    return {"q": q, "block": block, "sparse": sparse, "dense": dense, "plan": plan_dict,
+            "generated": generated}
 
 
 def _dense_source(
@@ -202,8 +281,10 @@ def arbitrate(
     for src in (dense_src, sparse_src, block_src):
         if src is not None:
             sources.append(src)
+    gen_srcs = _generated_sources(ev.get("generated") or [], cfg, shape, bool(sources))
+    sources.extend(gen_srcs)
     if not sources:
-        raise ValueError("CRAF 三通道均无可用证据")
+        raise ValueError("CRAF 三通道均无可用证据（生成判据也未启用）")
     q_for_arb = None if bool(_get(cfg, "craf.disable_dual_factor", False)) else ev.get("q")
     arb = arbitrate_sources(sources, cfg, image_shape=shape, scene=scene, q=q_for_arb)
     tim["arb_ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
@@ -218,6 +299,9 @@ def arbitrate(
         "quality": ev["q"].to_dict() if ev.get("q") is not None else None,
         "sources": [s.kind for s in sources],
         "source_scores": {s.kind: round(float(s.score), 6) for s in sources},
+        "generated": [dict(p.to_dict()) if hasattr(p, "to_dict") else {"name": getattr(p, "name", "?")}
+                      for p in (ev.get("generated") or [])],
+        "generated_report_only": [s.kind for s in gen_srcs if (s.meta or {}).get("report_only")],
         "sparse": sparse.to_dict() if sparse is not None else None,
         "dense": (ev.get("dense").to_dict() if ev.get("dense") is not None else None),
         "block": (ev.get("block").to_dict() if ev.get("block") is not None else None),
