@@ -1,4 +1,4 @@
-"""能力挂载点审计（Phase E）：防止“文档有、代码未挂 / 已写未调用 / 目标态当现状”。
+﻿"""能力挂载点审计（Phase E）：防止“文档有、代码未挂 / 已写未调用 / 目标态当现状”。
 
 检查：
 1. router.CAPABILITIES 的每个模态：/v1 与 /internal 路由、网关路由、schema 枚举、测试覆盖；
@@ -29,7 +29,7 @@ EXPERIMENTAL = (
     ("ONNX/CPU 优化", None, "unsupported", "ONNX"),
     ("CHFM 约束拼接检测", None, "experimental", "CHFM"),
     ("点密度＋先验密度聚类", None, "experimental", "点密度"),
-    ("AIGC 五级流水", None, "unsupported", "AIGC"),
+    ("AIGC/整幅生成判据族", "generated.enabled", "experimental", "AIGC"),
     ("业务域判别", None, "unsupported", "业务域"),
 )
 SWITCHES = ("store.minio.enabled", "app.result_cache_enabled",
