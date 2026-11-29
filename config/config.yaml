@@ -357,9 +357,10 @@ generated:                   # AIGC/整幅生成判据族（全部自定；见 d
       fuse_weight: null
       radial_bins: 64        # 自定
       peak_k: 1.0            # 自定：径向平均谱上"高于平滑趋势的相对峰高"达到该值即判 1.0
-    noise:                   # G3：噪声一致性（NPR-lite）
+    noise:                   # G3：噪声一致性（v2 默认；v1 保留对照）
       enabled: true
       fuse_weight: null
+      variant: v2            # v2 = 残差块自相关双统计量；v1 = 旧的自相关+均匀性加权（自然图像上失效）
       hp_radius: 3           # 自定：高通残差核半径
       win: 16                # 自定：局部方差窗口
     layout:                  # G4：文档版式一致性（M2）

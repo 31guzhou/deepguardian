@@ -82,6 +82,35 @@ class TestPredicateInvariants(unittest.TestCase):
         s_photo = spectral.analyze(photo_like(), cfg).score_raw
         self.assertGreater(s_check, s_photo, "棋盘上采样伪影的谱峰应强于自然噪声图")
 
+    def test_noise_variant_switch(self):
+        img = photo_like()
+        v1 = noise.analyze(img, cfg_with(**{"generated.predicates.noise.variant": "v1"}))
+        v2 = noise.analyze(img, cfg_with(**{"generated.predicates.noise.variant": "v2"}))
+        self.assertEqual(v1.meta["variant"], "v1")
+        self.assertEqual(v2.meta["variant"], "v2")
+        for out in (v1, v2):
+            self.assertEqual(out.status, "ok")
+            self.assertGreaterEqual(float(out.score_raw), 0.0)
+            self.assertLessEqual(float(out.score_raw), 1.0)
+            self.assertEqual(out.soft.shape, img.shape[:2])
+
+    def test_noise_v2_prefers_correlated_residual(self):
+        """v2 假设：残差空间相关越高越像生成。白残差 rho≈0，相关残差 rho>0，前者分数应更低。"""
+        import cv2
+
+        cfg = cfg_with()
+        rng = np.random.default_rng(5)
+        base = (128 + 8 * np.sin(np.linspace(0, 30, 96))[None, :] * np.ones((96, 1))).astype(np.float32)
+        white = base + rng.normal(0, 8, base.shape)
+        corr = base + cv2.GaussianBlur(rng.normal(0, 8, base.shape), (0, 0), 2.5)
+
+        def mk(a):
+            return np.repeat(np.clip(a, 0, 255).astype(np.uint8)[..., None], 3, axis=2)
+
+        s_white = noise.analyze(mk(white), cfg).score_raw
+        s_corr = noise.analyze(mk(corr), cfg).score_raw
+        self.assertGreater(s_corr, s_white, "相关残差应判得更可疑（rho 更高）")
+
     def test_compress_history_prefers_no_grid(self):
         cfg = cfg_with()
         import cv2
