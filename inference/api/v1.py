@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any, Dict, List, Optional
 
 from flask import Blueprint, Response, jsonify, request
@@ -63,6 +64,62 @@ def detect_image():
     )
     deps.audit(200)
     return _json_ok(data)
+
+
+@v1_bp.route("/detect/aigc", methods=["POST"])
+def detect_aigc():
+    """AIGC 判据族诊断端点（M3）：只回判据证据、不给结论，不建任务也不存证。
+
+    与 `/detect/image` 的区别：不跑 CRAF/仲裁/存证链，供"只看生成判据"的体检用途。
+    未标定判据仍 report_only；`generated.enabled=false` 时返回空证据而**不报错**。
+    """
+    deps.authenticate()
+    import cv2  # 惰性导入：只此端点自行解码（其它路由由 pipeline 解码）
+    import numpy as np
+
+    from ..channels.generated import analyze_all, status as gen_status
+    from ..orchestrator.craf import material_from_scene
+
+    files = _read_upload()
+    cap = int(deps.cfg().get("api.max_batch_files", 50))
+    if len(files) > cap:
+        raise DGError("batch_too_large", "单批最多 %d 个文件" % cap,
+                      details={"count": len(files), "limit": cap})
+    material = (request.form.get("material") or "").strip().lower()
+    if material in ("", "auto"):
+        material = material_from_scene(request.form.get("scene", "free"))
+    if material not in ("natural", "document"):
+        raise DGError("invalid_request", "material 只支持 auto/natural/document",
+                      details={"material": material})
+    cfg = deps.cfg()
+    images = []
+    for f in files:
+        ext = _ext(f.filename)
+        if ext not in IMAGE_EXT:
+            raise DGError("unsupported_media", "不支持的图片扩展名: %s" % ext, details={"ext": ext})
+        img = cv2.imdecode(np.frombuffer(f.read(), np.uint8), cv2.IMREAD_COLOR)
+        if img is None:
+            raise DGError("invalid_request", "图片解码失败: %s" % f.filename)
+        t0 = time.perf_counter()
+        timings: Dict[str, float] = {}
+        outs = analyze_all(img, cfg, timings=timings, material=material)
+        images.append({
+            "filename": f.filename,
+            "material": material,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 3),
+            "timings": timings,
+            "evidence": [o.to_dict() for o in outs],
+        })
+    deps.audit(200)
+    return _json_ok({
+        "enabled": bool(gen_status(cfg)["enabled"]),
+        "report_only": True,
+        "material": material,
+        "capabilities": gen_status(cfg),
+        "images": images,
+        "note": "判据只产证据：未标定判据 report_only，本端点不给结论；"
+                "spectral 为单向（低分=无意见，不等于真实）",
+    })
 
 
 @v1_bp.route("/detect/batch", methods=["POST"])
