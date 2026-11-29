@@ -1,0 +1,68 @@
+# AIGC / 整幅生成判据族（generated）
+
+> 状态：**M0（契约与接线骨架）已落地，判据 0 个**；M1/M2/M3 依次填入。
+> 口径与 `docs/CAPABILITIES.md` 一致：**已落地 ≠ 已标定**；未标定判据只能 `report_only`。
+
+## 1. 边界
+
+本族只做**证据**，不做结论：
+
+- 判据产出 `PredicateOut`（空间后验 `soft` + 自有尺度 `score_raw` + 适用范围 `applicable_to`）；
+- 结论仍归 `arbiter.nsource`；判据不得 import `arbiter` / `orchestrator`（避免环形依赖）；
+- `generated.enabled=false`（默认）时，主流程逐字节保持既有行为，由
+  `inference/tests/golden/generated_parity.json` + `TestGeneratedParity` 锁定。
+
+## 2. 三态与"能不能进融合"
+
+| 态 | 含义 | 允许 |
+|---|---|---|
+| `planned` | 只有契约与配置位 | 只在 `status()` 里出现 |
+| `report_only` | 判据能跑，但无标定表 | 写进报告字段；**不得**作为证据源进 `fuse_n` |
+| `fuse` | 有标定表且 `fuse_weight` 给出数值 | 作为 `SourceEvidence` 参与 N 源仲裁 |
+
+判据分与既有源**量纲不可比**（频谱峰的相对显著性 vs 像素覆盖率），所以：
+
+- 归一化一律走 `calib.to_p()`（经验 CDF，p = 该分高于标定集多少比例的真样本）；
+- 标定表与 `applicable_to` 绑定，适用范围变了必须重标（`to_p` 会直接拒绝）；
+- **没有任何自动兜底**：缺表就返 `None`，调用方不得把它当 0.5 或 0 用。
+
+## 3. 判据清单
+
+| 名 | 级别 | 针对 | 适用范围 | 预期（单判据 AUC） | 边界 |
+|---|---|---|---|---|---|
+| `compress_history` | L1 | 真实成像链路的多级压缩 vs 整幅生成的干净单次压缩 | any | 0.65–0.75 | 与 K6 块通道同源，须去相关 |
+| `spectral` | L2 | GAN 上采样棋盘伪影（径向平均谱周期峰） | generated_image | GAN 0.70–0.85 | **对扩散模型预期无效（≈0.5），负结果要如实报** |
+| `noise` | L2/L3 | 噪声场与内容解耦（NPR-lite：高通残差局部方差的邻域一致性） | any | 0.60–0.72 | 重压缩转发后退化 |
+| `layout` | L3 | 整页替换 / 贴结论行 / 改金额（表格线周期、行高列宽方差、笔画宽度） | document | 0.75–0.88 | 只对版式材料成立 |
+| `recon_error` | L2′ | 重建误差（AEROBLADE/DIRE 类） | generated_image | 0.85+ | 需权重与 GPU；M3，默认关 |
+
+四级跨模态（唇音同步 / 时序一致性）**不在本族**：它在 `inference/agents/` 侧，走 A/V 配对路径，
+见 `docs/MULTIMODAL.md`；两条路径共用本族的"证据只上报、归一化后才可比"口径。
+
+## 4. 与仲裁的接线（M1）
+
+`arbiter.nsource.arbitrate_sources` 目前**只认 `kind ∈ {dense, sparse, block}`**，其它 kind 会被
+`for s in [dense, block, sparse]` 静默忽略。因此 M1 必须：
+
+1. 判据 → `SourceEvidence(kind="gen:<name>", soft=..., score=..., density=...)`；
+2. 求和循环里追加**已标定**的生成源，权重取自 `generated.predicates.<name>.fuse_weight`；
+3. 两源 `dense+sparse` 的 B03 分支**不动**（金标准：`_two_source_b03` 逐位一致有单测）；
+4. 只有生成源的输入要能被仲裁（不允许 `raise "没有任何可用证据源"`）。
+
+这四条都改在同一个函数里，所以 §1 的 parity golden 是硬门槛。
+
+## 5. 里程碑
+
+| 阶段 | 交付 | 验收 |
+|---|---|---|
+| **M0** | 契约 `base.py` / 归一化 `calib.py` / 注册表 `__init__.py` / 配置位 / parity golden | 9 项契约测试绿；parity 一致 |
+| **M1** | `compress_history` + `spectral` + `noise` + nsource 接入 + 判据单测 | 三判据出 soft/score；未标定不改结论（有断言） |
+| **M2** | `layout` + 文档集 + 标定表 + 分组指标 | ≥2 判据 `fuse`；`layout` 在结构化单据 AUC ≥0.75 |
+| **M3** | `recon_error`；可选 `/detect/aigc` 端点 | 视 GPU/权重许可 |
+
+## 6. 已知未做（不得当作已实现）
+
+- 判据实现（0 个）、标定表（0 个）、评测集（0 张）——M1 起补齐；
+- 未接 `router.CAPABILITIES`：`agi`/AIGC 不作为独立 content_type（M1 只做图像链内部证据源，零接口变更）；
+- 句柄式"五级流水"尚未对齐：本族按**判据**组织（可按需增删），不按固定五级顺序串联；
+  文档里凡"五级流水已部署"的表述在 M1 前一律不成立（`CAPABILITIES.md` 现为 `unsupported`）。

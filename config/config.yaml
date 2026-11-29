@@ -343,3 +343,28 @@ bench:
   thresholds: [0.3, 0.4, 0.5, 0.6, 0.7]
   scan_weights: 21
   scan_thresholds: 10
+
+generated:                   # AIGC/整幅生成判据族（全部自定；见 docs/AIGC_PREDICATES.md）
+  enabled: false             # 主流程开关：false 时逐字节保持既有行为（golden 锁，见 test_generated_contract）
+  calib_dir: ./var/calib/generated   # 判据分归一化表（经验 CDF）；缺失即"未标定"
+  predicates:
+    compress_history:        # G1：压缩史不一致（复用 blocks 通道的 q1/q2 与块效应，但作独立证据源）
+      enabled: true
+      fuse_weight: null      # null = report_only（未标定不得入融合）；标定通过后填数值
+    spectral:                # G2：频谱周期指纹；只对 GAN 期生成器成立，扩散模型预期无效
+      enabled: true
+      fuse_weight: null
+      radial_bins: 64        # 自定
+      peak_sigma: 3.0        # 自定：径向平均谱上"峰"的相对显著性阈值
+    noise:                   # G3：噪声一致性（NPR-lite）
+      enabled: true
+      fuse_weight: null
+      hp_radius: 3           # 自定：高通残差核半径
+      win: 16                # 自定：局部方差窗口
+    layout:                  # G4：文档版式一致性（M2）
+      enabled: false
+      fuse_weight: null
+      min_lines: 6           # 自定：少于该数量的结构线不判版式
+    recon_error:             # G5：重建误差类（M3，需权重与 GPU）
+      enabled: false
+      fuse_weight: null

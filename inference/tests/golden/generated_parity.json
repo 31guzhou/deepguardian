@@ -1,0 +1,24 @@
+{
+ "_note": "生成判据 parity 锚点：改 nsource 求和循环前后必须一致；由 scripts/snapshot_golden.py 生成",
+ "scalars": {
+  "s1": 0.71,
+  "s2": 0.58,
+  "divergence": 0.13,
+  "w": 0.8,
+  "stage": "consistent",
+  "branch": "weighted_fusion",
+  "need_review": false,
+  "tampered_ratio": 0.192708,
+  "is_tampered": true,
+  "confidence": 100.0
+ },
+ "p_final": {
+  "shape": [
+   24,
+   24
+  ],
+  "sum": 106.450771,
+  "max": 1.0,
+  "mean": 0.18481
+ }
+}
