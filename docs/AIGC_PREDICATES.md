@@ -81,7 +81,8 @@ oise | 0.605 | 0.614 | 0.634 | **方向在自建集上未成立**（real 略高�
 - 自建集只验证**管线与方向**，不能作为对外指标；对外必须给 GenImage（跨生成器）与业务材料两组；
 - 
 oise 方向不成立这件事要保留在文档里（判据衰减/参数自定的代价），不许在汇报里挑好的说；
-- 三判据全部 eport_only（use_weight: null），未进融合，故上述数字不改变任何既有结论。
+- 三判据全部 
+eport_only（use_weight: null），未进融合，故上述数字不改变任何既有结论。
 
 ## 8. M2/M3 全判据评测与标定管线（n=240 自建集，seed=20261129）
 
@@ -110,43 +111,44 @@ oise 方向不成立这件事要保留在文档里（判据衰减/参数自定�
 FPR@5% 阈值（自建集 real 池）：compress_history 0.707、spectral 0.010、noise 0.877、layout 1.000；
 这条数字只用于自建集，**不能搬到业务材料**（分布不同）。
 
-## 9. GenImage 真实数据首轮结果（2026-11-30，仅 validation 分片 0，每类 80）
+## 9. GenImage 真实数据首轮结果（2026-11-30，validation 分片 0，每类 80）
 
-数据：Tiny-GenImage validation 分片 0（413 MB，已校验大小）；真图 80 张（sha256 去重），
-7 个生成器各 80 张（**SD14 在本分片内无样本**）。清单 D:\data\manifests\genimage_subset_80.csv，
-结果 esults_genimage_80.csv 与 esults_genimage_80_by_generator.csv。
+数据：`Tiny-GenImage` validation 分片 0（413 MB，大小校验通过）；真图 80 张（sha256 去重），
+7 个生成器各 80 张（**SD14 在本分片内无样本**）。
+清单 `D:\data\manifests\genimage_subset_80.csv`；结果 `results_genimage_80.csv` /
+`results_genimage_80_by_generator.csv`。
 
-**每个伪造类别 vs 真实池的 AUC**（这才是可用口径）：
+**每个伪造类别 vs 真实池的 AUC**（这才是可用口径；池化 AUC 会被类别异质掩盖）：
 
-| 生成器 | 类型 | compress_history | spectral | noise | layout* | recon_error |
-|---|---|---|---|---|---|---|
-| BigGAN | GAN | 0.882 | **1.000** | 0.713 | 0.495 | 0.538 |
-| VQDM | 扩散 | 0.837 | 0.834 | 0.440 | 0.570 | 0.607 |
-| ADM | 扩散 | 0.778 | 0.818 | 0.386 | 0.551 | 0.707 |
-| GLIDE | 扩散 | 0.647 | 0.658 | 0.235 | 0.583 | 0.870 |
-| Midjourney | 商业 | 0.843 | **0.000** | 0.148 | 0.412 | 0.893 |
-| Wukong | 扩散（中文） | 0.703 | **0.000** | 0.261 | 0.423 | 0.631 |
-| SD15 | 扩散 | 0.667 | **0.025** | 0.308 | 0.527 | 0.603 |
+| 生成器 | 类型 | compress_history | spectral | noise | recon_error |
+|---|---|---|---|---|---|
+| BigGAN | GAN | 0.882 | **1.000** | 0.713 | 0.538 |
+| VQDM | 扩散 | 0.837 | 0.834 | 0.440 | 0.607 |
+| ADM | 扩散 | 0.778 | 0.818 | 0.386 | 0.707 |
+| GLIDE | 扩散 | 0.647 | 0.658 | 0.235 | 0.870 |
+| Midjourney | 商业 | 0.843 | **0.000** | 0.148 | 0.893 |
+| Wukong | 扩散（中文） | 0.703 | **0.000** | 0.261 | 0.631 |
+| SD15 | 扩散 | 0.667 | **0.025** | 0.308 | 0.603 |
 
-**结论（这是本项目的核心实证）**：
+**结论（本项目的核心实证）**
 
-1. **判据衰减被量出来了**：spectral 在纯 GAN（BigGAN）上 **AUC=1.000**，到 Midjourney / Wukong 掉到 **0.000**，
-   SD15 只有 0.025。这不是实现问题，是"频谱周期指纹只对 GAN 上采样伪影成立"的直接后果——
+1. **判据衰减被量出来了**：`spectral` 在纯 GAN（BigGAN）上 **AUC=1.000**，到 Midjourney / Wukong 掉到
+   **0.000**，SD15 仅 0.025。不是实现问题，是"频谱周期指纹只对 GAN 上采样伪影成立"的直接后果——
    文档里"单一判据会随生成器迭代失效"从口号变成了可复核的表。
-2. compress_history 在 7 个生成器上 0.647–0.882，**最稳**，但它衡量的是"编码史"，不是"生成痕迹"，
-   对真实材料若统一重存为 PNG 会失效（业务侧必须分组标定）。
-3. econ_error（JPEG 往返代理）在 Midjourney 0.893 / GLIDE 0.870，比自建集上（0.300，反向）**好得多**；
-   说明该代理在自然图像上成立、在"已被模糊的文档"上不成立——两个域不能混用同一条判据。
-4. 
-oise 在真实数据上 **0.148–0.713，多数 <0.5**：方向性失败，**M2 结论：该判据在自然图像上不可用**，
-   必须重做（或只在文档域用）。
-5. **layout 这一列不应被引用**：它声明 pplicable_to=document，而 GenImage 是自然照片。
-   这轮评测没做材料类型门控，属于把文档判据用在自然图上——**下一轮必须在 eval 与 craf 里按
-   pplicable_to 门控**，否则这条数字只会误导。
+2. `compress_history` 在 7 个生成器上 0.647–0.882，**最稳**；但它衡量的是"编码史"而不是"生成痕迹"，
+   业务材料若统一重存为 PNG 会失效（必须按材料分组标定）。
+3. `recon_error`（JPEG 往返代理）在 Midjourney 0.893 / GLIDE 0.870，明显好于自建集上的 0.300（反向）：
+   该代理在自然图像上成立、在"已被模糊的文档"上不成立——**两个域不能共用一条判据**。
+4. `noise` 在真实数据上 **0.148–0.713，多数 <0.5**：方向性失败。**M2 结论：该判据在自然图像上不可用**，
+   需重做或降级为"仅文档域"。
+5. **`layout` 是文档判据，不得用于自然图像**（`applicable_to=document`）。首轮评测缺门控，
+   把文档判据用在 GenImage 上；2026-11-30 已加门控（`analyze_all(material=...)` +
+   `craf.material_from_scene`：financial/ticket→document，其余→natural），重跑后该列正确显示 n/a，
+   同时 `spectral`/`recon_error` 在文档材料上会被跳过。
 
-真实侧标定（n=80，未去重前 640 条）：calib/genimage/{compress_history,spectral,noise,layout,recon_error}.json；
-注意 spectral 的真样本 q90=0.000，意味着"FPR 5% 阈值"在这个判据上会塌到 0，需要更大的真样本量才能定阈。
+真实侧标定（n=80，去重前 640 条）：`calib/genimage/{compress_history,spectral,noise,layout,recon_error}.json`。
+注意 `spectral` 真样本 q90=0.000——"FPR 5% 阈值"在该判据上会塌到 0，需要更大的真样本量才能定阈。
 
-**样本量限制（必须随数字一起说）**：每类 80、只 1 个分片、SD14 缺；AUC 的 95% 置信区间约 ±0.06。
-补齐方式：继续下 validation 分片 1–3（脚本 D:\work\scripts\dl_chunks.py，单连接分块续传）后重跑
-D:\work\scripts\run_genimage_eval.ps1 -PerClass 150。
+**样本量限制（必须随数字一起说）**：每类 80、仅 1 个分片、SD14 缺；AUC 的 95% 置信区间约 ±0.06。
+补齐：续下 validation 分片 1–3（`D:\work\scripts\dl_chunks.py`，分块续传）后
+重跑 `D:\work\scripts\run_genimage_eval.ps1 -PerClass 150`。

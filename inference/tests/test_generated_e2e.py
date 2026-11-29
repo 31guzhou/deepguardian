@@ -31,6 +31,46 @@ def doc_image(h=160, w=160, seed=0):
     return np.repeat(g[..., None], 3, axis=2)
 
 
+class TestMaterialGating(unittest.TestCase):
+    """材料类型门控：文档判据不得跑自然图像，反之亦然（这是上一轮发现的真缺陷）。"""
+
+    def test_natural_material_skips_layout(self):
+        from inference.channels.generated import analyze_all
+
+        cfg = cfg_with(**{"generated.enabled": True})
+        outs = {o.name: o for o in analyze_all(doc_image(), cfg, material="natural")}
+        self.assertEqual(outs["layout"].status, "skipped")
+        self.assertIn("material=natural", " ".join(outs["layout"].notes))
+        for name in ("compress_history", "spectral", "noise", "recon_error"):
+            self.assertNotEqual(outs[name].status, "skipped", name)
+
+    def test_document_material_skips_generated_only(self):
+        from inference.channels.generated import analyze_all
+
+        cfg = cfg_with(**{"generated.enabled": True})
+        outs = {o.name: o for o in analyze_all(doc_image(), cfg, material="document")}
+        self.assertEqual(outs["spectral"].status, "skipped")      # applicable_to=generated_image
+        self.assertEqual(outs["recon_error"].status, "skipped")   # applicable_to=generated_image
+        self.assertNotEqual(outs["layout"].status, "skipped")
+        self.assertNotEqual(outs["compress_history"].status, "skipped")
+
+    def test_any_material_runs_everything(self):
+        from inference.channels.generated import analyze_all
+
+        cfg = cfg_with(**{"generated.enabled": True})
+        outs = analyze_all(doc_image(), cfg, material="any")
+        self.assertEqual(len(outs), 5)
+        self.assertTrue(all(o.status != "skipped" for o in outs), [(o.name, o.status) for o in outs])
+
+    def test_scene_maps_to_material(self):
+        from inference.orchestrator.craf import material_from_scene
+
+        self.assertEqual(material_from_scene("financial"), "document")
+        self.assertEqual(material_from_scene("ticket"), "document")
+        self.assertEqual(material_from_scene("judicial"), "natural")
+        self.assertEqual(material_from_scene(""), "natural")
+
+
 class TestGeneratedEndToEnd(unittest.TestCase):
     def _run(self, cfg, img):
         ev = craf.run_channels(img, cfg)
