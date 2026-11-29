@@ -1,4 +1,4 @@
-# AIGC / 整幅生成判据族（generated）
+﻿# AIGC / 整幅生成判据族（generated）
 
 > 状态：**M0（契约与接线骨架）已落地，判据 0 个**；M1/M2/M3 依次填入。
 > 口径与 `docs/CAPABILITIES.md` 一致：**已落地 ≠ 已标定**；未标定判据只能 `report_only`。
@@ -66,3 +66,19 @@
 - 未接 `router.CAPABILITIES`：`agi`/AIGC 不作为独立 content_type（M1 只做图像链内部证据源，零接口变更）；
 - 句柄式"五级流水"尚未对齐：本族按**判据**组织（可按需增删），不按固定五级顺序串联；
   文档里凡"五级流水已部署"的表述在 M1 前一律不成立（`CAPABILITIES.md` 现为 `unsupported`）。
+## 7. 当前实测（M1 后，自建合成集 n=72，**不是结论**）
+
+集：scripts/gen_synth_dataset.py，seed=20261129，6 类 × 12 张，D:\data\generated\synthetic。
+
+| 判据 | AUC | fake 均值 | real 均值 | 读法 |
+|---|---|---|---|---|
+| compress_history | 0.812 | 0.584 | 0.331 | 方向成立：无编码网格的整幅生成/重写件明显偏高 |
+| spectral | 0.578 | 0.250 | 0.002 | 只在 gan_grid 上打到 1.000（其余类 0.00）→ **对 GAN 伪影有效，对非 GAN 样本几乎不响应**，属预期 |
+| 
+oise | 0.605 | 0.614 | 0.634 | **方向在自建集上未成立**（real 略高），M2 必须用 GenImage/业务材料重标，否则只能 report_only |
+
+口径纪律：
+- 自建集只验证**管线与方向**，不能作为对外指标；对外必须给 GenImage（跨生成器）与业务材料两组；
+- 
+oise 方向不成立这件事要保留在文档里（判据衰减/参数自定的代价），不许在汇报里挑好的说；
+- 三判据全部 eport_only（use_weight: null），未进融合，故上述数字不改变任何既有结论。
