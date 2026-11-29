@@ -144,13 +144,17 @@ class TestStatusAndDecode(unittest.TestCase):
         self.assertIn("ffmpeg", st)
 
     def test_extract_wav_without_ffmpeg_degrades(self):
-        cfg = cfg_with()
-        cfg.with_override("av.ffmpeg", r"D:\work\bin\does-not-exist.exe")
-        wav, why = av_sync.extract_wav("dummy.mp4", cfg)
-        if wav is None:
-            self.assertTrue(why)
-        else:  # 机器上恰好有 PATH ffmpeg 时也不该崩
-            self.assertEqual(wav.ndim, 1)
+        """无 ffmpeg 时降级为 (None, 原因)，不抛异常。
+
+        本机已装 ffmpeg（`D:\\work\\bin\\ffmpeg\\bin\\ffmpeg.exe` 是代码里的兜底路径），
+        所以直接 mock 探测函数，让这条用例不依赖机器状态。
+        """
+        from unittest import mock
+
+        with mock.patch.object(av_sync, "_which_ffmpeg", return_value=None):
+            wav, why = av_sync.extract_wav("dummy.mp4", cfg_with())
+        self.assertIsNone(wav)
+        self.assertIn("ffmpeg", why)
 
 
 if __name__ == "__main__":
