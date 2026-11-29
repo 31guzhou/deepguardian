@@ -134,7 +134,7 @@ const EnterpriseConsultPage: React.FC = () => {
     setFormData(prev => ({ ...prev, [fieldName]: value }));
 
     // 实时验证（如果之前有错误）
-    if (formErrors[fieldName]) {
+    if ((formErrors as unknown as Record<string, boolean>)[fieldName as string]) {
       validateField(fieldName, value);
     }
   };
@@ -151,7 +151,9 @@ const EnterpriseConsultPage: React.FC = () => {
 
   // 刷新验证码
   const refreshCaptcha = () => {
-    const randomText = Math.random().toString(36).substr(2, 6).toUpperCase();
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    const randomText = buf[0].toString(36).slice(-6).toUpperCase();
     setCaptchaText(randomText);
   };
 
@@ -173,7 +175,7 @@ const EnterpriseConsultPage: React.FC = () => {
     let isFormValid = true;
 
     fieldsToValidate.forEach(field => {
-      if (!validateField(field, formData[field])) {
+      if (!validateField(field, formData[field] as string | boolean)) {
         isFormValid = false;
       }
     });

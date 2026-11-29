@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import styles from './styles.module.css';
 import llmService from '../../services/llm';
@@ -54,7 +54,6 @@ const saveMessagesToCache = (messages: Message[]) => {
 };
 
 const SmartConsultPage: React.FC = () => {
-  const navigate = useNavigate();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
   // 聊天状态 - 从缓存加载初始消息

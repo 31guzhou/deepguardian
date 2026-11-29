@@ -3,8 +3,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import styles from './styles.module.css';
-import llmService from '../../services/llm';
-import type { ChatMessage as LLMChatMessage } from '../../types/llm';
 import {
   detectImage,
   detectText,
@@ -20,12 +18,6 @@ import {
 import EvidenceGrid from '../../components/EvidenceGrid';
 import ImageLayer from '../../components/ImageLayer';
 import MetricPanel from '../../components/MetricPanel';
-
-interface Message {
-  id: string;
-  text: string;
-  sender: 'user' | 'ai';
-}
 
 type TabType = 'image' | 'deepfake' | 'audio' | 'video' | 'text' | 'custom-algorithm';
 

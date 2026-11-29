@@ -1,13 +1,12 @@
 
 
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import styles from './styles.module.css';
 
 const AboutUsPage: React.FC = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isLoadingMoreNews, setIsLoadingMoreNews] = useState(false);
-  const navigate = useNavigate();
 
   // 设置页面标题
   useEffect(() => {
@@ -19,18 +18,6 @@ const AboutUsPage: React.FC = () => {
   // 移动端菜单切换
   const handleMobileMenuToggle = () => {
     setIsMobileMenuOpen(!isMobileMenuOpen);
-  };
-
-  // 平滑滚动效果
-  const handleSmoothScroll = (e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
-    e.preventDefault();
-    const target = document.querySelector(targetId);
-    if (target) {
-      target.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start'
-      });
-    }
   };
 
   // 新闻条目点击事件

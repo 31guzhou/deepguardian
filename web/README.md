@@ -222,3 +222,18 @@ node D:\DG\web\scripts\verify_dist.mjs
 构建目录里的上游类型问题（`p-enterprise_consult` 的 FormErrors 索引签名、未使用变量）已在**构建副本**内修正，未改原 app 仓库。
 仍未验证：浏览器点击走查（无浏览器自动化）、生产 HTTPS 域名下的接口基址（`VITE_API_BASE_URL=same-origin` 已免域名）。
 
+## 9. 构建（2026-11-30 起：DG/web/src 为单一源）
+
+改版后不再逐文件覆盖：**改 DG/web/src，跑一条命令构建**；不要改 app 仓库里的源码（它只是构建工作区，会被 /MIR 同步覆盖）。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File D:\DG\web\scripts\build_web.ps1
+```
+
+脚本做的事：DG/web/src →(MIR)→ app/src → tsc -b → vite build（VITE_API_BASE_URL=same-origin）→ 产物 MIR 到 DG/web/dist → verify_dist.mjs + verify_no_fake.mjs 双门禁。
+
+要点：
+
+- 2026-11-30 已把 app 仓库全部页面/CSS Modules/router/services 纳入 DG/web/src（此前只有 9 页覆盖层），并清零 tsc 基线错误（未使用变量、FormErrors 索引签名、Math.random 验证码改 crypto.getRandomValues）。
+- 设计规范见 web/DESIGN.md；已重设计页：p-home、p-tech_adv。
+- 前端源码若在 app 仓库单独改动，会被下一次构建覆盖——这是有意为之。

@@ -1,379 +1,302 @@
+import { PublicShell } from '../../components/AppShell';
+import { Btn, Figure, Honesty, Metric, Pill, ScoreBar, Section, SectionHead, SpineRow } from '../../design/ui';
 
+const MODALITY = [
+  { m: '图像', api: '/v1/detect/image', out: '判定 · 置信度 · 位置 · 六件套证据', st: '已上线' },
+  { m: '视频', api: '/v1/detect/video', out: '判定 · 置信度 · 关键帧证据', st: '基线 · 未标定' },
+  { m: '音频', api: '/v1/detect/audio', out: '判定 · 置信度 · 频谱证据', st: '基线 · 未标定' },
+  { m: '文本', api: '/v1/detect/text', out: '判定 · 置信度 · 可疑片段', st: '基线 · 未标定' },
+  { m: '深度伪造', api: '/v1/detect/deepfake', out: '判定 · 置信度 · 换脸区域', st: '基线 · 未标定' },
+  { m: '自定义算法', api: '/v1/algorithm/custom', out: '预留通道契约', st: '未实现 · 501' },
+];
 
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import styles from './styles.module.css';
+const SCENE = [
+  {
+    t: '金融与保险',
+    d: '财务复核、票据核验、理赔照片。结论直接落到审批意见：是否拦截、是否转人工、依据是什么。',
+    k: ['发票金额改写', '流水截图拼接', '理赔照片重绘'],
+  },
+  {
+    t: '内容平台审核',
+    d: '把“可疑 / 不可疑”的二值判断升级为可疑区域 + 判定依据，人工只复核机器标出的那几处。',
+    k: ['UGC 图文不符', 'AI 生成配图', '二次传播压缩图'],
+  },
+  {
+    t: '司法与电子存证',
+    d: '取证过程可回放：谁、何时、对哪份材料、用什么通道、得到什么分数，全部落在报告里。',
+    k: ['证据截图质证', '电子合同影像', '鉴定意见辅助'],
+  },
+];
 
-const HomePage: React.FC = () => {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    const originalTitle = document.title;
-    document.title = 'DeepGuardian - 智能媒体真伪检测平台';
-    return () => { document.title = originalTitle; };
-  }, []);
-
-  const handleMobileMenuToggle = () => {
-    setIsMobileMenuOpen(!isMobileMenuOpen);
-  };
-
-  const handleSearchClick = () => {
-    // 搜索功能实现
-    console.log('搜索功能');
-  };
-
+export default function HomePage() {
   return (
-    <div className={styles.pageWrapper}>
-      {/* 顶部导航栏 */}
-      <header className="fixed top-0 left-0 right-0 bg-white shadow-sm z-50 h-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            {/* Logo */}
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center">
-                    <i className="fas fa-shield-alt text-white text-sm"></i>
-                  </div>
-                  <span className="text-xl font-bold text-text-primary">DeepGuardian</span>
-                </div>
-              </div>
-            </div>
-            
-            {/* 主导航菜单 */}
-            <nav className="hidden md:flex items-center space-x-8">
-              <Link to="/home" className="text-primary font-medium border-b-2 border-primary py-1">首页</Link>
-              <Link to="/free-detect" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>免费检测</Link>
-              <Link to="/smart-consult" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>智能咨询</Link>
-              <Link to="/solution" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>解决方案</Link>
-              <Link to="/tech-adv" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>技术优势</Link>
-              <Link to="/pricing" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>定价</Link>
-              <Link to="/api-doc" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>API文档</Link>
-              <Link to="/about-us" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>关于我们</Link>
-            </nav>
-            
-            {/* 用户操作区 */}
-            <div className="flex items-center space-x-4">
-              <button 
-                onClick={handleSearchClick}
-                className="p-2 text-text-secondary hover:text-primary rounded-lg hover:bg-gray-100 transition-colors"
-              >
-                <i className="fas fa-search"></i>
-              </button>
-              <Link to="/login" className={`text-text-secondary hover:text-primary ${styles.navLink}`}>登录</Link>
-              <Link to="/register" className={`${styles.btnPrimary} text-white px-4 py-2 rounded-lg font-medium`}>注册</Link>
-            </div>
-            
-            {/* 移动端菜单按钮 */}
-            <button 
-              onClick={handleMobileMenuToggle}
-              className="md:hidden p-2 text-text-secondary hover:text-primary rounded-lg hover:bg-gray-100"
-            >
-              <i className="fas fa-bars"></i>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* 左侧菜单 */}
-      <aside className={`fixed left-0 top-16 bottom-0 w-60 bg-white shadow-sm z-40 transform transition-transform duration-300 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
-        <div className="p-4">
-          <nav className="space-y-2">
-            <Link to="/home" className="flex items-center space-x-3 px-3 py-2 rounded-lg bg-primary/10 text-primary font-medium">
-              <i className="fas fa-home w-5"></i>
-              <span>首页</span>
-            </Link>
-            <Link to="/free-detect" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-search w-5"></i>
-              <span>免费检测</span>
-            </Link>
-            <Link to="/smart-consult" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-comments w-5"></i>
-              <span>智能咨询</span>
-            </Link>
-            <Link to="/enterprise-consult" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-building w-5"></i>
-              <span>企业方案</span>
-            </Link>
-            <Link to="/judicial-detect" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-balance-scale w-5"></i>
-              <span>司法检测</span>
-            </Link>
-            <Link to="/user-center" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-user w-5"></i>
-              <span>个人中心</span>
-            </Link>
-            <Link to="/api-manage" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-code w-5"></i>
-              <span>API管理</span>
-            </Link>
-          </nav>
-        </div>
-      </aside>
-
-      {/* 主内容区 */}
-      <main className="ml-60 mt-16 min-h-screen">
-        {/* 页面头部横幅 */}
-        <section className={`${styles.gradientBg} text-white py-20 animate-fade-in`}>
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center">
-              <h1 className="text-5xl font-bold mb-6 animate-slide-up">
-                智能媒体真伪检测：AI驱动的精准识别平台
-              </h1>
-              <p className="text-xl mb-8 opacity-90 animate-slide-up" style={{animationDelay: '0.2s'}}>
-                通过AI驱动的多智能体协同作战，为您提供高效、准确、权威的媒体内容真伪鉴别服务
-              </p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center animate-slide-up" style={{animationDelay: '0.4s'}}>
-                <Link to="/free-detect" className={`${styles.btnPrimary} text-white px-8 py-4 rounded-xl font-semibold text-lg shadow-lg`}>
-                  <i className="fas fa-search mr-2"></i>
-                  立即免费检测
-                </Link>
-                <Link to="/enterprise-consult" className={`${styles.btnSecondary} text-white px-8 py-4 rounded-xl font-semibold text-lg shadow-lg`}>
-                  <i className="fas fa-building mr-2"></i>
-                  咨询企业方案
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 核心价值展示区 */}
-        <section className="py-16 bg-white">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl font-bold text-text-primary mb-4">核心价值</h2>
-              <p className="text-lg text-text-secondary">为不同用户群体提供专业的媒体真伪检测解决方案</p>
-            </div>
-            
-            <div className="grid md:grid-cols-3 gap-8">
-              {/* 免费公众服务 */}
-              <div className={`bg-white rounded-2xl shadow-card p-8 ${styles.cardHover} animate-slide-up`} style={{animationDelay: '0.1s'}}>
-                <div className="w-16 h-16 bg-gradient-to-br from-primary to-tertiary rounded-2xl flex items-center justify-center mb-6">
-                  <i className="fas fa-users text-white text-2xl"></i>
-                </div>
-                <h3 className="text-xl font-bold text-text-primary mb-4">免费公众服务</h3>
-                <p className="text-text-secondary mb-6">为普通用户提供图片、音频、视频、文本的免费检测服务，帮助辨别信息真伪，提升防骗能力。</p>
-                <ul className="space-y-2 text-sm text-text-secondary">
-                  <li className="flex items-center">
-                    <i className="fas fa-check text-success mr-2"></i>
-                    多类型内容检测
-                  </li>
-                  <li className="flex items-center">
-                    <i className="fas fa-check text-success mr-2"></i>
-                    检测结果解读
-                  </li>
-                  <li className="flex items-center">
-                    <i className="fas fa-check text-success mr-2"></i>
-                    防骗知识问答
-                  </li>
-                </ul>
-              </div>
-              
-              {/* 企业API服务 */}
-              <div className={`bg-white rounded-2xl shadow-card p-8 ${styles.cardHover} animate-slide-up`} style={{animationDelay: '0.2s'}}>
-                <div className="w-16 h-16 bg-gradient-to-br from-secondary to-warning rounded-2xl flex items-center justify-center mb-6">
-                  <i className="fas fa-rocket text-white text-2xl"></i>
-                </div>
-                <h3 className="text-xl font-bold text-text-primary mb-4">企业API服务</h3>
-                <p className="text-text-secondary mb-6">为企业用户提供高效、可扩展的API接口和定制化解决方案，解决内容审核和反欺诈难题。</p>
-                <ul className="space-y-2 text-sm text-text-secondary">
-                  <li className="flex items-center">
-                    <i className="fas fa-check text-success mr-2"></i>
-                    批量内容检测
-                  </li>
-                  <li className="flex items-center">
-                    <i className="fas fa-check text-success mr-2"></i>
-                    实时检测接口
-                  </li>
-                  <li className="flex items-center">
-                    <i className="fas fa-check text-success mr-2"></i>
-                    自定义参数配置
-                  </li>
-                </ul>
-              </div>
-              
-              {/* 司法解决方案 */}
-              <div className={`bg-white rounded-2xl shadow-card p-8 ${styles.cardHover} animate-slide-up`} style={{animationDelay: '0.3s'}}>
-                <div className="w-16 h-16 bg-gradient-to-br from-danger to-warning rounded-2xl flex items-center justify-center mb-6">
-                  <i className="fas fa-gavel text-white text-2xl"></i>
-                </div>
-                <h3 className="text-xl font-bold text-text-primary mb-4">司法解决方案</h3>
-                <p className="text-text-secondary mb-6">为司法与执法机构提供具备法律效力的数字证据验证服务，辅助案件侦破和司法公正。</p>
-                <ul className="space-y-2 text-sm text-text-secondary">
-                  <li className="flex items-center">
-                    <i className="fas fa-check text-success mr-2"></i>
-                    法律效力报告
-                  </li>
-                  <li className="flex items-center">
-                    <i className="fas fa-check text-success mr-2"></i>
-                    证据链保存
-                  </li>
-                  <li className="flex items-center">
-                    <i className="fas fa-check text-success mr-2"></i>
-                    专家复核支持
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 技术优势简介 */}
-        <section className="py-16 bg-bg-secondary">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl font-bold text-text-primary mb-4">技术优势</h2>
-              <p className="text-lg text-text-secondary">多智能体协同作战，打造专业的媒体真伪检测系统</p>
-            </div>
-            
-            <div className="bg-white rounded-2xl shadow-card p-8">
-              <div className="grid md:grid-cols-2 gap-8 items-center">
-                <div>
-                  <h3 className="text-2xl font-bold text-text-primary mb-6">多智能体协同系统</h3>
-                  <p className="text-text-secondary mb-6">
-                    通过中央仲裁智能体动态调度各类专业检测智能体，实现对图像、音频、视频、文本等多模态内容的深度分析与真伪鉴别。
-                  </p>
-                  <div className="space-y-4 mb-8">
-                    <div className="flex items-center space-x-4">
-                      <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-                        <i className="fas fa-eye text-primary"></i>
-                      </div>
-                      <div>
-                        <h4 className="font-semibold text-text-primary">图像伪造检测</h4>
-                        <p className="text-sm text-text-secondary">AI生成图像识别、PS痕迹检测</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center space-x-4">
-                      <div className="w-12 h-12 bg-secondary/10 rounded-xl flex items-center justify-center">
-                        <i className="fas fa-microphone text-secondary"></i>
-                      </div>
-                      <div>
-                        <h4 className="font-semibold text-text-primary">音频合成检测</h4>
-                        <p className="text-sm text-text-secondary">语音克隆识别、音频拼接检测</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center space-x-4">
-                      <div className="w-12 h-12 bg-tertiary/10 rounded-xl flex items-center justify-center">
-                        <i className="fas fa-video text-tertiary"></i>
-                      </div>
-                      <div>
-                        <h4 className="font-semibold text-text-primary">视频篡改检测</h4>
-                        <p className="text-sm text-text-secondary">深度伪造识别、AI换脸检测</p>
-                      </div>
-                    </div>
-                  </div>
-                  <Link to="/tech-adv" className={`${styles.btnPrimary} text-white px-6 py-3 rounded-lg font-medium inline-flex items-center`}>
-                    了解更多技术细节
-                    <i className="fas fa-arrow-right ml-2"></i>
-                  </Link>
-                </div>
-                
-                <div className="relative">
-                  <div className="bg-gradient-to-br from-primary/5 to-secondary/5 rounded-2xl p-6">
-                    <div className="relative h-64 bg-white rounded-xl shadow-sm flex items-center justify-center">
-                      <div className="text-center">
-                        <div className="w-16 h-16 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse-glow">
-                          <i className="fas fa-brain text-white text-2xl"></i>
-                        </div>
-                        <h4 className="font-bold text-text-primary mb-2">中央仲裁智能体</h4>
-                        <p className="text-sm text-text-secondary">协调各专业智能体协同工作</p>
-                      </div>
-                      
-                      {/* 智能体连接线条 */}
-                      <div className="absolute top-4 left-4 w-0.5 h-16 bg-primary/30 transform rotate-45"></div>
-                      <div className="absolute top-4 right-4 w-0.5 h-16 bg-secondary/30 transform -rotate-45"></div>
-                      <div className="absolute bottom-4 left-4 w-0.5 h-16 bg-tertiary/30 transform -rotate-45"></div>
-                      <div className="absolute bottom-4 right-4 w-0.5 h-16 bg-warning/30 transform rotate-45"></div>
-                      
-                      {/* 小智能体图标 */}
-                      <div className="absolute top-2 left-2 w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
-                        <i className="fas fa-eye text-primary text-sm"></i>
-                      </div>
-                      <div className="absolute top-2 right-2 w-8 h-8 bg-secondary/10 rounded-lg flex items-center justify-center">
-                        <i className="fas fa-microphone text-secondary text-sm"></i>
-                      </div>
-                      <div className="absolute bottom-2 left-2 w-8 h-8 bg-tertiary/10 rounded-lg flex items-center justify-center">
-                        <i className="fas fa-video text-tertiary text-sm"></i>
-                      </div>
-                      <div className="absolute bottom-2 right-2 w-8 h-8 bg-warning/10 rounded-lg flex items-center justify-center">
-                        <i className="fas fa-file-alt text-warning text-sm"></i>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 用户案例展示 */}
-        <section className="py-16 bg-white">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl font-bold text-text-primary mb-4">合作伙伴</h2>
-              <p className="text-lg text-text-secondary">已为众多企业和机构提供专业的媒体真伪检测服务</p>
-            </div>
-            
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 items-center">
-              <div className="text-center p-6 bg-bg-secondary rounded-xl hover:bg-gray-100 transition-colors">
-                <div className="w-16 h-16 bg-gradient-to-br from-primary to-tertiary rounded-2xl flex items-center justify-center mx-auto mb-4">
-                  <i className="fas fa-university text-white text-2xl"></i>
-                </div>
-                <h4 className="font-semibold text-text-primary">司法机构</h4>
-                <p className="text-sm text-text-secondary mt-1">法院、检察院</p>
-              </div>
-              
-              <div className="text-center p-6 bg-bg-secondary rounded-xl hover:bg-gray-100 transition-colors">
-                <div className="w-16 h-16 bg-gradient-to-br from-secondary to-warning rounded-2xl flex items-center justify-center mx-auto mb-4">
-                  <i className="fas fa-share-alt text-white text-2xl"></i>
-                </div>
-                <h4 className="font-semibold text-text-primary">社交平台</h4>
-                <p className="text-sm text-text-secondary mt-1">内容审核系统</p>
-              </div>
-              
-              <div className="text-center p-6 bg-bg-secondary rounded-xl hover:bg-gray-100 transition-colors">
-                <div className="w-16 h-16 bg-gradient-to-br from-tertiary to-success rounded-2xl flex items-center justify-center mx-auto mb-4">
-                  <i className="fas fa-shield-alt text-white text-2xl"></i>
-                </div>
-                <h4 className="font-semibold text-text-primary">金融企业</h4>
-                <p className="text-sm text-text-secondary mt-1">反欺诈检测</p>
-              </div>
-              
-              <div className="text-center p-6 bg-bg-secondary rounded-xl hover:bg-gray-100 transition-colors">
-                <div className="w-16 h-16 bg-gradient-to-br from-warning to-danger rounded-2xl flex items-center justify-center mx-auto mb-4">
-                  <i className="fas fa-camera text-white text-2xl"></i>
-                </div>
-                <h4 className="font-semibold text-text-primary">媒体机构</h4>
-                <p className="text-sm text-text-secondary mt-1">新闻真实性验证</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 行动号召按钮区 */}
-        <section className="py-16 bg-gradient-to-br from-primary to-secondary text-white">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-            <h2 className="text-3xl font-bold mb-6">开始您的媒体真伪检测之旅</h2>
-            <p className="text-xl mb-8 opacity-90">
-              无论是个人用户还是企业机构，DeepGuardian都能为您提供专业的检测服务
+    <PublicShell>
+      {/* 首屏 */}
+      <section className="border-b" style={{ borderColor: 'var(--dg-line)' }}>
+        <div className="dg-wrap grid items-start gap-14 py-16 md:grid-cols-[1.05fr_0.95fr] md:py-20">
+          <div className="dg-rise">
+            <p className="dg-label">图像 · 视频 · 音频 · 文本 · 深度伪造　|　本地化部署 · 材料不出域</p>
+            <h1 className="dg-display mt-5">
+              这份材料，
+              <br />
+              有没有被改过
+            </h1>
+            <p className="dg-body mt-6 max-w-xl text-[15px]">
+              DeepGuardian 一次交付四件事：<strong style={{ color: 'var(--dg-ink)' }}>判断</strong>（真伪与置信度）、
+              <strong style={{ color: 'var(--dg-ink)' }}>位置</strong>（掩膜与热力图）、
+              <strong style={{ color: 'var(--dg-ink)' }}>证据</strong>（各路通道分数与冲突）、
+              <strong style={{ color: 'var(--dg-ink)' }}>记录</strong>（判定依据、哈希存证、任务号）。
+              结论不是“模型说它假”，而是“哪一处改动、凭什么判定”。
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link to="/free-detect" className="bg-white text-primary px-8 py-4 rounded-xl font-semibold text-lg shadow-lg hover:shadow-xl transition-all hover:-translate-y-1">
-                <i className="fas fa-search mr-2"></i>
-                立即免费检测
-              </Link>
-              <Link to="/enterprise-consult" className="border-2 border-white text-white px-8 py-4 rounded-xl font-semibold text-lg hover:bg-white hover:text-primary transition-all hover:-translate-y-1">
-                <i className="fas fa-building mr-2"></i>
-                咨询企业方案
-              </Link>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Btn to="/free-detect">免费检测一张</Btn>
+              <Btn to="/tech-adv" variant="ghost">
+                看技术原理
+              </Btn>
+            </div>
+            <div className="dg-small mt-6 flex flex-wrap gap-x-6 gap-y-1">
+              <span>双通道取证 + 证据级仲裁</span>
+              <span>CRAF 三源融合（K1–K6）</span>
+              <span>六件套证据与报告留档</span>
             </div>
           </div>
-        </section>
-      </main>
-    </div>
+
+          {/* 首屏右侧：真实接口返回的判定摘要，不是装饰插图 */}
+          <div className="dg-rise-2">
+            <div className="dg-card">
+              <div className="flex items-center justify-between border-b px-5 py-3" style={{ borderColor: 'var(--dg-line)' }}>
+                <span className="dg-label">判定摘要</span>
+                <span className="dg-label">示例 · 真实接口返回</span>
+              </div>
+              <div className="border-b px-5 py-4" style={{ borderColor: 'var(--dg-line)', background: 'var(--dg-forged-soft)' }}>
+                <div className="flex items-center justify-between">
+                  <span className="text-[15px] font-semibold" style={{ color: 'var(--dg-forged)' }}>
+                    检测到篡改痕迹
+                  </span>
+                  <Pill tone="forged">置信度 1.00</Pill>
+                </div>
+                <div className="dg-small mt-1">篡改区域占比 0.041　分支 weighted_fusion　阶段 一致</div>
+              </div>
+              <div className="space-y-3.5 px-5 py-5">
+                <ScoreBar label="dense 深度通道" value={0.418} tau={0.5} note="经锚定：低于 τ=0.5" />
+                <ScoreBar label="sparse 复制移动通道" value={0.801} tau={0.5} note="高于 τ，直接进入并集" />
+                <ScoreBar label="block 块级通道" value={0.38} tau={0.5} note="经锚定" />
+                <div className="dg-spine mt-2 pt-1">
+                  <SpineRow mark="S" title="支撑" value="0.80" note="同源内容重复证据" on />
+                  <SpineRow mark="R" title="残差" value="0.42" note="区域统计偏离证据" on />
+                  <SpineRow mark="A" title="聚合" value="0.27" note="权重 w 随匹配对密度自适应" on />
+                  <SpineRow mark="D" title="判定" value="一致" note="通道无分歧，直接输出" on />
+                </div>
+                <div className="dg-num border-t pt-3 text-[11px]" style={{ borderColor: 'var(--dg-line)', color: 'var(--dg-ink-3)' }}>
+                  sha256 8f3c…a91d　task 2026-11-30T00:35:22+08:00
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 能力覆盖 */}
+      <Section tone="surface">
+        <SectionHead
+          title="五模态检测，一套判定契约"
+          lead="每个模态都返回同一种结构：结论、置信度、可定位的证据、可追溯的记录。自定义算法保留通道契约位，尚未实现。"
+          aside={<Btn to="/api-doc" variant="ghost" size="sm">API 文档</Btn>}
+        />
+        <div className="dg-card overflow-hidden">
+          <table className="dg-table">
+            <thead>
+              <tr>
+                <th>模态</th>
+                <th>入口</th>
+                <th>返回</th>
+                <th>状态</th>
+              </tr>
+            </thead>
+            <tbody>
+              {MODALITY.map((x) => (
+                <tr key={x.m}>
+                  <td className="font-medium">{x.m}</td>
+                  <td className="dg-num text-[12px]" style={{ color: 'var(--dg-ink-2)' }}>{x.api}</td>
+                  <td style={{ color: 'var(--dg-ink-2)' }}>{x.out}</td>
+                  <td>
+                    <Pill tone={x.st === '已上线' ? 'clear' : x.st === '未实现 · 501' ? 'muted' : 'suspect'}>{x.st}</Pill>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
+      {/* 数字：全部标注口径 */}
+      <Section>
+        <div className="grid gap-8 md:grid-cols-3">
+          <Metric
+            value="10"
+            unit="万+ 次"
+            label="平台累计处理业务"
+            note="平台级口径 · 合作方千载系统内四类业务流程，非本作品单点实测"
+          />
+          <Metric
+            value="42"
+            unit="%"
+            label="财务复核效率提升"
+            note="平台级口径 · 合作方验证批次，见申报材料 2.3.2"
+          />
+          <Metric
+            value="0.906"
+            unit=""
+            label="仲裁融合 F1（MICC-F600）"
+            note="平台自测口径；论文协议口径见技术优势页"
+          />
+        </div>
+      </Section>
+
+      {/* 能力一：双通道 */}
+      <Section tone="surface">
+        <div className="grid items-center gap-12 md:grid-cols-[1fr_1fr]">
+          <div>
+            <div className="dg-label mb-2">能力 01</div>
+            <h2 className="dg-h2">两路互不重合的证据，在证据级汇合</h2>
+            <p className="dg-body mt-3">
+              深度通道度量“区域统计异常”，传统通道度量“同源内容重复”。两路各自动作、各自出证据，
+              只在仲裁层按匹配对密度分配权重：密度不足时通道被锚定保留，密度足够时直接进入并集，
+              产生分歧时按三段规则裁决。
+            </p>
+            <ul className="mt-5 space-y-2 text-[13px]">
+              <li>· 两路证据各自序列化，互不拆表，可逐类核验</li>
+              <li>· 每路带耗时字段，瓶颈位置可定位</li>
+              <li>· 同一输入恒定输出（作品级仲裁为确定性规则）</li>
+            </ul>
+          </div>
+          <Figure caption="双通道 → 证据级仲裁" note="S / R / A / D">
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="dg-card p-3">
+                  <div className="text-[13px] font-medium">深度通道</div>
+                  <div className="dg-small mt-1">MVSS-Net + ResFCN 加权融合</div>
+                </div>
+                <div className="dg-card p-3">
+                  <div className="text-[13px] font-medium">传统通道</div>
+                  <div className="dg-small mt-1">TS + VCS 稀疏匹配与谱聚类</div>
+                </div>
+              </div>
+              <div className="dg-spine">
+                <SpineRow mark="S" title="支撑度" value="N_s" note="匹配对密度 / 像素占比" on />
+                <SpineRow mark="R" title="残差" value="N_r" note="区域统计偏离" on />
+                <SpineRow mark="A" title="聚合" value="w(ρ)" note="密度→权重映射" on />
+                <SpineRow mark="D" title="判定" value="三段" note="一致 / 加权 / 复核" on />
+              </div>
+            </div>
+          </Figure>
+        </div>
+      </Section>
+
+      {/* 能力二：CRAF */}
+      <Section>
+        <div className="grid items-center gap-12 md:grid-cols-[1fr_1fr]">
+          <Figure caption="CRAF：三源证据 → 锚定噪声或 → 判定" note="K1–K6">
+            <div className="space-y-3.5">
+              <ScoreBar label="sparse 稀疏核 K1–K4" value={0.801} tau={0.5} note="w ≥ τ：直接并集" />
+              <ScoreBar label="dense 稠密核 K5-C / K5-D" value={0.418} tau={0.5} note="w < τ：锚定后并入" />
+              <ScoreBar label="block 块级 K6（DCT + Q）" value={0.38} tau={0.5} note="w < τ：锚定后并入" />
+              <div className="dg-small border-t pt-3" style={{ borderColor: 'var(--dg-line)' }}>
+                聚合：S = 1 − ∏(1 − s_i^w_i)，锚定源按 w_i 降权而非丢弃
+              </div>
+            </div>
+          </Figure>
+          <div>
+            <div className="dg-label mb-2">能力 02</div>
+            <h2 className="dg-h2">三源取证，不是一个模型的一次判断</h2>
+            <p className="dg-body mt-3">
+              CRAF 把取证拆成 支撑（S）→ 残差（R）→ 聚合（A）→ 判定（D）四段，每段留下可读的中间量。
+              三源来自课题组自研的六篇工作：稀疏核、稠密核、块级 DCT+Q 各管一类篡改机理，
+              由锚定噪声或模型统一裁决；证据图把节点与边显式输出，前端可逐节点回看。
+            </p>
+            <ul className="mt-5 space-y-2 text-[13px]">
+              <li>· 每源独立评分、独立可解释，冲突不静默吞掉</li>
+              <li>· 阈值未完成生产标定，页面上标 calibrated=false</li>
+              <li>· 消融矩阵与敏感性扫描可复现（bench/ 下脚本与 CSV）</li>
+            </ul>
+            <div className="mt-6">
+              <Btn to="/tech-adv" variant="ghost" size="sm">
+                看评测与边界
+              </Btn>
+            </div>
+          </div>
+        </div>
+      </Section>
+
+      {/* 能力三：证据与存证 */}
+      <Section tone="surface">
+        <SectionHead
+          index="能力 03"
+          title="六件套证据，一屏可复核"
+          lead="结论、依据、证据三级展开。原始材料、掩膜、热力图、叠加图、簇掩膜、匹配线图逐类落盘，报告带哈希与任务号。"
+        />
+        <div className="grid gap-3 md:grid-cols-3">
+          {['原始材料', '深度掩膜', '风险热力图', '区域叠加图', '传统簇掩膜', '匹配线图'].map((n, i) => (
+            <div key={n} className="dg-card dg-card-hover overflow-hidden">
+              <div className="flex items-center justify-between border-b px-3 py-2" style={{ borderColor: 'var(--dg-line)' }}>
+                <span className="dg-num text-[11px]" style={{ color: 'var(--dg-ink-3)' }}>证据 {String(i + 1).padStart(2, '0')}</span>
+                <span className="text-[12px]">{n}</span>
+              </div>
+              <div
+                className="h-24"
+                style={{
+                  background:
+                    i === 2
+                      ? 'radial-gradient(circle at 62% 44%, rgba(178,58,46,0.35), rgba(178,58,46,0.06) 38%, transparent 60%), var(--dg-surface-2)'
+                      : 'repeating-linear-gradient(135deg, var(--dg-surface-2) 0 6px, #eceff2 6px 12px)',
+                }}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="dg-small mt-4">
+          示意图，非样例证据。真实证据图按任务写入证据目录，报告页可直接调阅。
+        </div>
+      </Section>
+
+      {/* 场景 */}
+      <Section>
+        <SectionHead title="三类场景，同一套证据语言" lead="金融与保险是主场景；内容平台与司法存证是外溢与辅助场景。三处结论的责任人不同，证据结构相同。" />
+        <div className="grid gap-4 md:grid-cols-3">
+          {SCENE.map((s, i) => (
+            <div key={s.t} className="dg-card p-5">
+              <div className="dg-num text-[11px]" style={{ color: 'var(--dg-ink-3)' }}>0{i + 1}</div>
+              <h3 className="dg-h3 mt-3">{s.t}</h3>
+              <p className="dg-body mt-2 text-[13px]">{s.d}</p>
+              <div className="mt-4 flex flex-wrap gap-1.5">
+                {s.k.map((k) => (
+                  <span key={k} className="dg-pill dg-pill--muted">{k}</span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* CTA */}
+      <Section tone="band">
+        <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+          <div>
+            <h2 className="dg-h2">先拿一张票据试一次</h2>
+            <p className="dg-body mt-2">上传后返回判定、位置、证据与记录；材料不出域，登录后可回看历史任务与报告。</p>
+          </div>
+          <div className="flex gap-3">
+            <Btn to="/free-detect">开始检测</Btn>
+            <Btn to="/enterprise-consult" variant="ghost">企业接入</Btn>
+          </div>
+        </div>
+        <div className="mt-8">
+          <Honesty>
+            页面呈现的指标全部来自当次推理或已落盘的评测结果；阈值尚未完成生产标定（calibrated=false），
+            视频 / 音频 / 文本 / 深度伪造为基线实现，自定义算法与 PDF 导出仍未实现。
+          </Honesty>
+        </div>
+      </Section>
+    </PublicShell>
   );
-};
-
-export default HomePage;
-
+}

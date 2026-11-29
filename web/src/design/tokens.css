@@ -1,0 +1,37 @@
+/* DeepGuardian 设计令牌 —— A「鉴真档案」纸面 + B「取证台」深色
+   原则：线与字承担结构，颜色只承担判词；全站零装饰阴影、圆角 2px。 */
+:root {
+  --dg-paper: #f7f8f9;
+  --dg-surface: #ffffff;
+  --dg-surface-2: #f1f3f5;
+  --dg-ink: #11161c;
+  --dg-ink-2: #3b444e;
+  --dg-ink-3: #6c7681;
+  --dg-line: #e3e6ea;
+  --dg-line-2: #cfd5dc;
+
+  /* 判词色：只在“结论/风险”出现，不做装饰 */
+  --dg-forged: #b23a2e;
+  --dg-suspect: #a9761e;
+  --dg-clear: #1f6f5c;
+  --dg-forged-soft: #fbeeeb;
+  --dg-suspect-soft: #fbf4e6;
+  --dg-clear-soft: #edf5f2;
+
+  /* B 取证台 */
+  --dg-desk: #0c1116;
+  --dg-desk-2: #121a22;
+  --dg-desk-line: #22303c;
+  --dg-desk-text: #e7ecf1;
+  --dg-desk-text-2: #93a1ae;
+  --dg-desk-accent: #c8963e;
+
+  --dg-font-ui: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --dg-font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
+  --dg-font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+
+  --dg-r: 2px;
+  --dg-r-sm: 4px;
+  --dg-nav-h: 56px;
+  --dg-ease: cubic-bezier(0.2, 0.6, 0.2, 1);
+}
