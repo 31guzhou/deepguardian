@@ -19,6 +19,11 @@ __all__ = [
     "DeepEvidence",
     "TraditionalEvidence",
     "ArbiterResult",
+    "QualityPrior",
+    "KernelResult",
+    "SparseEvidence",
+    "DenseEvidence",
+    "BlockEvidence",
     "STAGES",
     "BRANCHES",
     "VERDICTS",
@@ -53,6 +58,8 @@ class Keypoint:
     layer: int
     index: int = -1
     descriptor: Optional[np.ndarray] = None
+    # P1 式(2) 的重叠分层下，一个关键点可同时属于相邻两层（只增字段，legacy 保持空）
+    layers: List[int] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -61,6 +68,7 @@ class Keypoint:
             "size": round(float(self.size), 3),
             "angle": round(float(self.angle), 3),
             "layer": int(self.layer),
+            "layers": [int(v) for v in (self.layers or [self.layer])],
             "index": int(self.index),
         }
 
@@ -129,6 +137,10 @@ class Cluster:
     dropped: bool = False
     inlier_count: int = 0
     zncc_peak: Optional[float] = None
+    # CRAF：簇的真实 bool 掩膜（原图坐标）；legacy 路径不填，to_dict 不暴露
+    mask: Optional[np.ndarray] = None
+    # CRAF：产生该簇的内核 id（融合后溯源）；legacy 路径为 None
+    kernel_id: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -144,6 +156,7 @@ class Cluster:
             "dropped": bool(self.dropped),
             "inlier_count": int(self.inlier_count),
             "zncc_peak": None if self.zncc_peak is None else round(float(self.zncc_peak), 4),
+            "kernel_id": self.kernel_id,
         }
 
 
@@ -285,3 +298,196 @@ class ArbiterResult:
         d["timings"] = {k: round(float(v), 3) for k, v in self.timings.items()}
         d["extras"] = dict(self.extras)
         return d
+
+
+@dataclass
+class QualityPrior:
+    """条件项 Q：整图编码史先验（CRAF §2.1）。
+
+    q1 为 15 个低频量化步长估计（空表示未估出）；confidence 是安全阀：
+    低于 quality.min_confidence 时路由必须退回固定阈值，不得用不可信 Q 调制参数。
+    """
+
+    q1: List[float] = field(default_factory=list)
+    qf_est: Optional[float] = None
+    double_compressed: Optional[bool] = None
+    blockiness: float = 0.0
+    confidence: float = 0.0
+    status: str = "ok"
+    timings: Dict[str, float] = field(default_factory=dict)
+    notes: List[str] = field(default_factory=list)
+
+    def trusted(self, cfg: Any = None) -> bool:
+        """Q 是否可用于调制参数（status=ok 且置信度达标）。"""
+        min_conf = 0.5
+        if cfg is not None and hasattr(cfg, "get"):
+            min_conf = float(cfg.get("quality.min_confidence", 0.5))
+        return self.status == "ok" and float(self.confidence) >= float(min_conf) and bool(self.q1)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "q1": [round(float(v), 4) for v in self.q1],
+            "qf_est": None if self.qf_est is None else round(float(self.qf_est), 2),
+            "double_compressed": self.double_compressed,
+            "blockiness": round(float(self.blockiness), 6),
+            "confidence": round(float(self.confidence), 4),
+            "status": self.status,
+            "timings": {k: round(float(v), 3) for k, v in self.timings.items()},
+            "notes": list(self.notes),
+        }
+
+
+@dataclass
+class KernelResult:
+    """稀疏内核统一输出（CRAF §2.2）。四个内核必须同形，mask 为原图坐标 bool[H][W]。"""
+
+    kernel_id: str
+    status: str = "ok"
+    pairs: List[MatchPair] = field(default_factory=list)
+    clusters: List[Cluster] = field(default_factory=list)
+    mask: Optional[np.ndarray] = None
+    score: float = 0.0
+    params_used: Dict[str, Any] = field(default_factory=dict)
+    fallback: bool = False
+    notes: List[str] = field(default_factory=list)
+    timings: Dict[str, float] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "kernel_id": self.kernel_id,
+            "status": self.status,
+            "pair_count": len(self.pairs),
+            "cluster_count": len(self.clusters),
+            "clusters": [c.to_dict() for c in self.clusters],
+            "score": round(float(self.score), 6),
+            "params_used": dict(self.params_used),
+            "fallback": bool(self.fallback),
+            "notes": list(self.notes),
+            "timings": {k: round(float(v), 3) for k, v in self.timings.items()},
+        }
+
+
+@dataclass
+class DenseEvidence:
+    """稠密通道（K5-C CHFM+PM 或 K5-D MVSS×ResFCN）统一输出（CRAF §2.3）。"""
+
+    soft: Optional[np.ndarray] = None
+    mask: Optional[np.ndarray] = None
+    peak: float = 0.0
+    pixel_cov: float = 0.0
+    score: float = 0.0
+    variant: str = "chfm"
+    status: str = "ok"
+    offset_field: Optional[np.ndarray] = None
+    params_used: Dict[str, Any] = field(default_factory=dict)
+    notes: List[str] = field(default_factory=list)
+    timings: Dict[str, float] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "variant": self.variant,
+            "status": self.status,
+            "peak": round(float(self.peak), 4),
+            "pixel_cov": round(float(self.pixel_cov), 6),
+            "score": round(float(self.score), 6),
+            "params_used": dict(self.params_used),
+            "notes": list(self.notes),
+            "timings": {k: round(float(v), 3) for k, v in self.timings.items()},
+        }
+
+
+@dataclass
+class BlockEvidence:
+    """块级通道（K6，P4）输出：块后验 + 编码史 Q（CRAF §2.3）。"""
+
+    post: Optional[np.ndarray] = None
+    mask: Optional[np.ndarray] = None
+    peak: float = 0.0
+    area_ratio: float = 0.0
+    uniform_outside: float = 0.0
+    score: float = 0.0
+    quality: Optional[QualityPrior] = None
+    status: str = "ok"
+    params_used: Dict[str, Any] = field(default_factory=dict)
+    notes: List[str] = field(default_factory=list)
+    timings: Dict[str, float] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "status": self.status,
+            "peak": round(float(self.peak), 4),
+            "area_ratio": round(float(self.area_ratio), 6),
+            "uniform_outside": round(float(self.uniform_outside), 4),
+            "score": round(float(self.score), 6),
+            "quality": self.quality.to_dict() if self.quality is not None else None,
+            "params_used": dict(self.params_used),
+            "notes": list(self.notes),
+            "timings": {k: round(float(v), 3) for k, v in self.timings.items()},
+        }
+
+
+@dataclass
+class SparseEvidence:
+    """稀疏通道统一输出（替代 TraditionalEvidence 的位置，旧类保留给 legacy 路径）。
+
+    kernels 记录本次实际运行的内核（含 params_used 快照），selected 为参与融合的内核 id。
+    """
+
+    plan: Dict[str, Any] = field(default_factory=dict)
+    kernels: List[KernelResult] = field(default_factory=list)
+    selected: List[str] = field(default_factory=list)
+    pairs: List[MatchPair] = field(default_factory=list)
+    clusters: List[Cluster] = field(default_factory=list)
+    mask: Optional[np.ndarray] = None
+    score: float = 0.0
+    keypoint_count: int = 0
+    pair_count: int = 0
+    status: str = "ok"
+    stats: Dict[str, Any] = field(default_factory=dict)
+    notes: List[str] = field(default_factory=list)
+    timings: Dict[str, float] = field(default_factory=dict)
+
+    def to_legacy(self, shape: Optional[List[int]] = None) -> TraditionalEvidence:
+        """转成既有 TraditionalEvidence（legacy 路径与前端字段继续可用）。"""
+        area_ratio = 0.0
+        if self.mask is not None:
+            area_ratio = float(np.asarray(self.mask).mean())
+        pixel_total = 0
+        if shape:
+            pixel_total = int(shape[0]) * int(shape[1])
+        elif self.mask is not None:
+            pixel_total = int(np.asarray(self.mask).size)
+        pairs = sorted(self.pairs, key=lambda p: int(p.pair_id))
+        return TraditionalEvidence(
+            pairs=pairs,
+            clusters=list(self.clusters),
+            pair_count=len(pairs),
+            pair_count_raw=int(self.stats.get("pair_count_raw", len(pairs))),
+            cluster_count=len(self.clusters),
+            cluster_area_ratio=area_ratio,
+            match_density=float(self.stats.get("match_density", 0.0)),
+            trad_mask=self.mask,
+            status=self.status,
+            fallback=any(k.fallback for k in self.kernels),
+            keypoint_count=int(self.keypoint_count),
+            pixel_total=pixel_total,
+            image_shape=list(shape) if shape else None,
+            timings=dict(self.timings),
+            notes=list(self.notes),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "plan": dict(self.plan),
+            "kernels": [k.to_dict() for k in self.kernels],
+            "selected": list(self.selected),
+            "pair_count": int(self.pair_count),
+            "cluster_count": len(self.clusters),
+            "clusters": [c.to_dict() for c in self.clusters],
+            "score": round(float(self.score), 6),
+            "keypoint_count": int(self.keypoint_count),
+            "status": self.status,
+            "stats": dict(self.stats),
+            "notes": list(self.notes),
+            "timings": {k: round(float(v), 3) for k, v in self.timings.items()},
+        }

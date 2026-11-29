@@ -167,6 +167,20 @@ def _run_trad(bgr: Any, cfg: Any, timing: Dict[str, float]) -> Tuple[Optional[Tr
         return None, "traditional_failed"
 
 
+def _run_craf_channels(bgr: Any, cfg: Any, timing: Dict[str, float]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """CRAF 三通道（K6 的 Q → 稀疏 → 按计划稠密）；返回 (中间证据, 错误码)。"""
+    try:
+        from .craf import run_channels
+
+        t0 = time.perf_counter()
+        ev = run_channels(bgr, cfg, timing)
+        timing["craf_channels_ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
+        return ev, None
+    except Exception as exc:  # noqa: BLE001
+        _log.exception("craf channels failed: %s", exc)
+        return None, "craf_failed"
+
+
 def analyze_image(
     image_bytes: bytes,
     filename: str,
@@ -191,9 +205,21 @@ def analyze_image(
     deep_err: Optional[str] = None
     trad: Optional[TraditionalEvidence] = None
     trad_err: Optional[str] = None
+    craf_ev: Optional[Dict[str, Any]] = None
+    craf_extra: Dict[str, Any] = {}
 
+    # CRAF 只在真实传统后端（cv2）下接管；stub/unavailable 一律走 legacy，
+    # 否则 stub 模式的既有契约（trad_mask/trad_lines/固定 mask）会被真实 SIFT 破坏
+    from ..channels.traditional import backend_kind as _trad_backend
+
+    use_craf = (bool(cfg.get("craf.enabled", True))
+                and bool(scene.get("traditional", True))
+                and bool(cfg.get("traditional.enabled", True))
+                and _trad_backend(cfg) == "cv2")
     fut = None
-    if bool(scene.get("traditional", True)) and bool(cfg.get("traditional.enabled", True)):
+    if use_craf:
+        fut = _TRAD_POOL.submit(_run_craf_channels, bgr, cfg, timings)
+    elif bool(scene.get("traditional", True)) and bool(cfg.get("traditional.enabled", True)):
         fut = _TRAD_POOL.submit(_run_trad, bgr, cfg, timings)
     else:
         trad_err = "scene_disabled"
@@ -205,10 +231,16 @@ def analyze_image(
 
     if fut is not None:
         try:
-            trad, trad_err = fut.result(timeout=float(cfg.get("app.request_timeout_s", 120)))
+            payload, err = fut.result(timeout=float(cfg.get("app.request_timeout_s", 120)))
         except Exception as exc:  # noqa: BLE001
             _log.warning("traditional join failed: %s", exc)
-            trad, trad_err = None, "traditional_timeout"
+            payload, err = None, "traditional_timeout"
+        if use_craf:
+            craf_ev, trad_err = payload, err
+        else:
+            trad, trad_err = payload, err
+    if use_craf and craf_ev is None:
+        trad = None
 
     if deep is not None:
         timings["pre_ms"] = round(float(deep.timings.get("pre", timings.get("pre_ms", 0.0))), 3)
@@ -216,15 +248,35 @@ def analyze_image(
     else:
         timings["deep_ms"] = 0.0
 
-    if deep is None and (trad is None or trad.status != "ok"):
-        raise DGError(
-            "detector_unavailable",
-            "深度与传统两路均不可用",
-            details={"deep": deep_err, "traditional": trad_err},
-        )
+    arb: Optional[Any] = None
+    if use_craf and craf_ev is not None:
+        try:
+            from .craf import arbitrate as craf_arbitrate
 
-    arb = arbitrate(deep, trad, cfg, image_shape=(h, w))
-    timings["arb_ms"] = round(float(arb.timings.get("arb_ms", 0.0)), 3)
+            t_arb = time.perf_counter()
+            arb, trad, craf_extra = craf_arbitrate(craf_ev, deep, cfg, scene["name"], (h, w), timings)
+            timings["arb_ms"] = round((time.perf_counter() - t_arb) * 1000.0, 3)
+        except Exception as exc:  # noqa: BLE001
+            _log.warning("craf arbitration failed, fallback to legacy: %s", exc)
+            craf_ev, craf_extra = None, {}
+            if trad is None:
+                from ..channels.traditional import analyze as _trad_analyze
+
+                try:
+                    trad = _trad_analyze(bgr, cfg, timings)
+                except Exception as exc2:  # noqa: BLE001
+                    _log.warning("legacy traditional fallback failed: %s", exc2)
+                    trad, trad_err = None, "traditional_failed"
+
+    if arb is None:
+        if deep is None and (trad is None or trad.status != "ok"):
+            raise DGError(
+                "detector_unavailable",
+                "深度与传统两路均不可用",
+                details={"deep": deep_err, "traditional": trad_err},
+            )
+        arb = arbitrate(deep, trad, cfg, image_shape=(h, w))
+        timings["arb_ms"] = round(float(arb.timings.get("arb_ms", 0.0)), 3)
     if bool(getattr(arb, "degraded", False)):
         METRICS.inc("dg_detect_degraded_total",
                     reason=str(getattr(arb, "degraded_reason", None) or "unknown"))
@@ -281,8 +333,15 @@ def analyze_image(
             "aspect_preserved": bool(deep.aspect_preserved) if deep is not None else False,
             "calibrated": False,
             "decision": arb.decision,
+            "craf_mode": "unified" if craf_extra else "legacy",
         }
     )
+    if craf_extra:
+        # 既有契约键 trad_ms 必须保留（统一通道用它承载稀疏通道耗时）
+        timings.setdefault("trad_ms", round(float(timings.get("craf_channels_ms", 0.0)), 3))
+        metrics["craf_sources"] = list(craf_extra.get("sources") or [])
+        metrics["craf_source_scores"] = dict(craf_extra.get("source_scores") or {})
+        metrics["craf_plan"] = dict(craf_extra.get("plan") or {})
 
     result = {
         "task_id": task_id,
@@ -315,6 +374,7 @@ def analyze_image(
         "deep": deep.to_dict() if deep is not None else {"status": deep_err or "unavailable"},
         "degraded": bool(arb.degraded),
         "degraded_reason": arb.degraded_reason,
+        "craf": craf_extra,
         "created_at": now_iso(),
         "filename": _safe_name(filename),
         "image": {"w": int(w), "h": int(h)},

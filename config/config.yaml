@@ -66,8 +66,16 @@ traditional:
   backend: auto      # auto | cv2 | stub
   allow_stub: false
   s_std: 3000              # E01：s=3000/max(M,N)（仅当 max>3000 才缩放，否则 s=1）
-  gray_levels: 13          # A18 4.2.1
-  contrast_threshold: 0.01 # 待标定
+  gray_levels: 13          # A18 4.2.1 / P1 p.4 §3.2（L=13）
+  contrast_threshold: 0.1  # P1 p.4 §3.1 原值（0.01 为早期待标定值，已按论文校正）
+  # P1 §3.1 尺度归一化：长边归一到 s_std（双向）。true 时小图会放大以获得足够关键点；
+  # max_upscale_pixels 为放大后的像素预算（超预算按比例封顶）。false = 历史行为（只缩小不放大）。
+  scale_normalize: true
+  max_upscale_pixels: 4000000
+  # 灰度分层风格：equal=等宽 256/L（legacy 行为，逐位不变）；paper=ω1=10 重叠、ω2=30 步长（P1 式(2)）
+  layer_style: equal
+  layer_overlap: 10        # P1 p.4 式(2) ω1
+  layer_step: 30           # P1 p.4 式(2) ω2
   edge_threshold: 10       # 待标定
   sigma: 1.6               # 待标定
   g2nn_k: 10
@@ -78,7 +86,7 @@ traditional:
     mode: affine_hypothesis  # affine_hypothesis | direction_bin
     k: 500                   # E01 τ=500（循环次数）
     t_res: 5.0               # E01 Ts=5（像素残差阈值）
-    rho: 0.5                 # E01 稀疏度阈值 0.5（1 占比低于 0.5 剔除）
+    rho: 0.05                # P1 JVCI2026 终版 Φ=0.05（0.5 为早期版本值，已按终版校正）
     s_min: 2                 # 待标定
     neighbors: 12            # E01 w=12（近邻点数）
     sample_distance: 200     # E01 D_dis=200（采样距离约束）
@@ -138,6 +146,13 @@ arbiter:
   tau_weight: 0.5                   # B03 3.4.4
   thr_prob: 0.50                    # 方案取值
   m_sat: 60.0                       # 待标定（对/百万像素）
+  block_weight: 0.4                 # 待标定：块级源权重（<tau 即"需锚定佐证"）
+  # 场景系数矩阵 M（A23 §3.5 只给机制无数值 → 待标定；缺省 1.0 即不改变基线）
+  matrix: {}
+  removal:                          # 单区移除联合判据（自定，CRAF §5）
+    theta_blk: 0.5
+    theta_low: 0.5
+    area_min: 0.002
   calibrated: false                 # 未做置信度校准（A23 3.5 需要复核回流，暂无）
 
 evidence:
@@ -188,6 +203,131 @@ store:
     bucket_evidence: dg-evidence
     enabled: true
   local_fallback: true            # MySQL/Redis/MinIO 不可用时回退本地实现
+
+
+# ---------------------------------------------------------------------------
+# CRAF 统一取证引擎（docs/CRAF_DESIGN.md §4）
+# craf.enabled=false 时 pipeline 走今日两通路（legacy），行为不变。
+# 凡"状态"为 自定/待标定的参数，注释必须同标，不得写成论文值。
+# ---------------------------------------------------------------------------
+craf:
+  enabled: true            # 主流程开关（S3 接线后生效；false → legacy）
+  scene: free              # 场景系数矩阵查表键
+  emit_graph: true         # 结果里带 evidence_graph
+  plan_stats: true         # 用 prepare 的真实统计量做二次规划
+  max_upscale_pixels: 4000000  # R0 上采样的像素上限（超限只放大到该预算）
+
+quality:
+  min_confidence: 0.5      # 自定：低于此值全链路退回固定阈值（安全阀）
+  double_thr: 0.3          # 自定：双量化周期峰显著度阈值
+  qf_map: auto             # 自定：Q1 均值 → QF 分段线性映射
+
+routing:
+  # 全部待标定；保守默认 = K1+K3，路由不利也不低于固定基线
+  qf_high: 80              # QF ≥ 此值 → 走 R7 降档（低压缩更依赖稠密通道）
+  qf_low: 40               # QF ≤ 此值 → 走 R8（高压缩下稀疏证据需放宽）
+  e_min: 0.02              # 纹理能量下限（低于 → 平滑图，启用 K5）
+  s_ratio: 1.6             # 首末奇异值比（大于 → 多区域）
+  cov_min: 0.02            # 匹配覆盖度下限（低于 → 稀疏失明，启用 K5）
+  theta_f: 0.35            # 平坦区占比阈值（大于 → 启用 K5）
+  upscale_px: 1200         # 短边 < 此值 → R0 上采样
+  min_pairs_density: 30    # 对数下限：低于则聚类类内核降档
+  kp_min: 40               # 关键点下限：低于 → 视作稀疏失明
+
+kernels:
+  mpdbscan:                # K2（P5，中国图象图形学报 2024）
+    levels: 13             # 自定（P5 未给，取与 K1 一致）
+    overlap: 10            # P5 p.3599 式(2)
+    step: 30               # P5 p.3599 式(2)
+    r_ratio: 0.37          # P5 p.3599 式(4)
+    k_dist: 4              # P5 p.3601 式(6)
+    eps_alpha: 5.0         # P5 p.3601 式(6)
+    nearp: 12              # P5 p.3602 式(8)
+    beta: 4                # P5 p.3602 式(8)
+    min_pts: 4             # P5 p.3601 §1.3.3
+    lambda_sigma: 20.0     # P5 p.3602 式(9)
+    dp_thresholds: [0.00025, 0.00030, 0.00040, 0.00045]  # P5 p.3603 式(11)
+    t_outlier: 10.0        # P5 p.3603 式(13)
+    t_zncc: 0.6            # P5 p.3603 式(14)
+    area_mode: union       # 自定（P5 未给）
+    morph: {k: 3, min_area: 200}  # 自定（P5 未给）
+  prior_dbscan:            # K3（P3，Springer 2025）
+    n_p: 10000             # P3 p.244 式(2)
+    t_rho: 0.005           # P3 p.244 式(2)
+    r_ratio: 0.6           # P3 p.244 式(4)
+    r_alpha: 0.1           # P3 p.247 式(7)
+    min_pts: 5             # P3 p.247 §2.3（>4）
+    min_pairs: 5           # P3 p.247 §2.3（>4）
+    beta: 14.0             # P3 p.247 式(9)
+    gamma: 0.3333          # P3 p.248 式(11)（1/3）
+    t1: 9.0                # P3 p.250 式(13)（原文平方范数；按距离≤3px 实现，已注明）
+    t2: 0.5                # P3 p.250
+    ransac_iters: 50       # P3 p.250
+    n_iter: 10             # P3 p.250
+    merge_vote: 6          # 自定（P3 未给）：10 次迭代中 ≥6 次命中才保留
+    sigma_mode: approx     # 自定（P3 未给）：σ_px = σ_kp × 2^(octave/3)，缺失取 1.0
+  rdc:                     # K4（P2，JVCI 2024）
+    norm: 3000             # P2 p.3 式(1)：max<2000 → 3000/max，否则 1
+    contrast: 0.1          # P2 p.3 §2.2
+    layers: 13             # P2 p.3 式(2)
+    ta: 20                 # P2 p.3 式(2) T_a
+    tb: 30                 # P2 p.3 式(2) T_b
+    r_ratio: 0.4           # P2 p.3 §2.3
+    t_step: 100            # P2 p.4 式(9)
+    t_m: 4                 # P2 p.4 式(9)
+    max_centers: 60        # P2 p.5 §2.5.4
+    r_div: 10.0            # P2 p.5 式(11)：r=max(M,N)/10
+    t_p: 10.0              # P2 p.5 式(13)
+    q_roi: 20.0            # P2 p.5 式(14)
+    t_zncc: 0.6            # P2 p.5 式(16)
+
+filters:
+  rlhf:                    # P2 p.3 式(6)：保留秩区间
+    lo: 0.1                # 原文 n_p/10；上界原文 19n_p/10 超过总对数，判定排版错误
+    hi: 0.9                # 自定修正（原文 1.9n_p 不可满足）
+    enabled: true
+  direction:               # P2 p.4 式(8)：方向距离
+    z_ratio: 0.05          # 自定（原文只写"正整数"）：Z = 短边 × 0.05
+    bins: 4                # 自定：θ 折半空间分箱数
+
+dense:                     # K5-C（P6，现代计算机 2023）
+  enabled: false           # 主流程开关（S4 全部消融通过后置 true）
+  variant: chfm            # chfm | mvss_resfcn（后者复用 channels/deep.py）
+  work_size: [384, 512]    # P6 p.4 实验设定
+  chfm:
+    pairs: s16             # 自定：清单见 CRAF_DESIGN §6.1（原文只给"16 对"未列）
+    patch: 16              # P6 p.28 §2.1
+    stride: 8              # 待标定
+    norm: minmax           # P6 p.29 式(7)
+  pm:
+    iters: 5               # 自定（P6 未给）
+    exclude_below: 8       # P6 p.29 §2.2.1
+    search: halving         # P6 p.30：半径从最长边逐轮减半至 1
+    metric: l1             # 自定（P6 未给）
+    seed: 42
+  dlf:
+    radius: 6              # P6 p.30 式(14)
+    thr: 300.0             # P6 p.30 式(14)
+  post:
+    median_radius: 4       # P6 p.30
+    min_dist: 50           # P6 p.30
+    min_area: 600          # P6 p.30
+    morph: {k: 3, dilate: 1}  # 自定（P6 未给）
+
+blocks:                    # K6（P4，计算机工程与科学 2025）
+  enabled: true
+  channel: y               # P4 p.1790 §3.1
+  block: 8                 # P4 p.1790 §3.1
+  n_coef: 15               # P4 p.1791 §3.1（ZigZag 低频）
+  crop_edge: true          # P4 p.1791 §3.2
+  qe_min: 1                # P4 p.1791 §3.2
+  qe_max: 64               # P4 p.1791 §3.2
+  q1_mode: per_coef        # 自定（P4 式(4) 与伪码矛盾，取 15 频独立一维搜索）
+  threshold: 0.8           # P4 p.1792 §3.4（P≥阈值判篡改）
+  diffuse:
+    k: 0.1                 # 自定（P4 未给参数）：Perona-Malik 传导系数
+    dt: 0.2                # 自定
+    iters: 5               # 自定
 
 bench:
   gt_dir: ""                      # 默认 legacy_root/data_example

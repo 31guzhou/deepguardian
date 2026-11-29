@@ -22,6 +22,15 @@
 | MinIO 两桶（store/objects.py） | **experimental** | 仅单测调用；pipeline 未接入；生产门禁 A-10 强制关闭 store.minio.enabled | bucket 配置存在 | test_store | experimental（禁止生产启用，禁止对外宣称已用） |
 | 真 Express 4 实现 | **experimental** | gateway/src/express_app.js 未跑（无 npm registry） | — | 仅 node --check | experimental（默认零依赖 server.js） |
 | ONNX/CPU 优化 | **unsupported** | 0 代码 | — | — | unsupported（文档只能写“规划”，不得写已实现） |
+| CHFM 约束拼接检测（+PatchMatch，CRAF K5-C） | **experimental** | `inference/channels/dense/channel.analyze`；主流程开关 `dense.enabled=false`（未进主流程） | DenseEvidence（dgcommon.types） | test_dense_channel（8 项）；var/k5_struct.py 结构化合成图 P=0.84/R=0.37 | experimental（有代码有单测，**未进主流程、未标定、未做消融**，禁止对外宣称已用） |
+| 点密度＋先验密度聚类（Prior-DBSCAN，CRAF K3） | **experimental** | `inference/channels/traditional/kernels/prior_dbscan.py`（plan 可达，craf.enabled=true 时进稀疏通道） | KernelResult（dgcommon.types） | test_k3_prior_dbscan（4 项） | experimental（进主流程但仅合成/4 图实跑，**阈值未标定**） |
+| CRAF 稀疏内核 K1（VCS 谱聚类，P1） | **experimental** | `kernels/spectral_k.py`（复用既有 tendency/spectral/ransac/zncc） | KernelResult | test_craf_channels / test_traditional | experimental（进主流程；4 图 K1 F1 0.089/0.195/0.023/0.000，无统计效力） |
+| CRAF 稀疏内核 K4（RDC+RLHF+方向距离，P2） | **experimental** | `kernels/rdc.py` + `filters.py` | KernelResult | test_craf_channels | experimental（进主流程；4 图仅 1 图检出 F1 0.010） |
+| CRAF 三通道 N 源仲裁 + 移除联合判据 + 证据图谱 | **experimental** | `arbiter/nsource.py` + `orchestrator/craf.py`；两源委托 B03（逐位一致有单测） | ArbiterResult.extras.evidence_graph | test_nsource（9 项）/ test_craf_arbitration（5 项） | experimental（三源尚未齐：K6 未落地） |
+| CRAF 路由 R0-R8 / 条件项 Q 门控 | **experimental** | `orchestrator/routing.py`；Q 不可信时 R2-R8 全部不生效 | RoutingPlan | test_craf_routing（9 项） | experimental（Q 估计依赖 K6，未落地前恒走固定阈值） |
+| K2 MP-DBSCAN（P5）/ K6 块级（P4） | **unsupported** | 进行中（0 代码落地前不得改动本行） | — | — | unsupported |
+| AIGC 五级流水 | **unsupported** | 0 代码；deepfake 仅 `skin_face_forensics` 基线取证 | — | — | unsupported（同上；五级流水未实现） |
+| 业务域判别（业务材料验证集） | **unsupported** | 0 代码；`scene` 是请求参数不是判别结果 | — | — | unsupported（96.1%/Kappa 0.86 无代码与数据产出路径） |
 | PDF 导出 | **unsupported** | 返回 501 not_implemented（X-16） | — | test_api_compat | unsupported |
 | 自定义算法上传 | **unsupported** | 返回 501（X-09） | — | test_api_compat | unsupported |
 | Redis/MySQL 真持久化 | 代码完整、未实测 | repo/redis_store 完整路径 | 7 表 + 迁移 | MemoryRepo/MemoryCache | implemented-unverified（本机无服务，标待核查） |
@@ -34,3 +43,11 @@
 脚本检查：router.CAPABILITIES 的每个模态都有 /v1 与 /internal 路由、schema 枚举、测试覆盖；
 实验开关（minio/result_cache/cross_process_lock/callback_retry）有配置键与调用点或已在本表登记；
 本文件必须显式登记 MinIO/Express/ONNX 三态。
+
+## 目标态设计（不改变上表判定）
+
+以下文档描述目标态设计，**不构成已实现声明**；上表三态以代码与实跑为准，不因设计文档而变更：
+
+- `docs/TECH_V2_UNIFIED.md`：统一取证引擎技术描述（CRAF 框架、六内核、条件项与仲裁融合）。
+- `docs/CRAF_DESIGN.md`：工程规格（模块划分、数据结构、函数签名、参数来源表、路由规则、评测协议）。
+- 六篇论文的逐篇审读（创新点/参数/公开代码核查/可复现性）：`D:/all/2-DG/论文/论文技术审读_六篇.md`。

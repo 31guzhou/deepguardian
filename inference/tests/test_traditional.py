@@ -383,7 +383,8 @@ class TestE01Params(unittest.TestCase):
         self.assertEqual(int(cfg.get("traditional.tendency.neighbors")), 12, "w=12")
         self.assertEqual(float(cfg.get("traditional.tendency.sample_distance")), 200.0, "D_dis=200")
         self.assertEqual(float(cfg.get("traditional.tendency.t_res")), 5.0, "Ts=5")
-        self.assertEqual(float(cfg.get("traditional.tendency.rho")), 0.5, "稀疏阈值 0.5")
+        # JVCI 2026 终版 Φ=0.05；0.5 是早期版本值（CRAF_DESIGN §4.1 已记为口径校正）
+        self.assertEqual(float(cfg.get("traditional.tendency.rho")), 0.05, "稀疏阈值 Φ=0.05（终版）")
         self.assertEqual(float(cfg.get("traditional.spectral.sigma")), 0.2, "σ=0.2")
         self.assertEqual(int(cfg.get("traditional.spectral.alpha")), 5, "α=5")
         self.assertEqual(int(cfg.get("traditional.zncc.window")), 5, "5×5 ZNCC")

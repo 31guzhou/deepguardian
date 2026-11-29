@@ -25,7 +25,7 @@
 | # | 命令（DG 根目录） | 结果 |
 |---|---|---|
 | 1 | python -m compileall -q inference scripts bench | exit 0 |
-| 2 | python -m unittest discover -s inference/tests -t . | **259 tests, OK (skipped=4)** |
+| 2 | python -m unittest discover -s inference/tests -t . | **308 tests, OK (skipped=4)** |
 | 3 | python scripts/smoke.py | **40/40 PASS**（stub 后端 + 多模态合成输入，含四模态落库） |
 | 4 | node --test gateway/test/ | **46 tests, 46 pass, 0 fail**（38 原有 + 8 同源托管） |
 | 5 | node web/scripts/verify_no_fake.mjs | **9/9 PASS**（9 类假数据/过时口径计数均为 0） |

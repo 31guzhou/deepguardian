@@ -37,14 +37,35 @@ def s_std_of(cfg: Any, default: int = 1024) -> int:
     return int(get("traditional.s_std", default))
 
 
-def resize_work(image_bgr: np.ndarray, s_std: int) -> Tuple[np.ndarray, float]:
-    """长边缩放到 s_std；返回 (工作图, scale=工作图/原图)。短边不放大。"""
+def resize_work(
+    image_bgr: np.ndarray,
+    s_std: int,
+    upscale: bool = False,
+    max_pixels: int = 0,
+) -> Tuple[np.ndarray, float]:
+    """长边归一到 s_std；返回 (工作图, scale=工作图/原图)。
+
+    P1 的"尺度归一化"是**双向**的：长边 > s_std 缩下来，长边 < s_std 放大上去
+    （论文原文 normalizes the image scale to obtain a sufficient number of keypoints）。
+    upscale=True 才放大（由 tradicional.scale_normalize 控制），并用 max_pixels 限预算；
+    upscale=False 时保持历史行为（只缩小、不放大，legacy 逐位不变）。
+    """
     arr = np.asarray(image_bgr)
     h, w = arr.shape[:2]
     long_side = max(h, w)
-    if s_std <= 0 or long_side <= s_std:
+    if s_std <= 0:
         return arr, 1.0
-    scale = float(s_std) / float(long_side)
+    if long_side > s_std:
+        scale = float(s_std) / float(long_side)
+    elif upscale and long_side < s_std:
+        scale = float(s_std) / float(long_side)
+        if max_pixels > 0:
+            cap = float(np.sqrt(float(max_pixels) / float(max(1, h * w))))
+            scale = max(1.0, min(scale, cap))
+        if scale < 1.2:
+            return arr, 1.0
+    else:
+        return arr, 1.0
     new_w = max(1, int(round(w * scale)))
     new_h = max(1, int(round(h * scale)))
     # cv2 优先，无 cv2 用 PIL；两者都不改 dtype
@@ -59,11 +80,22 @@ def resize_work(image_bgr: np.ndarray, s_std: int) -> Tuple[np.ndarray, float]:
         return np.asarray(out), scale
 
 
-def bin_layers(gray: np.ndarray, kps: Sequence[Keypoint], levels: int = 13) -> None:
+def bin_layers(
+    gray: np.ndarray,
+    kps: Sequence[Keypoint],
+    levels: int = 13,
+    overlap: int = 0,
+    step: int = 0,
+) -> None:
     """5x5 灰度分层：原地写 kp.layer（方案 3.2.2 第③步，纯 numpy）。
 
-    layer = min(levels-1, floor(g / (256/levels)))，levels=13 时即
-    layer = min(12, floor(g / 19.69))。用积分图一次算完所有关键点邻域均值。
+    两种风格（styles）：
+    - 默认（overlap=0 / step=0）：等宽分箱 layer = min(L-1, floor(g / (256/L)))，
+      legacy 通道沿用，逐位不变；
+    - P1 式(2)（step>0）：区间 [a_i, b_i] = [i*(step-overlap), min(i*(step-overlap)+step, 255)]，
+      13 层、ω1=10（重叠）、ω2=30（步长）。区间互相重叠，一个点可属相邻两层，
+      因此同时回填 kp.layers（多归属）与 kp.layer（中心最近层，供单层消费者）。
+    用积分图一次算完所有关键点邻域均值。
     """
     g = np.asarray(gray)
     if g.ndim == 3:
@@ -84,8 +116,22 @@ def bin_layers(gray: np.ndarray, kps: Sequence[Keypoint], levels: int = 13) -> N
     sums = ii[y1, x1] - ii[y0, x1] - ii[y1, x0] + ii[y0, x0]
     counts = np.maximum((x1 - x0) * (y1 - y0), 1)
     means = sums / counts.astype(np.float64)
-    step = 256.0 / float(levels)
-    layers = np.floor(means / step).astype(int)
+    if int(step) > 0 and int(step) > int(overlap):
+        # P1 式(2)：重叠分层，a_i = i*(ω2-ω1)，b_i = min(a_i+ω2, 255)
+        width = float(step)
+        stride = float(step) - float(overlap)
+        for kp, mean in zip(kps, means):
+            members = [
+                i for i in range(levels)
+                if i * stride <= mean <= min(i * stride + width, 255.0)
+            ]
+            if not members:
+                members = [int(min(levels - 1, max(_LAYER_MIN, round((mean - width / 2.0) / stride))))]
+            kp.layers = [int(v) for v in members]
+            kp.layer = int(members[len(members) // 2])
+        return
+    width = 256.0 / float(levels)
+    layers = np.floor(means / width).astype(int)
     layers = np.clip(layers, _LAYER_MIN, levels - 1)
     for kp, layer in zip(kps, layers):
         kp.layer = int(layer)
@@ -95,6 +141,7 @@ def extract(
     image_bgr: np.ndarray,
     cfg: Any = None,
     work_w: Optional[int] = None,
+    layer_style: Optional[str] = None,
 ) -> Tuple[List[Keypoint], float]:
     """提取 SIFT 关键点（需 cv2）；返回 (keypoints 原图坐标, scale)。
 
@@ -103,7 +150,7 @@ def extract(
     """
     get = cfg.get if hasattr(cfg, "get") else (lambda k, d=None: d)
     s_std = int(work_w) if work_w else s_std_of(cfg)
-    contrast = float(get("traditional.contrast_threshold", 0.01))
+    contrast = float(get("traditional.contrast_threshold", 0.1))
     edge = float(get("traditional.edge_threshold", 10.0))
     sigma = float(get("traditional.sigma", 1.6))
     levels = int(get("traditional.gray_levels", 13))
@@ -114,7 +161,11 @@ def extract(
         raise RuntimeError("cv2 unavailable: %s" % exc)
 
     arr = np.asarray(image_bgr)
-    work, scale = resize_work(arr, s_std)
+    scale_norm = bool(get("traditional.scale_normalize", False))
+    max_px = int(get("traditional.max_upscale_pixels", 4000000))
+    up_gate = int(get("routing.upscale_px", 1200))
+    do_upscale = bool(scale_norm) and work_w is None and min(arr.shape[0], arr.shape[1]) < up_gate
+    work, scale = resize_work(arr, s_std, upscale=do_upscale, max_pixels=max_px)
     gray_work = to_gray(work)
     gray_full = to_gray(arr)
 
@@ -137,7 +188,15 @@ def extract(
                 descriptor=d,
             )
         )
-    bin_layers(gray_full, kps, levels)
+    style = str(get("traditional.layer_style", "equal"))
+    if layer_style is not None:
+        style = str(layer_style)
+    if style == "paper":
+        bin_layers(gray_full, kps, levels,
+                   int(get("traditional.layer_overlap", 10)),
+                   int(get("traditional.layer_step", 30)))
+    else:
+        bin_layers(gray_full, kps, levels)
     return kps, scale
 
 

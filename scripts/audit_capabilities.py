@@ -27,6 +27,10 @@ EXPERIMENTAL = (
     ("MinIO 两桶", "store.minio.enabled", "experimental", "MinIO"),
     ("真 Express 4", None, "experimental", "Express"),
     ("ONNX/CPU 优化", None, "unsupported", "ONNX"),
+    ("CHFM 约束拼接检测", None, "experimental", "CHFM"),
+    ("点密度＋先验密度聚类", None, "experimental", "点密度"),
+    ("AIGC 五级流水", None, "unsupported", "AIGC"),
+    ("业务域判别", None, "unsupported", "业务域"),
 )
 SWITCHES = ("store.minio.enabled", "app.result_cache_enabled",
             "deep.cross_process_lock", "app.callback_retry_enabled", "deep.lock_fail_closed")
