@@ -27,8 +27,9 @@
 | CRAF 稀疏内核 K1（VCS 谱聚类，P1） | **experimental** | `kernels/spectral_k.py`（复用既有 tendency/spectral/ransac/zncc） | KernelResult | test_craf_channels / test_traditional | experimental（进主流程；4 图 K1 F1 0.089/0.195/0.023/0.000，无统计效力） |
 | CRAF 稀疏内核 K4（RDC+RLHF+方向距离，P2） | **experimental** | `kernels/rdc.py` + `filters.py` | KernelResult | test_craf_channels | experimental（进主流程；4 图仅 1 图检出 F1 0.010） |
 | CRAF 三通道 N 源仲裁 + 移除联合判据 + 证据图谱 | **experimental** | `arbiter/nsource.py` + `orchestrator/craf.py`；两源委托 B03（逐位一致有单测） | ArbiterResult.extras.evidence_graph | test_nsource（9 项）/ test_craf_arbitration（5 项） | experimental（三源尚未齐：K6 未落地） |
-| CRAF 路由 R0-R8 / 条件项 Q 门控 | **experimental** | `orchestrator/routing.py`；Q 不可信时 R2-R8 全部不生效 | RoutingPlan | test_craf_routing（9 项） | experimental（Q 估计依赖 K6，未落地前恒走固定阈值） |
-| K2 MP-DBSCAN（P5）/ K6 块级（P4） | **unsupported** | 进行中（0 代码落地前不得改动本行） | — | — | unsupported |
+| CRAF 路由 R0-R8 / 条件项 Q 门控 | **experimental** | `orchestrator/routing.py`；Q 不可信时 R2-R8 全部不生效 | RoutingPlan | test_craf_routing（9 项） | experimental（Q 已由 K6 产出，R7/R8 实测可触发；阈值待标定） |
+| K2 对侧约束密度聚类（MP-DBSCAN，CRAF K2，P5） | **experimental** | `kernels/mpdbscan.py`（plan 可达） | KernelResult | test_k2_mpdbscan（3 项） | experimental（进主流程；4 图拼接样例把 K1 的 0.023 抬到并集 0.220，无统计效力） |
+| K6 块级通道 + 条件项 Q（P4） | **experimental** | `inference/channels/blocks/channel.analyze` + `dgcommon/quality.estimate_dct_prior`（主流程 blocks.enabled=true 时进块级源） | BlockEvidence / QualityPrior | test_blocks（13 项）/ test_quality（9 项）；JPEG90 → qf 91.1 | experimental（Q 已可触发路由 R7/R8；阈值未标定、confidence 口径待重标） |
 | AIGC 五级流水 | **unsupported** | 0 代码；deepfake 仅 `skin_face_forensics` 基线取证 | — | — | unsupported（同上；五级流水未实现） |
 | 业务域判别（业务材料验证集） | **unsupported** | 0 代码；`scene` 是请求参数不是判别结果 | — | — | unsupported（96.1%/Kappa 0.86 无代码与数据产出路径） |
 | PDF 导出 | **unsupported** | 返回 501 not_implemented（X-16） | — | test_api_compat | unsupported |

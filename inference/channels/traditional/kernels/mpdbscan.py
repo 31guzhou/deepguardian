@@ -13,9 +13,15 @@ x < x'（x = x' 时 y < y'）；否则对调。右侧端点 p' 不参与聚类�
 
 式(6) Eps 口径（原文实现）：分别对两侧点集算每个点的第 k=4 近距离并升序，
 各取前 floor(n/2) 个，拼接后求均值，再乘 α=5。前半部分用于排除离群点。
+自定偏差：同一侧多个匹配对可能共享端点（G2NN 一对多），重复坐标会让第 4 近距离退化为 0
+进而把 Eps 压到 0；本实现在算第 k 距离前先对���侧坐标去重（eps_dedupe），docstring 与
+params_used 同标，聚类对象仍是"每对一侧一个点"。
 
 式(8) 对侧约束：候选邻居 p2 除 ||p1-p2|| ≤ Eps 外，还须满足
 |NearP(p'1) ∩ NearP(p'2)| ≥ β=4；NearP 为用户侧点集内与 p' 欧氏距离最小的 12 个点。
+
+性能：KNN/邻域查询用自定网格分块（纯 numpy）；簇数超过自定上限 max_clusters 时按
+簇内对数保留最大者并在 notes 记 truncated（保证 ≤4000 关键点、≤20000 对的 2s 预算）。
 
 口径红线（CRAF_DESIGN §10）：
 - 参数表"状态=自定"的集中声明在 params_used["self_defined"]：levels（P5 未给，取 13）、
@@ -55,7 +61,9 @@ _SELF_DEFINED = (
     "nearp_scope",
     "nearp_self",
     "np_mode",
+    "eps_dedupe",
     "seed",
+    "max_clusters",
     "max_keypoints",
     "max_pairs",
     "max_neighbor_pairs",
@@ -64,6 +72,7 @@ _SELF_DEFINED = (
 )
 _SEED = 42                 # 自定：固定 RNG 种子，保证两次运行 bbox 完全一致
 _RANSAC_ITERS = 50         # 自定（P5 未给迭代次数；与 K3 同量级）
+_MAX_CLUSTERS = 32         # 自定性能预算：式(11) 过滤后簇数上限，超出按簇内对数保留
 _MAX_KEYPOINTS = 4000      # 自定性能预算：超限只告警（配对另按 dist 截断）
 _MAX_PAIRS = 20000         # 自定性能预算（与 unified.prepare 的 max_pairs 同值）
 _MAX_NEIGHBOR_PAIRS = 2_500_000   # 自定安全阀：候选邻居对数上限，超出按距离截断

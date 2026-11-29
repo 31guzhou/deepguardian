@@ -1,0 +1,66 @@
+# CRAF 实施进度与断点（可恢复工作台账）
+
+> **这是唯一权威的进度台账。** 任何 agent（主/子）在中断、失败、换会话后，**先读本文件再动手**。
+> 规则：每完成一个任务就改一次状态；状态只用 `未开始 / 进行中 / 已完成 / 阻塞`。
+> 子代理必须额外维护 `D:/DG/var/ckpt/<agent-name>.md`（模板见 §5），失败也不丢上下文。
+
+## 1. 断点恢复协议
+
+1. 读 §2 任务板，找 `进行中/阻塞` 行；
+2. 跑该行的"验证命令"确认当前真实状态（**不要相信状态列，用命令复核**）；
+3. 从"断点/下一步"一列继续；完成后更新状态列与"最近验证"列；
+4. 任何与原设计不一致的实现，写进 `docs/CRAF_DESIGN.md §11`，不要只写在代码里。
+
+## 2. 任务板
+
+| # | 任务 | 状态 | 产出（绝对路径） | 验证命令 | 断点/下一步 |
+|---|---|---|---|---|---|
+| T0 | 契约与配置（types/config/sift 双向归一化） | 已完成 | `inference/dgcommon/types.py`、`config/config.yaml`、`inference/channels/traditional/sift.py` | `python -m unittest inference.tests.test_traditional` | — |
+| T1 | 内核基座 + P2 算子 | 已完成 | `inference/channels/traditional/kernels/{base,density,locate,filters}.py`（filters 在上一级） | `python -m unittest inference.tests.test_craf_channels` | — |
+| T2 | 统一前置（prepare/run_all/fuse） | 已完成 | `inference/channels/traditional/unified.py` | 同上 | — |
+| T3 | K1 谱聚类内核 | 已完成 | `kernels/spectral_k.py` | `test_craf_channels` | — |
+| T4 | K4 RDC 内核 | 已完成 | `kernels/rdc.py` | `test_craf_channels` | — |
+| T5 | K3 先验密度内核 | 已完成 | `kernels/prior_dbscan.py` | `python -m unittest inference.tests.test_k3_prior_dbscan` | — |
+| T6 | K2 对侧约束内核 | 已完成 | `kernels/mpdbscan.py` | `python -m unittest inference.tests.test_k2_mpdbscan` | — |
+| T7 | K5 稠密通道（CHFM+PatchMatch+DLF） | 已完成 | `inference/channels/dense/{chfm,patchmatch,dlf,channel}.py` | `python -m unittest inference.tests.test_dense_channel` | 边界见 §4-B1 |
+| T8 | K6 块级通道 + 条件项 Q | 进行中 | `inference/channels/blocks/{dct,diffuse,channel}.py`、`inference/dgcommon/quality.py` | `python var/smoke_blocks.py`（已 ok，22ms） | **缺 test_quality.py / test_blocks.py**；随后跑三源 pipeline |
+| T9 | 路由 R0-R8 + 证据图谱 + 三通道装配 | 已完成 | `inference/orchestrator/{routing,craf}.py` | `python -m unittest inference.tests.test_craf_{routing,arbitration,pipeline}` | Q 已可产出 → 需验证 R7/R8 真触发 |
+| T10 | N 源仲裁 + 移除联合判据 | 已完成 | `inference/arbiter/nsource.py` | `python -m unittest inference.tests.test_nsource` | — |
+| T11 | pipeline 接线（legacy/unified 单分支） | 已完成 | `inference/orchestrator/pipeline.py` | `python -m unittest inference.tests.test_craf_pipeline inference.tests.test_api_compat` | — |
+| T12 | 4 图内核级评测脚本 | 已完成 | `bench/eval_craf_kernels.py` | `python bench/eval_craf_kernels.py` | K2 在拼接样例把 0.023→0.220 |
+| T13 | 可控合成集生成器 `bench/synth_gen.py` | 进行中（子代理 bench-synthb） | `bench/synth_gen.py` | `python -m unittest bench.tests.test_synth_gen` | 子代理若失败：按 CRAF_DESIGN §7.1 表重写，先落 manifest 与确定性再做维度覆盖 |
+| T14 | 消融执行器 `bench/ablation.py` | 进行中（同上） | `bench/ablation.py` | 同上 | 构件×条件×指标按 §7.2；未落地模块写 nan+note，不抛 |
+| T15 | CAPABILITIES 三态收口（K6/K2 行） | 未开始 | `docs/CAPABILITIES.md`、`scripts/audit_capabilities.py` | `python scripts/audit_capabilities.py` | T8/T6 已落地 → K2/K6 行可改 experimental（K6 需单测+实跑后再改） |
+| T16 | 全量回归 + 提交 | 进行中 | — | `python -m unittest discover -s inference/tests -t .`（325 OK, skip 4）、`-s bench/tests`（15 OK, skip 3） | 每次提交前跑这三条 + audit + check_docs |
+
+## 3. 最近验证基线（改动后必须重新跑并更新本行）
+
+| 门禁 | 命令 | 期望 |
+|---|---|---|
+| inference 单测 | `python -m unittest discover -s inference/tests -t .` | 325 tests OK（skipped=4） |
+| bench 单测 | `python -m unittest discover -s bench/tests -t .` | 15 tests OK（skipped=3） |
+| 能力审计 | `python scripts/audit_capabilities.py` | exit 0，PASS |
+| 文档漂移 | `set DG_NODE=<bundled node> & python scripts/check_docs.py` | exit 0，PASS（无 DG_NODE 会 FileNotFoundError，属环境问题） |
+| CRAF 4 图 | `python bench/eval_craf_kernels.py` | K1 0.089/0.195/0.023/0.000；all4 0.089/0.195/0.220/0.010 |
+
+## 4. 已知缺陷 / 风险（复核时优先看）
+
+- **B1** K5 适用边界：复制位移 < `dense.post.min_dist`(50px) 或块数过少时不报（论文阈值决定，非 bug）；工作图只缩不放。
+- **B2** K3 密集点性能：4800 点约 3.2s，超 2s 预算（未做加速路径）。
+- **B3** Q 置信度当前恒 < 0.5（`degraded`）：qf 估计已能对上（JPEG90→91.1），但 confidence 口径偏保守 → R7/R8 目前不会生效。要么按峰显著度重标 confidence，要么接受"Q 只用于记录"。
+- **B4** 三源仲裁的 block 源权重固定 0.4（`arbiter.block_weight`，待标定）。
+- **B5** 4 图无统计效力：任何指标只能写"开发期回归"，禁止写成准确率结论。
+
+## 5. 子代理断点卡片模板（每个子代理必须写 `D:/DG/var/ckpt/<name>.md`）
+
+```
+# <agent-name> 断点
+## 目标（原文一句话）
+## 已写文件（绝对路径 + 是否 py_compile 通过）
+## 已跑命令与真实输出（逐字贴关键行）
+## 已完成 / 未完成（下一步第一件事）
+## 自定值、偏离、风险
+## 恢复提示词（下次直接复制给新子代理）
+```
+
+> 写入时机：**每写完一个文件、每跑完一次测试就更新**，不要等最后一次性写。这样 agent 中途失败也不丢进度。

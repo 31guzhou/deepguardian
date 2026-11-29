@@ -103,7 +103,12 @@ def plan(q: Optional[QualityPrior], stats: Dict[str, Any], cfg: Any) -> RoutingP
     kp_min = int(_get(cfg, "routing.kp_min", 40))
     if n_pairs < min_pairs or n_kp < kp_min:
         models = ["K3"]
-        _reason(p, "R3", "pair_count=%d < %d 或 n_kp=%d < %d" % (n_pairs, min_pairs, n_kp, kp_min))
+        why = []
+        if n_pairs < min_pairs:
+            why.append("pair_count=%d < %d" % (n_pairs, min_pairs))
+        if n_kp < kp_min:
+            why.append("n_kp=%d < %d" % (n_kp, kp_min))
+        _reason(p, "R3", "；".join(why))
         p.weights_hint["sparse"] = 0.8
     else:
         # R2：多区域
