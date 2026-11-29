@@ -1,18 +1,27 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
+type BtnVariant = 'primary' | 'ghost' | 'invert' | 'outline-invert';
+
 type BtnProps = {
   to?: string;
   children: ReactNode;
-  variant?: 'primary' | 'ghost';
+  variant?: BtnVariant;
   size?: 'md' | 'sm';
   onClick?: () => void;
   type?: 'button' | 'submit';
   disabled?: boolean;
+  className?: string;
 };
 
-export function Btn({ to, children, variant = 'primary', size = 'md', onClick, type = 'button', disabled }: BtnProps) {
-  const cls = ['dg-btn', variant === 'primary' ? 'dg-btn--primary' : 'dg-btn--ghost', size === 'sm' ? 'dg-btn--sm' : '']
+export function Btn({ to, children, variant = 'primary', size = 'md', onClick, type = 'button', disabled, className }: BtnProps) {
+  const variantCls: Record<BtnVariant, string> = {
+    primary: 'dg-btn--primary',
+    ghost: 'dg-btn--ghost',
+    invert: 'dg-btn--invert',
+    'outline-invert': 'dg-btn--outline-invert',
+  };
+  const cls = ['dg-btn', variantCls[variant], size === 'sm' ? 'dg-btn--sm' : '', className ?? '']
     .filter(Boolean)
     .join(' ');
   if (to) {
@@ -36,7 +45,13 @@ export function Pill({
   tone?: 'forged' | 'suspect' | 'clear' | 'muted';
   children: ReactNode;
 }) {
-  return <span className={'dg-pill dg-pill--' + tone}>{children}</span>;
+  const toneCls = {
+    forged: 'dg-pill--forged',
+    suspect: 'dg-pill--suspect',
+    clear: 'dg-pill--clear',
+    muted: 'dg-pill--muted',
+  } as const;
+  return <span className={'dg-pill ' + toneCls[tone]}>{children}</span>;
 }
 
 export function Section({

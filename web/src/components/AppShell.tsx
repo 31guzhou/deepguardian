@@ -19,29 +19,30 @@ const DESK_NAV = [
   { to: '/objection-handle', label: '异议处理', hint: '复核与回应' },
 ];
 
+function Mark({ size = 26, color }: { size?: number; color?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 26 26" fill="none" stroke={color ?? 'currentColor'} strokeWidth="1.7">
+      <path d="M1.5 6.5V1.5h5M24.5 6.5V1.5h-5M1.5 19.5v5h5M24.5 19.5v5h-5" />
+      <circle cx="13" cy="13" r="5.6" />
+      <circle cx="13" cy="13" r="1.9" fill={color ?? 'currentColor'} stroke="none" />
+    </svg>
+  );
+}
+
 function Brand({ dark = false }: { dark?: boolean }) {
   return (
-    <Link to="/home" className="flex items-center gap-2.5">
-      <span
-        aria-hidden
-        className="inline-block h-6 w-6 border"
-        style={{
-          borderColor: dark ? 'var(--dg-desk-text)' : 'var(--dg-ink)',
-          borderWidth: '1.5px',
-          borderRadius: 1,
-          boxShadow: dark ? 'inset 0 0 0 3px var(--dg-desk)' : 'inset 0 0 0 3px #fff',
-        }}
-      />
+    <Link to="/home" className="flex items-center gap-3">
+      <Mark color={dark ? 'var(--dg-desk-text)' : 'var(--dg-ink)'} />
       <span className="leading-none">
         <span
-          className="block text-[15px] font-semibold tracking-[-0.01em]"
+          className="block text-[16px] font-semibold tracking-[-0.02em]"
           style={{ color: dark ? 'var(--dg-desk-text)' : 'var(--dg-ink)' }}
         >
           DeepGuardian
         </span>
         <span
-          className="mt-1 block text-[11px] tracking-[0.02em]"
-          style={{ color: dark ? 'var(--dg-desk-text-2)' : 'var(--dg-ink-3)' }}
+          className="mt-1.5 block text-[10.5px] tracking-[0.06em]"
+          style={{ color: dark ? 'var(--dg-desk-text-2)' : 'var(--dg-ink-3)', fontFamily: 'var(--dg-font-mono)' }}
         >
           数字材料鉴伪引擎
         </span>
@@ -50,39 +51,40 @@ function Brand({ dark = false }: { dark?: boolean }) {
   );
 }
 
-/** 公共站点外壳：顶部导航 + 页脚（营销页 / 免费工具 / 文档） */
+/** 公共站点外壳 */
 export function PublicShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   return (
     <div className="min-h-screen" style={{ background: 'var(--dg-paper)' }}>
       <header
-        className="dg-noprint sticky top-0 z-50 border-b bg-white/95 backdrop-blur"
-        style={{ borderColor: 'var(--dg-line)', height: 'var(--dg-nav-h)' }}
+        className="dg-noprint sticky top-0 z-50 border-b"
+        style={{ borderColor: 'var(--dg-line)', height: 'var(--dg-nav-h)', background: 'rgba(246,245,242,0.88)', backdropFilter: 'blur(10px)' }}
       >
         <div className="dg-wrap flex h-full items-center justify-between">
           <Brand />
-          <nav className="hidden items-center gap-7 md:flex">
+          <nav className="hidden items-center gap-8 md:flex">
             {NAV.map((n) => {
               const on = pathname === n.to;
               return (
                 <Link
                   key={n.to}
                   to={n.to}
-                  className="text-[13px] transition-colors"
-                  style={{
-                    color: on ? 'var(--dg-ink)' : 'var(--dg-ink-3)',
-                    fontWeight: on ? 600 : 400,
-                    borderBottom: on ? '1.5px solid var(--dg-ink)' : '1.5px solid transparent',
-                    paddingBottom: 2,
-                  }}
+                  className="relative text-[13.5px] transition-colors"
+                  style={{ color: on ? 'var(--dg-ink)' : 'var(--dg-ink-2)', fontWeight: on ? 600 : 400 }}
                 >
                   {n.label}
+                  {on ? (
+                    <span
+                      className="absolute -bottom-[21px] left-0 right-0 h-[2px]"
+                      style={{ background: 'var(--dg-ink)' }}
+                    />
+                  ) : null}
                 </Link>
               );
             })}
           </nav>
-          <div className="flex items-center gap-3">
-            <Link to="/login" className="text-[13px]" style={{ color: 'var(--dg-ink-3)' }}>
+          <div className="flex items-center gap-5">
+            <Link to="/login" className="text-[13.5px]" style={{ color: 'var(--dg-ink-2)' }}>
               登录
             </Link>
             <Link to="/free-detect" className="dg-btn dg-btn--primary dg-btn--sm">
@@ -91,35 +93,45 @@ export function PublicShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+
       <main>{children}</main>
-      <footer className="dg-noprint border-t" style={{ borderColor: 'var(--dg-line)' }}>
-        <div className="dg-wrap flex flex-col gap-6 py-10 md:flex-row md:items-start md:justify-between">
-          <div className="max-w-sm">
+
+      <footer className="dg-noprint" style={{ background: 'var(--dg-surface-2)', borderTop: '1px solid var(--dg-line)' }}>
+        <div className="dg-wrap grid gap-10 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+          <div>
             <Brand />
-            <p className="dg-small mt-4">
-              双通道取证 + 证据级仲裁 + CRAF 三源融合。本地化部署，待核验材料不出域；阈值未完成生产标定，
-              页面所有指标均来自当次推理或已记录的评测结果。
+            <p className="dg-small mt-5 max-w-[260px]">
+              双通道取证 + 证据级仲裁 + CRAF 三源融合。本地化部署，待核验材料不出域。
+            </p>
+            <p className="dg-num mt-4 text-[11px]" style={{ color: 'var(--dg-ink-3)' }}>
+              calibrated=false · v2 界面 2026-11-30
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-x-16 gap-y-2 text-[13px] md:grid-cols-3">
-            {[
-              { t: '/free-detect', l: '免费检测' },
-              { t: '/tech-adv', l: '技术优势' },
-              { t: '/api-doc', l: 'API 文档' },
-              { t: '/judicial-detect', l: '司法检测' },
-              { t: '/pricing', l: '定价' },
-              { t: '/about-us', l: '关于我们' },
-            ].map((x) => (
-              <Link key={x.t} to={x.t} style={{ color: 'var(--dg-ink-3)' }}>
-                {x.l}
-              </Link>
-            ))}
-          </div>
+          {[
+            { h: '产品', l: [['免费检测', '/free-detect'], ['司法检测', '/judicial-detect'], ['API 文档', '/api-doc']] },
+            { h: '能力', l: [['技术优势', '/tech-adv'], ['解决方案', '/solution'], ['定价', '/pricing']] },
+            { h: '关于', l: [['关于我们', '/about-us'], ['企业接入', '/enterprise-consult'], ['登录', '/login']] },
+          ].map((c) => (
+            <div key={c.h}>
+              <div className="dg-label mb-4">{c.h}</div>
+              <ul className="space-y-2.5 text-[13px]">
+                {c.l.map(([t, to]) => (
+                  <li key={to}>
+                    <Link to={to} style={{ color: 'var(--dg-ink-2)' }}>
+                      {t}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
-        <div className="border-t py-4" style={{ borderColor: 'var(--dg-line)' }}>
-          <div className="dg-wrap dg-small flex flex-wrap justify-between gap-2">
-            <span>DeepGuardian · 数字材料智能鉴伪引擎</span>
-            <span className="dg-num">calibrated=false · 本地化部署 · 材料不出域</span>
+        <div style={{ borderTop: '1px solid var(--dg-line)' }}>
+          <div className="dg-wrap flex flex-wrap items-center justify-between gap-3 py-5">
+            <span className="dg-small">DeepGuardian · 数字材料智能鉴伪引擎</span>
+            <span className="dg-num text-[11px]" style={{ color: 'var(--dg-ink-3)' }}>
+              本地化部署 · 材料不出域 · 阈值未完成生产标定
+            </span>
           </div>
         </div>
       </footer>
@@ -127,7 +139,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** 取证台外壳：深色顶栏 + 左栏（专业检测 / 司法 / 报告 / 管理） */
+/** 取证台外壳（深色） */
 export function DeskShell({
   children,
   title,
@@ -141,21 +153,21 @@ export function DeskShell({
 }) {
   const { pathname } = useLocation();
   return (
-    <div className="dg-desk min-h-screen" style={{ background: 'var(--dg-desk)' }}>
+    <div className="dg-desk dg-desk-grid min-h-screen">
       <header
         className="dg-noprint sticky top-0 z-40 flex items-center justify-between border-b px-6"
-        style={{ borderColor: 'var(--dg-desk-line)', height: 52, background: 'var(--dg-desk)' }}
+        style={{ borderColor: 'var(--dg-desk-line)', height: 56, background: 'var(--dg-desk)' }}
       >
         <div className="flex items-center gap-8">
           <Brand dark />
-          <span className="dg-label hidden md:inline">取证工作台</span>
+          <span className="dg-label hidden md:inline" style={{ color: 'var(--dg-desk-text-2)' }}>取证工作台</span>
         </div>
         <div className="flex items-center gap-3">{actions}</div>
       </header>
       <div className="flex">
         <aside
-          className="dg-noprint hidden w-[232px] shrink-0 border-r px-4 py-6 md:block"
-          style={{ borderColor: 'var(--dg-desk-line)', minHeight: 'calc(100vh - 52px)' }}
+          className="dg-noprint hidden w-[236px] shrink-0 border-r px-4 py-6 md:block"
+          style={{ borderColor: 'var(--dg-desk-line)', minHeight: 'calc(100vh - 56px)' }}
         >
           {DESK_NAV.map((n) => {
             const on = pathname === n.to;
@@ -163,36 +175,28 @@ export function DeskShell({
               <Link
                 key={n.to}
                 to={n.to}
-                className="mb-1 block border-l-2 px-3 py-2 transition-colors"
+                className="mb-1 block border-l-2 px-3 py-2.5 transition-colors"
                 style={{
                   borderColor: on ? 'var(--dg-desk-accent)' : 'transparent',
                   color: on ? 'var(--dg-desk-text)' : 'var(--dg-desk-text-2)',
-                  background: on ? 'rgba(200,150,62,0.06)' : 'transparent',
+                  background: on ? 'rgba(216,162,74,0.07)' : 'transparent',
                 }}
               >
-                <span className="block text-[13px]" style={{ fontWeight: on ? 600 : 400 }}>
-                  {n.label}
-                </span>
-                <span className="block text-[11px]" style={{ color: 'var(--dg-desk-text-2)' }}>
-                  {n.hint}
-                </span>
+                <span className="block text-[13px]" style={{ fontWeight: on ? 600 : 400 }}>{n.label}</span>
+                <span className="block text-[11px] opacity-70">{n.hint}</span>
               </Link>
             );
           })}
           <div className="mt-6 border-t pt-4" style={{ borderColor: 'var(--dg-desk-line)' }}>
-            <Link to="/home" className="text-[12px]" style={{ color: 'var(--dg-desk-text-2)' }}>
-              ← 返回官网
-            </Link>
+            <Link to="/home" className="text-[12px]" style={{ color: 'var(--dg-desk-text-2)' }}>← 返回官网</Link>
           </div>
         </aside>
         <div className="min-w-0 flex-1">
-          <div className="border-b px-6 py-4" style={{ borderColor: 'var(--dg-desk-line)' }}>
-            <h1 className="text-[18px] font-semibold" style={{ color: 'var(--dg-desk-text)' }}>
-              {title}
-            </h1>
+          <div className="border-b px-8 py-5" style={{ borderColor: 'var(--dg-desk-line)' }}>
+            <h1 className="text-[19px] font-semibold" style={{ color: 'var(--dg-desk-text)' }}>{title}</h1>
             {meta ? <p className="mt-1 text-[12px]" style={{ color: 'var(--dg-desk-text-2)' }}>{meta}</p> : null}
           </div>
-          <div className="px-6 py-6">{children}</div>
+          <div className="px-8 py-7">{children}</div>
         </div>
       </div>
     </div>

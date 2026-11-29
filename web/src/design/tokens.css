@@ -1,37 +1,40 @@
-/* DeepGuardian 设计令牌 —— A「鉴真档案」纸面 + B「取证台」深色
-   原则：线与字承担结构，颜色只承担判词；全站零装饰阴影、圆角 2px。 */
+/* DeepGuardian 设计令牌 v2 —— A「鉴定档案」纸面 + B「取证台」深色
+   结构靠线、字、留白与图；颜色承担判词与区域，不做渐变装饰。 */
 :root {
-  --dg-paper: #f7f8f9;
+  /* 纸面（偏暖，非奶油） */
+  --dg-paper: #f6f5f2;
   --dg-surface: #ffffff;
-  --dg-surface-2: #f1f3f5;
-  --dg-ink: #11161c;
-  --dg-ink-2: #3b444e;
-  --dg-ink-3: #6c7681;
-  --dg-line: #e3e6ea;
-  --dg-line-2: #cfd5dc;
+  --dg-surface-2: #ece8e1;
+  --dg-sand: #ece8e1;
+  --dg-ink: #14181d;
+  --dg-ink-2: #3c444c;
+  --dg-ink-3: #6d757e;
+  --dg-line: #ddd8d0;
+  --dg-line-2: #c3bcb1;
 
-  /* 判词色：只在“结论/风险”出现，不做装饰 */
-  --dg-forged: #b23a2e;
-  --dg-suspect: #a9761e;
-  --dg-clear: #1f6f5c;
-  --dg-forged-soft: #fbeeeb;
-  --dg-suspect-soft: #fbf4e6;
-  --dg-clear-soft: #edf5f2;
+  /* 判词色：只在结论/风险出现 */
+  --dg-forged: #ad3529;
+  --dg-suspect: #9a6a16;
+  --dg-clear: #1d6152;
+  --dg-forged-soft: #f8ebe8;
+  --dg-suspect-soft: #f8f0df;
+  --dg-clear-soft: #e9f2ef;
 
-  /* B 取证台 */
-  --dg-desk: #0c1116;
-  --dg-desk-2: #121a22;
-  --dg-desk-line: #22303c;
-  --dg-desk-text: #e7ecf1;
-  --dg-desk-text-2: #93a1ae;
-  --dg-desk-accent: #c8963e;
+  /* 取证台 */
+  --dg-desk: #0e151b;
+  --dg-desk-2: #141d25;
+  --dg-desk-line: #253340;
+  --dg-desk-text: #eef1f4;
+  --dg-desk-text-2: #9dabb8;
+  --dg-desk-accent: #d8a24a;
 
   --dg-font-ui: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --dg-font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
   --dg-font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
 
   --dg-r: 2px;
-  --dg-r-sm: 4px;
-  --dg-nav-h: 56px;
+  --dg-r-sm: 3px;
+  --dg-wrap: 1280px;
+  --dg-nav-h: 60px;
   --dg-ease: cubic-bezier(0.2, 0.6, 0.2, 1);
 }
