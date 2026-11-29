@@ -1,540 +1,359 @@
+import { useEffect } from 'react';
+import { PublicShell } from '../../components/AppShell';
+import { Btn, Honesty, Section, SectionHead } from '../../design/ui';
 
+const METRICS = [
+  {
+    value: '10',
+    unit: '万+',
+    label: '平台累计处理业务',
+    note: '平台级口径 · 合作方千载系统四类业务流程，非本作品单点实测',
+  },
+  {
+    value: '42',
+    unit: '%',
+    label: '财务复核效率提升',
+    note: '平台级口径 · 合作方验证批次，见申报材料 2.3.2',
+  },
+  {
+    value: '0.906',
+    unit: '',
+    label: '仲裁融合 F1（MICC-F600）',
+    note: '平台自测口径 · 逐图结果已落盘；论文协议口径见技术优势页',
+  },
+];
 
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import styles from './styles.module.css';
+const ROLES = [
+  {
+    t: '取证算法',
+    d: '六个算子（K1–K6）与双通道取证；稀疏、稠密、块级三源在证据层融合。',
+    k: '课题组自有成果 · 无外部算法依赖',
+  },
+  {
+    t: '推理工程',
+    d: 'Python + Flask 推理服务、GPU 全局互斥、模型常驻单例、任务与存证落盘。',
+    k: '推理链路 · 单请求内闭环',
+  },
+  {
+    t: '平台与前端',
+    d: '两套界面语言：A 鉴真档案（纸面）与 B 取证台（深色），REST 契约与报告页同源。',
+    k: 'React 19 + Vite · Node 网关',
+  },
+  {
+    t: '场景验证',
+    d: '司法、金融、内容平台、企业四类场景的复核流程对齐与口径确认。',
+    k: '合作方验证批次 · 平台级口径',
+  },
+];
 
-const AboutUsPage: React.FC = () => {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isLoadingMoreNews, setIsLoadingMoreNews] = useState(false);
+const MILESTONES = [
+  {
+    m: '取证与裁决内核',
+    d: '双通道取证 + 证据级仲裁 + CRAF 三源四段（S → R → A → D）',
+    st: '达成',
+    ev: '单元测试；逐图结果落盘',
+  },
+  {
+    m: '接口与存证',
+    d: '五模态 REST 接口、哈希存证、报告编号与任务号',
+    st: '达成 · 真存储待核查',
+    ev: '验收记录 M5',
+  },
+  {
+    m: '前端接真',
+    d: '七页接真，历史表与统计改读接口；假数据项逐条清零',
+    st: '达成 · 源码级',
+    ev: 'verify_no_fake.mjs 9/9 全 0',
+  },
+  {
+    m: '界面 v2',
+    d: 'A 鉴真档案 / B 取证台两套语言，共享令牌与组件',
+    st: '基线达成 · 余页迁移中',
+    ev: 'DESIGN.md §6 页面映射',
+  },
+  {
+    m: '真实推理性能与阈值标定',
+    d: 'P50 / P95、8 GB 显存串行化、留出集标定',
+    st: '未达成',
+    ev: '写在技术优势页的能力边界',
+  },
+];
 
-  // 设置页面标题
+const OUTPUT = [
+  { k: '2 项', t: '授权发明专利', d: '六个算子为课题组自有成果' },
+  { k: '1 篇', t: 'SCI（JVCIR）', d: '论文协议口径单列，不与平台自测混排' },
+  { k: '1 套', t: '平台软件', d: '软著拟申请；代码与接口契约在仓库内' },
+  { k: '1 组', t: '可复现评测脚本', d: '仲裁 vs 单通道、CASIA Oracle 上界' },
+];
+
+export default function AboutUsPage() {
   useEffect(() => {
     const originalTitle = document.title;
     document.title = '关于我们 - DeepGuardian';
     return () => { document.title = originalTitle; };
   }, []);
 
-  // 移动端菜单切换
-  const handleMobileMenuToggle = () => {
-    setIsMobileMenuOpen(!isMobileMenuOpen);
-  };
-
-  // 新闻条目点击事件
-  const handleNewsItemClick = (articleId: string) => {
-    console.log('查看文章详情:', articleId);
-    showArticleDetail(articleId);
-  };
-
-  // 加载更多按钮点击事件
-  const handleLoadMoreNews = () => {
-    console.log('加载更多新闻');
-    setIsLoadingMoreNews(true);
-    setTimeout(() => {
-      setIsLoadingMoreNews(false);
-    }, 2000);
-  };
-
-  // 社交媒体链接点击事件
-  const handleSocialMediaClick = (e: React.MouseEvent<HTMLAnchorElement>, platform: string) => {
-    e.preventDefault();
-    console.log(`跳转到${platform}`);
-  };
-
-  // 文章详情显示函数
-  const showArticleDetail = (articleId: string) => {
-    const articles: Record<string, { title: string; content: string }> = {
-      'news-001': {
-        title: 'DeepGuardian 2.0版本发布：多智能体协同检测技术重大突破',
-        content: '我们很高兴宣布DeepGuardian 2.0版本正式发布。多智能体协同检测能力上线，检测流程与证据可视化能力同步补齐...'
-      },
-      'news-002': {
-        title: 'DeepGuardian与多家司法机构达成战略合作',
-        content: '近日，DeepGuardian与多家省级司法机构正式签署战略合作协议。根据协议，我们将为司法系统提供专业的数字证据验证服务...'
-      },
-      'news-003': {
-        title: 'AI生成内容检测：挑战与机遇并存的新领域',
-        content: '随着ChatGPT、Midjourney等AI工具的普及，AI生成内容已渗透到我们生活的方方面面。这既带来了创作的便利，也引发了信息真实性的担忧...'
-      },
-      'news-004': {
-        title: 'API接口全面升级：更快、更稳定、更智能',
-        content: '为了更好地服务企业用户，我们对API接口进行了全面升级。新版本API在保持高准确率的同时，将响应时间缩短了40%...'
-      }
-    };
-
-    const article = articles[articleId];
-    if (article) {
-      console.log('文章详情:', article);
-      alert(`查看文章：${article.title}`);
-    }
-  };
-
   return (
-    <div className={styles.pageWrapper}>
-      {/* 顶部导航栏 */}
-      <header className="fixed top-0 left-0 right-0 bg-white shadow-sm z-50 h-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            {/* Logo */}
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center">
-                    <i className="fas fa-shield-alt text-white text-sm"></i>
-                  </div>
-                  <span className="text-xl font-bold text-text-primary">DeepGuardian</span>
-                </div>
-              </div>
-            </div>
-            
-            {/* 主导航菜单 */}
-            <nav className="hidden md:flex items-center space-x-8">
-              <Link to="/home" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>首页</Link>
-              <Link to="/free-detect" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>免费检测</Link>
-              <Link to="/smart-consult" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>智能咨询</Link>
-              <Link to="/solution" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>解决方案</Link>
-              <Link to="/tech-adv" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>技术优势</Link>
-              <Link to="/pricing" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>定价</Link>
-              <Link to="/api-doc" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>API文档</Link>
-              <Link to="/about-us" className="text-primary font-medium border-b-2 border-primary py-1">关于我们</Link>
-            </nav>
-            
-            {/* 用户操作区 */}
-            <div className="flex items-center space-x-4">
-              <button className="p-2 text-text-secondary hover:text-primary rounded-lg hover:bg-gray-100 transition-colors">
-                <i className="fas fa-search"></i>
-              </button>
-              <Link to="/login" className={`text-text-secondary hover:text-primary ${styles.navLink}`}>登录</Link>
-              <Link to="/register" className={`${styles.btnPrimary} text-white px-4 py-2 rounded-lg font-medium`}>注册</Link>
-            </div>
-            
-            {/* 移动端菜单按钮 */}
-            <button 
-              onClick={handleMobileMenuToggle}
-              className="md:hidden p-2 text-text-secondary hover:text-primary rounded-lg hover:bg-gray-100"
-            >
-              <i className="fas fa-bars"></i>
-            </button>
+    <PublicShell>
+      <section className="border-b" style={{ borderColor: 'var(--dg-line)' }}>
+        <div className="dg-wrap py-16">
+          <p className="dg-label">关于我们 / ABOUT</p>
+          <h1 className="dg-display mt-5" style={{ maxWidth: 880 }}>
+            能证明的写在页面上，
+            <br />
+            <em>不能证明的不写</em>
+          </h1>
+          <p className="dg-lede mt-6 max-w-[640px]">
+            DeepGuardian 是数字材料智能鉴伪引擎：把“这份材料有没有被改过”拆成判定、位置、依据、存证四件事，
+            每一件都留下可复核的记录。团队由取证算法、推理工程、平台前端与场景验证四段分工组成。
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Btn to="/free-detect">跑一次免费检测</Btn>
+            <Btn to="/tech-adv" variant="ghost">看技术原理</Btn>
           </div>
         </div>
-      </header>
+      </section>
 
-      {/* 左侧菜单 */}
-      <aside className={`fixed left-0 top-16 bottom-0 w-60 bg-white shadow-sm z-40 transform transition-transform duration-300 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
-        <div className="p-4">
-          <nav className="space-y-2">
-            <Link to="/home" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-home w-5"></i>
-              <span>首页</span>
-            </Link>
-            <Link to="/free-detect" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-search w-5"></i>
-              <span>免费检测</span>
-            </Link>
-            <Link to="/smart-consult" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-comments w-5"></i>
-              <span>智能咨询</span>
-            </Link>
-            <Link to="/enterprise-consult" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-building w-5"></i>
-              <span>企业方案</span>
-            </Link>
-            <Link to="/judicial-detect" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-balance-scale w-5"></i>
-              <span>司法检测</span>
-            </Link>
-            <Link to="/user-center" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-user w-5"></i>
-              <span>个人中心</span>
-            </Link>
-            <Link to="/api-manage" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-code w-5"></i>
-              <span>API管理</span>
-            </Link>
-          </nav>
+      <section className="border-b" style={{ background: 'var(--dg-surface)', borderColor: 'var(--dg-line)' }}>
+        <div className="dg-wrap grid grid-cols-2 divide-x md:grid-cols-4" style={{ borderColor: 'var(--dg-line)' }}>
+          {[
+            ['4', '类场景', '司法 / 金融 / 内容平台 / 企业'],
+            ['5', '检测模态', '图像 · 视频 · 音频 · 文本 · 深度伪造'],
+            ['6', '取证算子', 'K1–K6 + 证据级仲裁'],
+            ['本地', '部署形态', '材料不出域 · 内网推理'],
+          ].map(([n, t, d]) => (
+            <div key={t} className="px-6 py-6 first:pl-0 last:pr-0">
+              <div className="flex items-baseline gap-2">
+                <span className={String(n).length > 1 ? 'text-[17px] font-semibold leading-none' : 'dg-num text-[26px] font-semibold leading-none'}>{n}</span>
+                <span className="text-[12.5px] font-medium">{t}</span>
+              </div>
+              <div className="dg-small mt-2 leading-snug">{d}</div>
+            </div>
+          ))}
         </div>
-      </aside>
+      </section>
 
-      {/* 主内容区 */}
-      <main className="ml-60 mt-16 min-h-screen">
-        {/* 页面头部 */}
-        <section className="bg-white border-b border-border-light py-6">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between">
+      <Section>
+        <SectionHead
+          index="01 我们在做什么"
+          title="不做“AI 说它假”，做“哪一处被改过”"
+          lead="社会不缺又一个二值判断，缺的是能把结论钉在材料某个位置上的证据。"
+        />
+        <div className="grid gap-14 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+          <div className="max-w-[620px]">
+            <p className="dg-body">
+              数字材料的争议通常不在“内容对不对”，而在“原件是不是这份”。一份票据、一段通话、一张理赔照片被改过之后，
+              版面、语序、语义都可能保持完好，只有像素与压缩痕迹会留下差异。
+            </p>
+            <p className="dg-body mt-4">
+              所以我们把问题拆成两半：取证负责找出差异并定位到区域，裁决负责在多路证据之间给出可读的结论。
+              两半之间不靠“模型置信度高”来衔接，而靠分数、权重、分歧度这些能量出来的量。
+            </p>
+            <p className="dg-body mt-4">
+              落到界面上就是两套语言：对外是 A 鉴真档案，冷纸白底、细线、结论用判词色；
+              对内是 B 取证台，近黑底、琥珀单色，证据图在深底上读得清。同一份数据，两种阅读姿势。
+            </p>
+            <div className="mt-8 border-t pt-5" style={{ borderColor: 'var(--dg-line-2)' }}>
+              <p className="dg-small">
+                边界同样写出来：阈值未完成生产标定（calibrated = false），视频 / 音频 / 文本 / 深度伪造为基线实现，
+                自定义算法与 PDF 导出未实现 · 501。
+              </p>
+            </div>
+          </div>
+          <div>
+            <div className="dg-label">一条结论怎么来的</div>
+            <div className="mt-3 border-t" style={{ borderColor: 'var(--dg-line-2)' }}>
+              {[
+                ['材料进入', '原始文件按 UUID 重命名落盘，计算摘要'],
+                ['双路取证', '深度通道量区域统计偏离；传统通道量同源内容重复'],
+                ['证据级仲裁', '按匹配对密度分配权重，分歧按三段规则裁决'],
+                ['产物落地', '判定、依据、六件套证据、哈希与任务号同一份记录'],
+              ].map(([k, v], i) => (
+                <div key={k} className="border-b py-3.5" style={{ borderColor: 'var(--dg-line)' }}>
+                  <div className="flex items-baseline gap-3">
+                    <span className="dg-num text-[11px]" style={{ color: 'var(--dg-ink-3)' }}>{String(i + 1).padStart(2, '0')}</span>
+                    <span className="text-[13.5px] font-medium">{k}</span>
+                  </div>
+                  <p className="dg-small mt-1 pl-[26px]">{v}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Section>
+
+      <Section tone="band">
+        <SectionHead
+          index="02 平台口径"
+          title="三个数字，三种口径"
+          lead="平台级、平台自测、论文协议分开写。任何对外数字都带口径，不把合作方批次的数据算成本作品单点实测。"
+        />
+        <div className="grid gap-10 md:grid-cols-3">
+          {METRICS.map((m) => (
+            <div key={m.label} className="border-l pl-6" style={{ borderColor: 'var(--dg-line-2)' }}>
+              <div className="flex items-baseline gap-1.5">
+                <span className="dg-num text-[44px] font-semibold leading-none tracking-[-0.03em]">{m.value}</span>
+                {m.unit ? <span className="dg-num text-[15px]" style={{ color: 'var(--dg-ink-3)' }}>{m.unit}</span> : null}
+              </div>
+              <div className="mt-3 text-[13.5px] font-medium">{m.label}</div>
+              <div className="dg-small mt-1.5">{m.note}</div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-8">
+          <Honesty>
+            本页只保留有出处的数字：旧版“50 万+ 检测次数”“100+ 合作伙伴”等无口径说法已删除；
+            未列入平台级统计的场景数据，一律不写。
+          </Honesty>
+        </div>
+      </Section>
+
+      <Section>
+        <SectionHead
+          index="03 分工"
+          title="四段分工，接口在人之间也在系统之间"
+          lead="算法出证据、工程保证可跑、平台保证可读、场景保证口径对得上。四段交付物都能在仓库里找到对应位置。"
+          aside={<span className="dg-num text-[11px]" style={{ color: 'var(--dg-ink-3)' }}>不列具名成员 · 未获授权不展示个人信息</span>}
+        />
+        <div className="grid gap-px md:grid-cols-2 lg:grid-cols-4" style={{ background: 'var(--dg-line)' }}>
+          {ROLES.map((r) => (
+            <div key={r.t} className="flex flex-col justify-between p-6" style={{ background: 'var(--dg-surface)' }}>
               <div>
-                <h1 className="text-3xl font-bold text-text-primary">关于我们</h1>
-                <nav className="mt-2">
-                  <ol className="flex items-center space-x-2 text-sm text-text-secondary">
-                    <li><Link to="/home" className={`hover:text-primary ${styles.navLink}`}>首页</Link></li>
-                    <li><i className="fas fa-chevron-right text-xs"></i></li>
-                    <li className="text-text-primary">关于我们</li>
-                  </ol>
-                </nav>
+                <h3 className="text-[14.5px] font-semibold">{r.t}</h3>
+                <p className="dg-small mt-2">{r.d}</p>
+              </div>
+              <div className="dg-num mt-5 border-t pt-3 text-[10.5px]" style={{ borderColor: 'var(--dg-line)', color: 'var(--dg-ink-3)' }}>
+                {r.k}
               </div>
             </div>
-          </div>
-        </section>
+          ))}
+        </div>
+      </Section>
 
-        {/* 公司介绍 */}
-        <section className="py-16 bg-white">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl font-bold text-text-primary mb-4">公司介绍</h2>
-              <p className="text-lg text-text-secondary">专业的智能媒体真伪检测解决方案提供商</p>
+      <Section tone="surface">
+        <SectionHead
+          index="04 里程碑"
+          title="做成了什么，还差什么"
+          lead="里程碑按可核查的产物记，不按宣传口径记；未达成的项留在表里，技术页有对应的能力边界。"
+        />
+        <div className="dg-card overflow-x-auto">
+          <table className="dg-table">
+            <thead>
+              <tr>
+                <th>里程碑</th>
+                <th>内容</th>
+                <th>状态</th>
+                <th>依据</th>
+              </tr>
+            </thead>
+            <tbody>
+              {MILESTONES.map((m) => (
+                <tr key={m.m}>
+                  <td className="font-medium whitespace-nowrap">{m.m}</td>
+                  <td style={{ color: 'var(--dg-ink-2)' }}>{m.d}</td>
+                  <td>
+                    <span className="dg-label">{m.st}</span>
+                  </td>
+                  <td style={{ color: 'var(--dg-ink-3)' }}>{m.ev}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="dg-small mt-3">
+          2026-11-29 五模态接真与七页接真；2026-11-30 界面 v2 基线。真实推理性能（P50 / P95）因本机无 GPU 环境未测，
+          在技术优势页列为缺口。
+        </p>
+      </Section>
+
+      <Section>
+        <SectionHead
+          index="05 合作与成果"
+          title="具名的只有一个，其余按口径统计"
+          lead="合作方名称与数据需授权才能公开：已具名的只有千载系统，其余场景数据按验证批次统计，不列具名机构。"
+        />
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div>
+            <div className="dg-label">成果链</div>
+            <div className="mt-3 border-t" style={{ borderColor: 'var(--dg-line-2)' }}>
+              {OUTPUT.map((o) => (
+                <div key={o.t} className="grid grid-cols-[92px_1fr] items-baseline gap-4 border-b py-3.5" style={{ borderColor: 'var(--dg-line)' }}>
+                  <span className="dg-num text-[18px] font-semibold leading-none">{o.k}</span>
+                  <div>
+                    <div className="text-[13.5px] font-medium">{o.t}</div>
+                    <div className="dg-small mt-0.5">{o.d}</div>
+                  </div>
+                </div>
+              ))}
             </div>
-            
-            <div className="grid md:grid-cols-2 gap-12 items-center">
-              <div>
-                <h3 className="text-2xl font-bold text-text-primary mb-6">我们的愿景与使命</h3>
-                <p className="text-text-secondary mb-6 leading-relaxed">
-                  DeepGuardian致力于成为数字媒体内容真伪鉴别的行业领导者，构建一个可信、安全的数字信息生态。我们通过AI驱动的多智能体协同作战，为司法、企业、社交媒体及普通用户提供高效、准确、权威的媒体内容真伪鉴别服务。
+          </div>
+          <div>
+            <div className="dg-label">合作与验证</div>
+            <div className="mt-3 space-y-4">
+              <div className="border-l pl-5" style={{ borderColor: 'var(--dg-line-2)' }}>
+                <div className="text-[13.5px] font-medium">千载系统 · 平台级合作</div>
+                <p className="dg-small mt-1">
+                  四类业务流程接入鉴伪能力；平台累计处理与效率提升两项数据均出自该合作方的验证批次，口径见申报材料 2.3.2。
                 </p>
-                <p className="text-text-secondary mb-8 leading-relaxed">
-                  在AI生成内容技术飞速发展的今天，虚假信息的传播已成为全球性挑战。我们的使命是通过技术创新，让每个人都能便捷地辨别信息真伪，维护数字世界的真实性和可信度。
+              </div>
+              <div className="border-l pl-5" style={{ borderColor: 'var(--dg-line-2)' }}>
+                <div className="text-[13.5px] font-medium">司法 / 金融 / 内容平台 / 企业</div>
+                <p className="dg-small mt-1">
+                  四类场景按接入形态区分：司法走专业工作台与报告存证，金融走审批阻断，内容平台走批量接口，企业走本地化部署。
+                  场景验证批次未获授权，不列具名机构与数量。
                 </p>
-                
-                <div className="grid grid-cols-3 gap-6">
-                  <div className="text-center">
-                    <div className="text-3xl font-bold text-primary mb-2">50万+</div>
-                    <div className="text-sm text-text-secondary">检测次数</div>
-                  </div>
-                  <div className="text-center">
-                    <div className="text-3xl font-bold text-secondary mb-2">多智能体</div>
-                    <div className="text-sm text-text-secondary">协同检测能力上线</div>
-                  </div>
-                  <div className="text-center">
-                    <div className="text-3xl font-bold text-tertiary mb-2">100+</div>
-                    <div className="text-sm text-text-secondary">合作伙伴</div>
-                  </div>
-                </div>
               </div>
-              
-              <div className="relative">
-                <div className="bg-gradient-to-br from-primary/5 to-secondary/5 rounded-2xl p-8">
-                  <div className="relative h-80 bg-white rounded-xl shadow-card flex items-center justify-center">
-                    <div className="text-center">
-                      <div className="w-20 h-20 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center mx-auto mb-6 animate-pulse-glow">
-                        <i className="fas fa-shield-alt text-white text-3xl"></i>
-                      </div>
-                      <h4 className="text-xl font-bold text-text-primary mb-4">DeepGuardian</h4>
-                      <p className="text-text-secondary mb-4">智能媒体真伪检测平台</p>
-                      <div className="flex justify-center space-x-4">
-                        <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-                          <i className="fas fa-eye text-primary"></i>
-                        </div>
-                        <div className="w-12 h-12 bg-secondary/10 rounded-xl flex items-center justify-center">
-                          <i className="fas fa-microphone text-secondary"></i>
-                        </div>
-                        <div className="w-12 h-12 bg-tertiary/10 rounded-xl flex items-center justify-center">
-                          <i className="fas fa-video text-tertiary"></i>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+              <div className="border-l pl-5" style={{ borderColor: 'var(--dg-line-2)' }}>
+                <div className="text-[13.5px] font-medium">学术口径</div>
+                <p className="dg-small mt-1">
+                  六篇论文对应六个算子；对外只引用可复现的评测协议，不与公开集数字混排。论文协议口径单列在技术优势页。
+                </p>
               </div>
             </div>
           </div>
-        </section>
+        </div>
+      </Section>
 
-        {/* 技术影响力 */}
-        <section className="py-16 bg-bg-secondary">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl font-bold text-text-primary mb-4">技术影响力</h2>
-              <p className="text-lg text-text-secondary">持续创新，引领行业发展</p>
-            </div>
-            
-            <div className="grid md:grid-cols-3 gap-8">
-              {/* 发表论文 */}
-              <div className={`bg-white rounded-2xl shadow-card p-8 ${styles.cardHover}`}>
-                <div className="w-16 h-16 bg-gradient-to-br from-primary to-tertiary rounded-2xl flex items-center justify-center mb-6">
-                  <i className="fas fa-graduation-cap text-white text-2xl"></i>
-                </div>
-                <h3 className="text-xl font-bold text-text-primary mb-4">学术研究</h3>
-                <p className="text-text-secondary mb-6">在顶级学术会议和期刊发表多篇论文，技术实力得到学术界认可。</p>
-                <ul className="space-y-3">
-                  <li className="flex items-start space-x-3">
-                    <i className="fas fa-file-alt text-primary mt-1"></i>
-                    <span className="text-sm text-text-secondary">ICML 2024 - 多模态伪造检测算法</span>
-                  </li>
-                  <li className="flex items-start space-x-3">
-                    <i className="fas fa-file-alt text-primary mt-1"></i>
-                    <span className="text-sm text-text-secondary">CVPR 2024 - 深度伪造识别技术</span>
-                  </li>
-                  <li className="flex items-start space-x-3">
-                    <i className="fas fa-file-alt text-primary mt-1"></i>
-                    <span className="text-sm text-text-secondary">Nature Machine Intelligence - AI内容检测</span>
-                  </li>
-                </ul>
-              </div>
-              
-              {/* 开源项目 */}
-              <div className={`bg-white rounded-2xl shadow-card p-8 ${styles.cardHover}`}>
-                <div className="w-16 h-16 bg-gradient-to-br from-secondary to-warning rounded-2xl flex items-center justify-center mb-6">
-                  <i className="fab fa-github text-white text-2xl"></i>
-                </div>
-                <h3 className="text-xl font-bold text-text-primary mb-4">开源贡献</h3>
-                <p className="text-text-secondary mb-6">积极参与开源社区，贡献高质量的AI检测工具和算法库。</p>
-                <ul className="space-y-3">
-                  <li className="flex items-start space-x-3">
-                    <i className="fas fa-code-branch text-secondary mt-1"></i>
-                    <span className="text-sm text-text-secondary">DeepFakeDetector - 开源检测工具</span>
-                  </li>
-                  <li className="flex items-start space-x-3">
-                    <i className="fas fa-code-branch text-secondary mt-1"></i>
-                    <span className="text-sm text-text-secondary">MediaForensics - 媒体取证库</span>
-                  </li>
-                  <li className="flex items-start space-x-3">
-                    <i className="fas fa-code-branch text-secondary mt-1"></i>
-                    <span className="text-sm text-text-secondary">AIGC-Detector - AI生成内容检测</span>
-                  </li>
-                </ul>
-              </div>
-              
-              {/* 专利与标准 */}
-              <div className={`bg-white rounded-2xl shadow-card p-8 ${styles.cardHover}`}>
-                <div className="w-16 h-16 bg-gradient-to-br from-tertiary to-success rounded-2xl flex items-center justify-center mb-6">
-                  <i className="fas fa-lightbulb text-white text-2xl"></i>
-                </div>
-                <h3 className="text-xl font-bold text-text-primary mb-4">专利与标准</h3>
-                <p className="text-text-secondary mb-6">拥有多项核心技术专利，参与制定行业标准和规范。</p>
-                <ul className="space-y-3">
-                  <li className="flex items-start space-x-3">
-                    <i className="fas fa-certificate text-tertiary mt-1"></i>
-                    <span className="text-sm text-text-secondary">20+ 项技术发明专利</span>
-                  </li>
-                  <li className="flex items-start space-x-3">
-                    <i className="fas fa-certificate text-tertiary mt-1"></i>
-                    <span className="text-sm text-text-secondary">参与制定行业检测标准</span>
-                  </li>
-                  <li className="flex items-start space-x-3">
-                    <i className="fas fa-certificate text-tertiary mt-1"></i>
-                    <span className="text-sm text-text-secondary">获得多项行业认证</span>
-                  </li>
-                </ul>
+      <Section tone="band">
+        <SectionHead
+          index="06 联系"
+          title="三条入口，都有记录"
+          lead="对接口径固定：需求走表单，试用走免费检测，集成先看契约。三条入口都留痕，便于回查与交接。"
+        />
+        <div className="grid gap-px md:grid-cols-3" style={{ background: 'var(--dg-line)' }}>
+          {[
+            { t: '企业咨询表单', d: '填写企业信息、咨询类型与月检测量，提交后 24 小时内对接。', to: '/enterprise-consult', b: '填写表单' },
+            { t: '免费检测', d: '不需要账号即可跑一次，先确认材料类型与判定口径。', to: '/free-detect', b: '立即检测' },
+            { t: 'API 文档', d: '五模态接口、返回字段与错误码；集成前先对契约。', to: '/api-doc', b: '看接口' },
+          ].map((c) => (
+            <div key={c.t} className="p-6" style={{ background: 'var(--dg-surface)' }}>
+              <div className="text-[14px] font-medium">{c.t}</div>
+              <p className="dg-small mt-2">{c.d}</p>
+              <div className="mt-5">
+                <Btn to={c.to} variant="ghost" size="sm">{c.b}</Btn>
               </div>
             </div>
-          </div>
-        </section>
+          ))}
+        </div>
+        <p className="dg-small mt-4">
+          页面不公布电话与邮箱：商务与司法对接统一走企业咨询表单，便于工单留痕与责任对应。
+        </p>
+      </Section>
 
-        {/* 新闻动态/博客 */}
-        <section className="py-16 bg-white">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl font-bold text-text-primary mb-4">新闻动态</h2>
-              <p className="text-lg text-text-secondary">了解最新技术发展和公司动态</p>
-            </div>
-            
-            <div className="space-y-6">
-              {/* 新闻条目1 */}
-              <article 
-                onClick={() => handleNewsItemClick('news-001')}
-                className={`bg-white rounded-2xl shadow-card p-8 ${styles.articleCard} cursor-pointer`}
-              >
-                <div className="grid md:grid-cols-4 gap-8 items-center">
-                  <div className="md:col-span-3">
-                    <div className="flex items-center space-x-4 mb-4">
-                      <span className="text-sm text-primary font-medium">技术前沿</span>
-                      <span className="text-sm text-text-secondary">2024年12月15日</span>
-                    </div>
-                    <h3 className="text-xl font-bold text-text-primary mb-3">DeepGuardian 2.0版本发布：多智能体协同检测技术重大突破</h3>
-                    <p className="text-text-secondary mb-4">
-                      我们很高兴宣布DeepGuardian 2.0版本正式发布。多智能体协同检测能力上线，检测流程与证据可视化能力同步补齐。该能力将为司法、企业和普通用户提供更可核查的媒体真伪检测服务...
-                    </p>
-                    <div className="flex items-center text-primary hover:text-primary/80">
-                      <span className="font-medium">阅读更多</span>
-                      <i className="fas fa-arrow-right ml-2"></i>
-                    </div>
-                  </div>
-                  <div className="md:col-span-1">
-                    <img src="https://s.coze.cn/image/JIOpIKzCT2A/" alt="技术突破新闻配图" className="w-full h-32 object-cover rounded-xl" />
-                  </div>
-                </div>
-              </article>
-              
-              {/* 新闻条目2 */}
-              <article 
-                onClick={() => handleNewsItemClick('news-002')}
-                className={`bg-white rounded-2xl shadow-card p-8 ${styles.articleCard} cursor-pointer`}
-              >
-                <div className="grid md:grid-cols-4 gap-8 items-center">
-                  <div className="md:col-span-3">
-                    <div className="flex items-center space-x-4 mb-4">
-                      <span className="text-sm text-secondary font-medium">公司动态</span>
-                      <span className="text-sm text-text-secondary">2024年12月10日</span>
-                    </div>
-                    <h3 className="text-xl font-bold text-text-primary mb-3">DeepGuardian与多家司法机构达成战略合作</h3>
-                    <p className="text-text-secondary mb-4">
-                      近日，DeepGuardian与多家省级司法机构正式签署战略合作协议。根据协议，我们将为司法系统提供专业的数字证据验证服务，助力司法公正。此次合作标志着DeepGuardian的技术实力和服务质量得到了权威机构的认可...
-                    </p>
-                    <div className="flex items-center text-primary hover:text-primary/80">
-                      <span className="font-medium">阅读更多</span>
-                      <i className="fas fa-arrow-right ml-2"></i>
-                    </div>
-                  </div>
-                  <div className="md:col-span-1">
-                    <img src="https://s.coze.cn/image/z8skLu0XDIQ/" alt="战略合作新闻配图" className="w-full h-32 object-cover rounded-xl" />
-                  </div>
-                </div>
-              </article>
-              
-              {/* 新闻条目3 */}
-              <article 
-                onClick={() => handleNewsItemClick('news-003')}
-                className={`bg-white rounded-2xl shadow-card p-8 ${styles.articleCard} cursor-pointer`}
-              >
-                <div className="grid md:grid-cols-4 gap-8 items-center">
-                  <div className="md:col-span-3">
-                    <div className="flex items-center space-x-4 mb-4">
-                      <span className="text-sm text-tertiary font-medium">行业洞察</span>
-                      <span className="text-sm text-text-secondary">2024年12月5日</span>
-                    </div>
-                    <h3 className="text-xl font-bold text-text-primary mb-3">AI生成内容检测：挑战与机遇并存的新领域</h3>
-                    <p className="text-text-secondary mb-4">
-                      随着ChatGPT、Midjourney等AI工具的普及，AI生成内容已渗透到我们生活的方方面面。这既带来了创作的便利，也引发了信息真实性的担忧。本文将深入分析AI生成内容检测领域的技术挑战、市场需求以及未来发展趋势...
-                    </p>
-                    <div className="flex items-center text-primary hover:text-primary/80">
-                      <span className="font-medium">阅读更多</span>
-                      <i className="fas fa-arrow-right ml-2"></i>
-                    </div>
-                  </div>
-                  <div className="md:col-span-1">
-                    <img src="https://s.coze.cn/image/OK40EoFdXkg/" alt="AI生成内容新闻配图" className="w-full h-32 object-cover rounded-xl" />
-                  </div>
-                </div>
-              </article>
-              
-              {/* 新闻条目4 */}
-              <article 
-                onClick={() => handleNewsItemClick('news-004')}
-                className={`bg-white rounded-2xl shadow-card p-8 ${styles.articleCard} cursor-pointer`}
-              >
-                <div className="grid md:grid-cols-4 gap-8 items-center">
-                  <div className="md:col-span-3">
-                    <div className="flex items-center space-x-4 mb-4">
-                      <span className="text-sm text-warning font-medium">产品更新</span>
-                      <span className="text-sm text-text-secondary">2024年11月28日</span>
-                    </div>
-                    <h3 className="text-xl font-bold text-text-primary mb-3">API接口全面升级：更快、更稳定、更智能</h3>
-                    <p className="text-text-secondary mb-4">
-                      为了更好地服务企业用户，我们对API接口进行了全面升级。新版本API在保持高准确率的同时，将响应时间缩短了40%，并增加了批量检测、实时回调等功能。现在，企业用户可以更高效地集成我们的检测服务...
-                    </p>
-                    <div className="flex items-center text-primary hover:text-primary/80">
-                      <span className="font-medium">阅读更多</span>
-                      <i className="fas fa-arrow-right ml-2"></i>
-                    </div>
-                  </div>
-                  <div className="md:col-span-1">
-                    <img src="https://s.coze.cn/image/-ao1mw6ta3M/" alt="API升级新闻配图" className="w-full h-32 object-cover rounded-xl" />
-                  </div>
-                </div>
-              </article>
-            </div>
-            
-            {/* 加载更多按钮 */}
-            <div className="text-center mt-12">
-              <button 
-                onClick={handleLoadMoreNews}
-                className={`${styles.btnPrimary} text-white px-8 py-3 rounded-lg font-medium`}
-                disabled={isLoadingMoreNews}
-              >
-                {isLoadingMoreNews ? (
-                  <>
-                    <i className="fas fa-spinner fa-spin mr-2"></i>
-                    加载中...
-                  </>
-                ) : (
-                  <>
-                    <i className="fas fa-plus mr-2"></i>
-                    加载更多新闻
-                  </>
-                )}
-              </button>
-            </div>
+      <section className="dg-desk dg-desk-grid">
+        <div className="dg-wrap flex flex-col items-start justify-between gap-8 py-16 md:flex-row md:items-center">
+          <div>
+            <h2 className="dg-h2" style={{ color: 'var(--dg-desk-text)' }}>信不信，跑一次就知道</h2>
+            <p className="dg-body mt-3 max-w-[540px]">
+              拿一张自己的材料试；判定、位置、依据、存证四件事会一起回来，对不对可以当场看。
+            </p>
           </div>
-        </section>
-
-        {/* 联系方式 */}
-        <section className="py-16 bg-gradient-to-br from-primary to-secondary text-white">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl font-bold mb-4">联系我们</h2>
-              <p className="text-xl opacity-90">如有任何问题或合作意向，欢迎与我们联系</p>
-            </div>
-            
-            <div className="grid md:grid-cols-3 gap-8">
-              {/* 公司地址 */}
-              <div className="text-center">
-                <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center mx-auto mb-6">
-                  <i className="fas fa-map-marker-alt text-white text-2xl"></i>
-                </div>
-                <h3 className="text-xl font-bold mb-4">公司地址</h3>
-                <p className="opacity-90 mb-4">北京市海淀区中关村软件园</p>
-                <p className="opacity-90">创新大厦A座1501室</p>
-              </div>
-              
-              {/* 联系电话 */}
-              <div className="text-center">
-                <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center mx-auto mb-6">
-                  <i className="fas fa-phone text-white text-2xl"></i>
-                </div>
-                <h3 className="text-xl font-bold mb-4">联系电话</h3>
-                <p className="opacity-90 mb-2">400-888-9999</p>
-                <p className="opacity-90">工作时间：周一至周五 9:00-18:00</p>
-              </div>
-              
-              {/* 邮箱地址 */}
-              <div className="text-center">
-                <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center mx-auto mb-6">
-                  <i className="fas fa-envelope text-white text-2xl"></i>
-                </div>
-                <h3 className="text-xl font-bold mb-4">邮箱地址</h3>
-                <p className="opacity-90 mb-2">contact@deepguardian.com</p>
-                <p className="opacity-90">support@deepguardian.com</p>
-              </div>
-            </div>
-            
-            {/* 社交媒体 */}
-            <div className="mt-12 text-center">
-              <h3 className="text-xl font-bold mb-6">关注我们</h3>
-              <div className="flex justify-center space-x-6">
-                <a 
-                  href="#" 
-                  onClick={(e) => handleSocialMediaClick(e, '微博')}
-                  className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center hover:bg-white/30 transition-colors"
-                >
-                  <i className="fab fa-weibo text-white text-xl"></i>
-                </a>
-                <a 
-                  href="#" 
-                  onClick={(e) => handleSocialMediaClick(e, '微信')}
-                  className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center hover:bg-white/30 transition-colors"
-                >
-                  <i className="fab fa-weixin text-white text-xl"></i>
-                </a>
-                <a 
-                  href="#" 
-                  onClick={(e) => handleSocialMediaClick(e, 'GitHub')}
-                  className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center hover:bg-white/30 transition-colors"
-                >
-                  <i className="fab fa-github text-white text-xl"></i>
-                </a>
-                <a 
-                  href="#" 
-                  onClick={(e) => handleSocialMediaClick(e, 'LinkedIn')}
-                  className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center hover:bg-white/30 transition-colors"
-                >
-                  <i className="fab fa-linkedin text-white text-xl"></i>
-                </a>
-              </div>
-            </div>
+          <div className="flex gap-3">
+            <Btn to="/free-detect" variant="invert">免费检测</Btn>
+            <Btn to="/tech-adv" variant="outline-invert">技术原理</Btn>
           </div>
-        </section>
-      </main>
-    </div>
+        </div>
+      </section>
+    </PublicShell>
   );
-};
-
-export default AboutUsPage;
-
+}

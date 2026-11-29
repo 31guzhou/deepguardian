@@ -1,8 +1,6 @@
-
-
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import styles from './styles.module.css';
+import { Btn } from '../../design/ui';
 
 interface FormData {
   contact: string;
@@ -18,26 +16,48 @@ interface FormErrors {
   confirmPassword: string;
 }
 
+function Mark() {
+  return (
+    <svg width="30" height="30" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <path d="M1.5 6.5V1.5h5M24.5 6.5V1.5h-5M1.5 19.5v5h5M24.5 19.5v5h-5" />
+      <circle cx="13" cy="13" r="5.6" />
+      <circle cx="13" cy="13" r="1.9" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+const FIELD = 'h-11 w-full bg-white px-3 text-[14px] outline-none transition-colors';
+
+const fieldStyle = (invalid: boolean): React.CSSProperties => ({
+  border: '1px solid ' + (invalid ? 'var(--dg-forged)' : 'var(--dg-line-2)'),
+  borderRadius: 'var(--dg-r-sm)',
+});
+
+const RULES: Array<[string, string]> = [
+  ['验证码', '6 位数字，60 秒内可重发'],
+  ['新口令', '8–20 位，含字母与数字'],
+  ['完成后', '自动返回登录，重新签发会话令牌'],
+];
+
 const ForgotPasswordPage: React.FC = () => {
   const navigate = useNavigate();
-  
-  // Form data state
+
+  // 表单状态
   const [formData, setFormData] = useState<FormData>({
     contact: '',
     verificationCode: '',
     newPassword: '',
-    confirmPassword: ''
+    confirmPassword: '',
   });
 
-  // Form errors state
   const [formErrors, setFormErrors] = useState<FormErrors>({
     contact: '',
     verificationCode: '',
     newPassword: '',
-    confirmPassword: ''
+    confirmPassword: '',
   });
 
-  // UI state
+  // UI状态
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -48,16 +68,16 @@ const ForgotPasswordPage: React.FC = () => {
   // Refs
   const countdownTimerRef = useRef<number | null>(null);
 
-  // Set page title
+  // 设置页面标题
   useEffect(() => {
     const originalTitle = document.title;
     document.title = '找回密码 - DeepGuardian';
-    return () => { 
-      document.title = originalTitle; 
+    return () => {
+      document.title = originalTitle;
     };
   }, []);
 
-  // Cleanup timer on unmount
+  // 卸载时清理计时器
   useEffect(() => {
     return () => {
       if (countdownTimerRef.current) {
@@ -66,12 +86,12 @@ const ForgotPasswordPage: React.FC = () => {
     };
   }, []);
 
-  // Validation regex
+  // 校验正则
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const phoneRegex = /^1[3-9]\d{9}$/;
   const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d@$!%*#?&]{8,20}$/;
 
-  // Validation functions
+  // 校验函数
   const validateContact = (value: string): string => {
     if (!value.trim()) {
       return '请输入邮箱或手机号';
@@ -112,17 +132,16 @@ const ForgotPasswordPage: React.FC = () => {
     return '';
   };
 
-  // Handle input change
+  // 输入变化
   const handleInputChange = (field: keyof FormData, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
-    
-    // Clear error when user starts typing
+
     if (formErrors[field]) {
       setFormErrors(prev => ({ ...prev, [field]: '' }));
     }
   };
 
-  // Handle input blur (validation)
+  // 失焦校验
   const handleInputBlur = (field: keyof FormData) => {
     let error = '';
     const value = formData[field];
@@ -145,7 +164,7 @@ const ForgotPasswordPage: React.FC = () => {
     setFormErrors(prev => ({ ...prev, [field]: error }));
   };
 
-  // Start countdown
+  // 开始倒计时
   const startCountdown = () => {
     setCountdownSeconds(60);
     setIsGetCodeDisabled(true);
@@ -165,25 +184,22 @@ const ForgotPasswordPage: React.FC = () => {
     }, 1000);
   };
 
-  // Handle get verification code
+  // 获取验证码（本地倒计时；发码接口未接入）
   const handleGetVerificationCode = () => {
     const contactError = validateContact(formData.contact);
-    
+
     if (contactError) {
       setFormErrors(prev => ({ ...prev, contact: contactError }));
       return;
     }
 
-    // Simulate sending verification code
-    console.log('发送验证码到:', formData.contact);
     startCountdown();
   };
 
-  // Handle form submit
+  // 表单提交（本地流程；重置接口未接入）
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Validate all fields
     const contactError = validateContact(formData.contact);
     const verificationCodeError = validateVerificationCode(formData.verificationCode);
     const newPasswordError = validatePassword(formData.newPassword);
@@ -195,25 +211,20 @@ const ForgotPasswordPage: React.FC = () => {
       contact: contactError,
       verificationCode: verificationCodeError,
       newPassword: newPasswordError,
-      confirmPassword: confirmPasswordError
+      confirmPassword: confirmPasswordError,
     });
 
     if (hasError) {
       return;
     }
 
-    // Submit form
     setIsSubmitting(true);
 
     try {
-      // Simulate API call
       await new Promise(resolve => setTimeout(resolve, 2000));
-      console.log('重置密码成功');
 
-      // Show success message
       setShowSuccessMessage(true);
 
-      // Redirect to login after 3 seconds
       setTimeout(() => {
         navigate('/login');
       }, 3000);
@@ -224,7 +235,7 @@ const ForgotPasswordPage: React.FC = () => {
     }
   };
 
-  // Handle keyboard navigation
+  // 回车跳转下一个字段
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, nextFieldId?: string) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -243,210 +254,222 @@ const ForgotPasswordPage: React.FC = () => {
   };
 
   return (
-    <div className={styles.pageWrapper}>
-      <main className="min-h-screen flex items-center justify-center p-4">
-        <div className="w-full max-w-md animate-fade-in">
-          {/* Logo区域 */}
-          <div className="text-center mb-8">
-            <div className="flex items-center justify-center space-x-3 mb-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center">
-                <i className="fas fa-shield-alt text-white text-xl"></i>
-              </div>
-              <span className="text-2xl font-bold text-text-primary">DeepGuardian</span>
-            </div>
-            <h1 className="text-2xl font-bold text-text-primary mb-2">找回密码</h1>
-            <p className="text-text-secondary">请输入您的邮箱或手机号，我们将发送验证码帮助您重置密码</p>
+    <div className="min-h-screen" style={{ background: 'var(--dg-paper)' }}>
+      <div className="mx-auto grid min-h-screen w-full max-w-[1180px] px-10 lg:grid-cols-[minmax(0,1fr)_380px]">
+        {/* 左：品牌 + 一句话价值 */}
+        <section
+          className="flex flex-col justify-between border-b py-12 lg:border-b-0 lg:border-r lg:py-16 lg:pr-16"
+          style={{ borderColor: 'var(--dg-line)' }}
+        >
+          <div>
+            <Link to="/home" className="inline-flex items-center gap-3" style={{ color: 'var(--dg-ink)' }}>
+              <Mark />
+              <span className="leading-none">
+                <span className="block text-[16px] font-semibold tracking-[-0.02em]">DeepGuardian</span>
+                <span className="dg-num mt-1.5 block text-[10.5px] tracking-[0.06em]" style={{ color: 'var(--dg-ink-3)' }}>
+                  数字材料鉴伪引擎
+                </span>
+              </span>
+            </Link>
+
+            <h1 className="dg-h2 mt-12 max-w-[420px]">换一把钥匙，记录还在</h1>
+            <p className="dg-body mt-5 max-w-[400px]">
+              用注册邮箱或手机号接收验证码，重置口令后回到登录；账号下的检测记录、报告与哈希不随口令变动。
+            </p>
+
+            <dl className="mt-10 max-w-[440px]">
+              {RULES.map(([key, text]) => (
+                <div
+                  key={key}
+                  className="grid grid-cols-[72px_minmax(0,1fr)] gap-4 border-t py-3"
+                  style={{ borderColor: 'var(--dg-line)' }}
+                >
+                  <dt className="dg-label pt-[2px]">{key}</dt>
+                  <dd className="text-[13px] leading-relaxed" style={{ color: 'var(--dg-ink-2)' }}>{text}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
-          
-          {/* 找回密码表单 */}
-          <div className="bg-white rounded-2xl shadow-card p-8 animate-slide-up">
-            <form onSubmit={handleSubmit} className="space-y-6">
-              {/* 邮箱/手机号输入 */}
-              <div className="space-y-2">
-                <label htmlFor="contact" className="block text-sm font-medium text-text-primary">
-                  邮箱或手机号 *
-                </label>
-                <input 
-                  type="text" 
-                  id="contact" 
-                  name="contact" 
-                  value={formData.contact}
-                  onChange={(e) => handleInputChange('contact', e.target.value)}
-                  onBlur={() => handleInputBlur('contact')}
-                  onKeyDown={(e) => handleKeyDown(e, 'verification-code')}
-                  className={`w-full px-4 py-3 border rounded-lg transition-all ${styles.formInputFocus} ${
-                    formErrors.contact ? 'border-red-500' : 'border-border-light'
-                  }`}
-                  placeholder="请输入邮箱或手机号"
-                  required
-                />
-                {formErrors.contact && (
-                  <div className={styles.errorMessage}>{formErrors.contact}</div>
-                )}
-              </div>
-              
-              {/* 验证码输入 */}
-              <div className="space-y-2">
-                <label htmlFor="verification-code" className="block text-sm font-medium text-text-primary">
-                  验证码 *
-                </label>
-                <div className="flex space-x-3">
-                  <input 
-                    type="text" 
-                    id="verification-code" 
-                    name="verification-code" 
-                    value={formData.verificationCode}
-                    onChange={(e) => handleInputChange('verificationCode', e.target.value)}
-                    onBlur={() => handleInputBlur('verificationCode')}
-                    onKeyDown={(e) => handleKeyDown(e, 'new-password')}
-                    className={`flex-1 px-4 py-3 border rounded-lg transition-all ${styles.formInputFocus} ${
-                      formErrors.verificationCode ? 'border-red-500' : 'border-border-light'
-                    }`}
-                    placeholder="请输入验证码"
-                    maxLength={6}
+
+          <p className="dg-num mt-10 text-[10.5px]" style={{ color: 'var(--dg-ink-3)' }}>
+            本地化部署 · 材料不出域 · 阈值未完成生产标定
+          </p>
+        </section>
+
+        {/* 右：380px 表单卡 */}
+        <section className="flex flex-col justify-center py-12 lg:py-16 lg:pl-16">
+          <div className="w-full max-w-[380px]">
+            <div className="dg-card p-7">
+              <div className="dg-label">找回密码 · RESET</div>
+              <h2 className="dg-h3 mt-2">重置口令</h2>
+              <p className="dg-small mt-1.5">验证码与重置接口未接入（未实现 · 501），本页只做本地校验。</p>
+
+              <form onSubmit={handleSubmit} className="mt-5">
+                {/* 邮箱/手机号 */}
+                <div className="mb-4">
+                  <div className="mb-1.5 flex items-baseline justify-between">
+                    <label htmlFor="contact" className="text-[12.5px] font-medium">邮箱 / 手机号</label>
+                    <span className="dg-label">注册时填写</span>
+                  </div>
+                  <input
+                    type="text"
+                    id="contact"
+                    name="contact"
+                    value={formData.contact}
+                    onChange={(e) => handleInputChange('contact', e.target.value)}
+                    onBlur={() => handleInputBlur('contact')}
+                    onKeyDown={(e) => handleKeyDown(e, 'verification-code')}
+                    className={FIELD}
+                    style={fieldStyle(Boolean(formErrors.contact))}
+                    placeholder="name@example.com 或 11 位手机号"
+                    autoComplete="username"
                     required
                   />
-                  <button 
-                    type="button" 
-                    onClick={handleGetVerificationCode}
-                    disabled={isGetCodeDisabled}
-                    className={`px-6 py-3 rounded-lg font-medium transition-colors whitespace-nowrap ${
-                      isGetCodeDisabled 
-                        ? styles.countdownBtn 
-                        : 'bg-primary text-white hover:bg-blue-600'
-                    }`}
-                  >
-                    {countdownSeconds > 0 ? `${countdownSeconds}秒后重试` : '获取验证码'}
-                  </button>
+                  {formErrors.contact ? (
+                    <p className="mt-1.5 text-[12px]" style={{ color: 'var(--dg-forged)' }}>{formErrors.contact}</p>
+                  ) : null}
                 </div>
-                {formErrors.verificationCode && (
-                  <div className={styles.errorMessage}>{formErrors.verificationCode}</div>
-                )}
+
+                {/* 验证码 */}
+                <div className="mb-4">
+                  <div className="mb-1.5 flex items-baseline justify-between">
+                    <label htmlFor="verification-code" className="text-[12.5px] font-medium">验证码</label>
+                    <span className="dg-label">6 位数字</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      id="verification-code"
+                      name="verification-code"
+                      value={formData.verificationCode}
+                      onChange={(e) => handleInputChange('verificationCode', e.target.value)}
+                      onBlur={() => handleInputBlur('verificationCode')}
+                      onKeyDown={(e) => handleKeyDown(e, 'new-password')}
+                      className={FIELD + ' min-w-0 flex-1'}
+                      style={fieldStyle(Boolean(formErrors.verificationCode))}
+                      placeholder="6 位数字"
+                      maxLength={6}
+                      required
+                    />
+                    <Btn
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleGetVerificationCode}
+                      disabled={isGetCodeDisabled}
+                      className="h-11 shrink-0 px-3 disabled:opacity-50"
+                    >
+                      {countdownSeconds > 0 ? countdownSeconds + ' 秒后重试' : '获取验证码'}
+                    </Btn>
+                  </div>
+                  {formErrors.verificationCode ? (
+                    <p className="mt-1.5 text-[12px]" style={{ color: 'var(--dg-forged)' }}>{formErrors.verificationCode}</p>
+                  ) : null}
+                </div>
+
+                {/* 新密码 */}
+                <div className="mb-4">
+                  <div className="mb-1.5 flex items-baseline justify-between">
+                    <label htmlFor="new-password" className="text-[12.5px] font-medium">新口令</label>
+                    <span className="dg-label">8–20 位 · 字母 + 数字</span>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type={showNewPassword ? 'text' : 'password'}
+                      id="new-password"
+                      name="new-password"
+                      value={formData.newPassword}
+                      onChange={(e) => handleInputChange('newPassword', e.target.value)}
+                      onBlur={() => handleInputBlur('newPassword')}
+                      onKeyDown={(e) => handleKeyDown(e, 'confirm-password')}
+                      className={FIELD + ' pr-14'}
+                      style={fieldStyle(Boolean(formErrors.newPassword))}
+                      placeholder="8–20 位，含字母和数字"
+                      autoComplete="new-password"
+                      minLength={8}
+                      maxLength={20}
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword(!showNewPassword)}
+                      className="absolute right-0 top-0 h-11 px-3 text-[12px]"
+                      style={{ color: 'var(--dg-ink-3)' }}
+                    >
+                      {showNewPassword ? '隐藏' : '显示'}
+                    </button>
+                  </div>
+                  {formErrors.newPassword ? (
+                    <p className="mt-1.5 text-[12px]" style={{ color: 'var(--dg-forged)' }}>{formErrors.newPassword}</p>
+                  ) : null}
+                </div>
+
+                {/* 确认密码 */}
+                <div>
+                  <div className="mb-1.5 flex items-baseline justify-between">
+                    <label htmlFor="confirm-password" className="text-[12.5px] font-medium">确认新口令</label>
+                    <span className="dg-label">与上行一致</span>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      id="confirm-password"
+                      name="confirm-password"
+                      value={formData.confirmPassword}
+                      onChange={(e) => handleInputChange('confirmPassword', e.target.value)}
+                      onBlur={() => handleInputBlur('confirmPassword')}
+                      onKeyDown={(e) => handleKeyDown(e)}
+                      className={FIELD + ' pr-14'}
+                      style={fieldStyle(Boolean(formErrors.confirmPassword))}
+                      placeholder="再次输入新口令"
+                      autoComplete="new-password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute right-0 top-0 h-11 px-3 text-[12px]"
+                      style={{ color: 'var(--dg-ink-3)' }}
+                    >
+                      {showConfirmPassword ? '隐藏' : '显示'}
+                    </button>
+                  </div>
+                  {formErrors.confirmPassword ? (
+                    <p className="mt-1.5 text-[12px]" style={{ color: 'var(--dg-forged)' }}>{formErrors.confirmPassword}</p>
+                  ) : null}
+                </div>
+
+                <Btn type="submit" disabled={isSubmitting} className="mt-6 w-full disabled:opacity-60">
+                  {isSubmitting ? '重置中…' : '重置口令'}
+                </Btn>
+
+                {showSuccessMessage ? (
+                  <div className="mt-4 border-l-2 pl-3" style={{ borderColor: 'var(--dg-clear)' }}>
+                    <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--dg-ink-2)' }}>
+                      本地流程已完成；重置接口未接入（未实现 · 501），后端口令不会被修改。3 秒后返回登录。
+                    </p>
+                  </div>
+                ) : null}
+              </form>
+
+              <div className="mt-6 flex items-center justify-between border-t pt-4" style={{ borderColor: 'var(--dg-line)' }}>
+                <Link to="/login" className="text-[12.5px] underline decoration-1 underline-offset-4" style={{ color: 'var(--dg-ink-2)' }}>
+                  ← 返回登录
+                </Link>
+                <Link to="/register" className="text-[12.5px] underline decoration-1 underline-offset-4" style={{ color: 'var(--dg-ink-2)' }}>
+                  注册账号
+                </Link>
               </div>
-              
-              {/* 新密码输入 */}
-              <div className="space-y-2">
-                <label htmlFor="new-password" className="block text-sm font-medium text-text-primary">
-                  新密码 *
-                </label>
-                <div className="relative">
-                  <input 
-                    type={showNewPassword ? 'text' : 'password'}
-                    id="new-password" 
-                    name="new-password" 
-                    value={formData.newPassword}
-                    onChange={(e) => handleInputChange('newPassword', e.target.value)}
-                    onBlur={() => handleInputBlur('newPassword')}
-                    onKeyDown={(e) => handleKeyDown(e, 'confirm-password')}
-                    className={`w-full px-4 py-3 pr-12 border rounded-lg transition-all ${styles.formInputFocus} ${
-                      formErrors.newPassword ? 'border-red-500' : 'border-border-light'
-                    }`}
-                    placeholder="请输入新密码（8-20位，包含字母和数字）"
-                    minLength={8}
-                    maxLength={20}
-                    required
-                  />
-                  <button 
-                    type="button" 
-                    onClick={() => setShowNewPassword(!showNewPassword)}
-                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-text-secondary hover:text-text-primary transition-colors"
-                  >
-                    <i className={`fas ${showNewPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
-                  </button>
-                </div>
-                {formErrors.newPassword && (
-                  <div className={styles.errorMessage}>{formErrors.newPassword}</div>
-                )}
-              </div>
-              
-              {/* 确认密码输入 */}
-              <div className="space-y-2">
-                <label htmlFor="confirm-password" className="block text-sm font-medium text-text-primary">
-                  确认新密码 *
-                </label>
-                <div className="relative">
-                  <input 
-                    type={showConfirmPassword ? 'text' : 'password'}
-                    id="confirm-password" 
-                    name="confirm-password" 
-                    value={formData.confirmPassword}
-                    onChange={(e) => handleInputChange('confirmPassword', e.target.value)}
-                    onBlur={() => handleInputBlur('confirmPassword')}
-                    onKeyDown={(e) => handleKeyDown(e)}
-                    className={`w-full px-4 py-3 pr-12 border rounded-lg transition-all ${styles.formInputFocus} ${
-                      formErrors.confirmPassword ? 'border-red-500' : 'border-border-light'
-                    }`}
-                    placeholder="请再次输入新密码"
-                    required
-                  />
-                  <button 
-                    type="button" 
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-text-secondary hover:text-text-primary transition-colors"
-                  >
-                    <i className={`fas ${showConfirmPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
-                  </button>
-                </div>
-                {formErrors.confirmPassword && (
-                  <div className={styles.errorMessage}>{formErrors.confirmPassword}</div>
-                )}
-              </div>
-              
-              {/* 提交按钮 */}
-              <button 
-                type="submit" 
-                id="submit-btn" 
-                disabled={isSubmitting}
-                className={`w-full text-white py-3 rounded-lg font-medium text-lg ${styles.btnPrimary}`}
-              >
-                {isSubmitting ? (
-                  <>
-                    <i className="fas fa-spinner fa-spin mr-2"></i>
-                    重置中...
-                  </>
-                ) : (
-                  <>
-                    <i className="fas fa-key mr-2"></i>
-                    重置密码
-                  </>
-                )}
-              </button>
-              
-              {/* 成功提示 */}
-              {showSuccessMessage && (
-                <div className={`${styles.successMessage} text-center`}>
-                  <i className="fas fa-check-circle mr-2"></i>
-                  密码重置成功，正在跳转到登录页面...
-                </div>
-              )}
-            </form>
-            
-            {/* 返回登录链接 */}
-            <div className="text-center mt-6">
-              <Link 
-                to="/login" 
-                className="text-primary hover:text-blue-600 font-medium transition-colors inline-flex items-center"
-              >
-                <i className="fas fa-arrow-left mr-2"></i>
-                返回登录
-              </Link>
             </div>
-          </div>
-          
-          {/* 帮助信息 */}
-          <div className="text-center mt-6">
-            <p className="text-text-secondary text-sm">
-              遇到问题？请联系客服：
-              <a href="mailto:support@deepguardian.com" className="text-primary hover:text-blue-600">
-                support@deepguardian.com
-              </a>
+
+            <p className="dg-num mt-4 text-[10.5px]" style={{ color: 'var(--dg-ink-3)' }}>
+              遇到问题请联系平台管理员 · 口令重置为离线流程
             </p>
           </div>
-        </div>
-      </main>
+        </section>
+      </div>
     </div>
   );
 };
 
 export default ForgotPasswordPage;
-

@@ -1,116 +1,64 @@
-
-
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import styles from './styles.module.css';
+import { DeskShell } from '../../components/AppShell';
+import { Btn, Pill } from '../../design/ui';
+import {
+  ApiError,
+  getApiKey,
+  getStats,
+  getToken,
+  listKeys,
+  listTasks,
+} from '../../services/api';
+import type { ApiKeyRow, StatsPayload, TaskRow } from '../../services/api';
 
-interface DetectionHistoryItem {
-  id: string;
-  type: 'image' | 'audio' | 'video' | 'text';
-  typeText: string;
-  icon: string;
-  iconColor: string;
-  time: string;
-  result: 'real' | 'fake' | 'suspicious';
-  resultText: string;
-  resultColor: string;
-  resultBg: string;
-  reportId: string;
-  taskId: string;
-}
+type Tone = 'forged' | 'suspect' | 'clear' | 'muted';
+type SortKey = 'time' | 'type' | 'status';
+
+const TYPE_LABEL: Record<string, string> = {
+  image: '图像',
+  video: '视频',
+  audio: '音频',
+  text: '文本',
+  deepfake: '深度伪造',
+};
+
+const pageSize = 8;
+
+const statusTone = (status: string): Tone => {
+  const s = status.toLowerCase();
+  if (s.includes('fail') || s.includes('error')) return 'forged';
+  if (s.includes('process') || s.includes('queue') || s.includes('run') || s.includes('pend')) return 'suspect';
+  if (s.includes('succ') || s.includes('done') || s.includes('complete') || s.includes('ok')) return 'clear';
+  return 'muted';
+};
+
+const formatTime = (value?: string | null): string => {
+  if (!value) return '—';
+  return value.replace('T', ' ').slice(0, 16);
+};
+
+const cellLine = { borderColor: 'var(--dg-desk-line)' } as const;
+
+const HEAD_GRID = 'grid grid-cols-[168px_84px_minmax(0,1fr)_112px_84px] items-center gap-3';
 
 const UserCenter: React.FC = () => {
   const navigate = useNavigate();
-  
-  // 状态管理
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isChangePasswordModalOpen, setIsChangePasswordModalOpen] = useState(false);
-  const [isDeleteConfirmModalOpen, setIsDeleteConfirmModalOpen] = useState(false);
-  const [currentDeleteTaskId, setCurrentDeleteTaskId] = useState<string | null>(null);
+
+  // 检测记录 / 统计 / 密钥：全部来自现有接口
+  const [tasks, setTasks] = useState<TaskRow[]>([]);
+  const [tasksLoading, setTasksLoading] = useState(true);
+  const [tasksError, setTasksError] = useState('');
+  const [stats, setStats] = useState<StatsPayload | null>(null);
+  const [statsError, setStatsError] = useState('');
+  const [keys, setKeys] = useState<ApiKeyRow[] | null>(null);
+  const [keysError, setKeysError] = useState('');
+
+  // 列表 UI 状态
   const [historySearchTerm, setHistorySearchTerm] = useState('');
   const [historyFilter, setHistoryFilter] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  
-  // 表单状态
-  const [changePasswordForm, setChangePasswordForm] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: ''
-  });
-
-  // 检测历史数据
-  const [detectionHistory] = useState<DetectionHistoryItem[]>([
-    {
-      id: '1',
-      type: 'image',
-      typeText: '图片检测',
-      icon: 'fas fa-image',
-      iconColor: 'text-primary',
-      time: '2024-03-20 14:25',
-      result: 'real',
-      resultText: '真实',
-      resultColor: 'text-success',
-      resultBg: 'bg-success/10',
-      reportId: 'report_001',
-      taskId: 'task_001'
-    },
-    {
-      id: '2',
-      type: 'video',
-      typeText: '视频检测',
-      icon: 'fas fa-video',
-      iconColor: 'text-secondary',
-      time: '2024-03-19 16:42',
-      result: 'fake',
-      resultText: '伪造',
-      resultColor: 'text-danger',
-      resultBg: 'bg-danger/10',
-      reportId: 'report_002',
-      taskId: 'task_002'
-    },
-    {
-      id: '3',
-      type: 'text',
-      typeText: '文本检测',
-      icon: 'fas fa-file-alt',
-      iconColor: 'text-tertiary',
-      time: '2024-03-18 09:15',
-      result: 'suspicious',
-      resultText: '可疑',
-      resultColor: 'text-warning',
-      resultBg: 'bg-warning/10',
-      reportId: 'report_003',
-      taskId: 'task_003'
-    },
-    {
-      id: '4',
-      type: 'audio',
-      typeText: '音频检测',
-      icon: 'fas fa-microphone',
-      iconColor: 'text-success',
-      time: '2024-03-17 11:30',
-      result: 'real',
-      resultText: '真实',
-      resultColor: 'text-success',
-      resultBg: 'bg-success/10',
-      reportId: 'report_004',
-      taskId: 'task_004'
-    },
-    {
-      id: '5',
-      type: 'image',
-      typeText: '图片检测',
-      icon: 'fas fa-image',
-      iconColor: 'text-primary',
-      time: '2024-03-16 15:20',
-      result: 'fake',
-      resultText: '伪造',
-      resultColor: 'text-danger',
-      resultBg: 'bg-danger/10',
-      reportId: 'report_005',
-      taskId: 'task_005'
-    }
-  ]);
+  const [sortKey, setSortKey] = useState<SortKey>('time');
 
   // 设置页面标题
   useEffect(() => {
@@ -119,556 +67,349 @@ const UserCenter: React.FC = () => {
     return () => { document.title = originalTitle; };
   }, []);
 
-  // 移动端菜单切换
-  const handleMobileMenuToggle = () => {
-    setIsMobileMenuOpen(!isMobileMenuOpen);
-  };
+  useEffect(() => {
+    let alive = true;
 
-  // 修改密码表单处理
-  const handleChangePasswordInputChange = (field: string, value: string) => {
-    setChangePasswordForm(prev => ({
-      ...prev,
-      [field]: value
-    }));
-  };
+    const load = async () => {
+      try {
+        const res = await listTasks(50);
+        if (alive) setTasks(res.items);
+      } catch (error) {
+        if (alive) {
+          setTasksError(error instanceof ApiError ? error.message + '（' + error.code + '）' : '网络错误：无法连接网关');
+        }
+      } finally {
+        if (alive) setTasksLoading(false);
+      }
 
-  const handleChangePasswordSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (changePasswordForm.newPassword !== changePasswordForm.confirmPassword) {
-      alert('新密码和确认密码不一致');
-      return;
-    }
+      try {
+        const data = await getStats(30);
+        if (alive) setStats(data);
+      } catch (error) {
+        if (alive) {
+          setStatsError(error instanceof ApiError ? error.message + '（' + error.code + '）' : '网络错误');
+        }
+      }
 
-    if (changePasswordForm.newPassword.length < 6) {
-      alert('密码长度不能少于6位');
-      return;
-    }
+      try {
+        const res = await listKeys();
+        if (alive) setKeys(res.items);
+      } catch (error) {
+        if (alive) {
+          setKeysError(error instanceof ApiError ? error.message + '（' + error.code + '）' : '网络错误');
+        }
+      }
+    };
 
-    // 模拟修改密码成功
-    alert('密码修改成功');
-    setIsChangePasswordModalOpen(false);
-    setChangePasswordForm({
-      currentPassword: '',
-      newPassword: '',
-      confirmPassword: ''
+    load();
+    return () => { alive = false; };
+  }, []);
+
+  const hasToken = Boolean(getToken());
+  const hasApiKey = Boolean(getApiKey());
+
+  const filteredTasks = useMemo(() => {
+    const q = historySearchTerm.trim().toLowerCase();
+    const rows = tasks.filter((task) => {
+      if (historyFilter && task.content_type !== historyFilter) return false;
+      if (!q) return true;
+      return [task.task_id, task.report_id ?? '', task.content_type, task.status]
+        .some((value) => value.toLowerCase().includes(q));
     });
-  };
 
-  // 查看报告
+    const sorted = [...rows];
+    sorted.sort((a, b) => {
+      if (sortKey === 'type') return a.content_type.localeCompare(b.content_type);
+      if (sortKey === 'status') return a.status.localeCompare(b.status);
+      return (b.created_at ?? b.submitTime ?? '').localeCompare(a.created_at ?? a.submitTime ?? '');
+    });
+    return sorted;
+  }, [tasks, historySearchTerm, historyFilter, sortKey]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredTasks.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const pageRows = filteredTasks.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const rangeStart = filteredTasks.length === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const rangeEnd = Math.min(safePage * pageSize, filteredTasks.length);
+
+  const successRate = stats && stats.total > 0 ? (stats.success / stats.total) * 100 : null;
+  const quotaTotal = keys && keys.length > 0
+    ? keys.reduce((sum: number, key) => sum + (key.quota_month || 0), 0)
+    : null;
+
+  // 事件处理
   const handleViewReport = (reportId: string) => {
-    navigate(`/report-detail?report_id=${reportId}`);
+    navigate('/report-detail?report_id=' + reportId);
   };
 
-  // 删除历史记录
-  const handleDeleteHistory = (taskId: string) => {
-    setCurrentDeleteTaskId(taskId);
-    setIsDeleteConfirmModalOpen(true);
-  };
-
-  const handleConfirmDelete = () => {
-    if (currentDeleteTaskId) {
-      // 模拟删除操作
-      alert('删除成功');
-    }
-    setIsDeleteConfirmModalOpen(false);
-    setCurrentDeleteTaskId(null);
-  };
-
-  // 表格排序
-  const handleTableSort = (sortField: string) => {
-    console.log(`排序字段: ${sortField}`);
-    // 这里可以实现实际的排序逻辑
-  };
-
-  // 其他按钮处理
-  const handleBindPhone = () => {
-    alert('跳转到绑定手机号页面');
-  };
-
-  const handleBindEmail = () => {
-    alert('跳转到绑定邮箱页面');
-  };
-
-  const handleEditProfile = () => {
-    alert('跳转到编辑个人信息页面');
+  const handleTableSort = (field: SortKey) => {
+    setSortKey(field);
+    setCurrentPage(1);
   };
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setHistorySearchTerm(e.target.value);
-    console.log(`搜索: ${e.target.value}`);
+    setCurrentPage(1);
   };
 
   const handleFilterChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setHistoryFilter(e.target.value);
-    console.log(`筛选: ${e.target.value}`);
+    setCurrentPage(1);
   };
 
   const handlePaginationClick = (page: number) => {
-    setCurrentPage(page);
-    console.log(`跳转到分页: ${page}`);
+    if (page >= 1 && page <= totalPages) {
+      setCurrentPage(page);
+    }
   };
 
+  const profileRows: Array<[string, string, string]> = [
+    ['会话令牌', 'sessionStorage · dg_token', hasToken ? '已签发' : '未签发'],
+    ['API 密钥', 'sessionStorage · dg_api_key', hasApiKey ? '已注入' : '未注入'],
+    ['认证方式', 'Authorization: Bearer', '每次请求携带'],
+    ['可用密钥', keysError ? '读取失败' : keys === null ? '读取中…' : keys.length + ' 把', 'GET /v1/keys'],
+  ];
+
+  const quotaCells: Array<[string, string, string]> = [
+    ['30 日调用', stats ? String(stats.total) : '—', 'GET /v1/stats?range=30d'],
+    ['成功', stats ? String(stats.success) : '—', 'success'],
+    ['失败', stats ? String(stats.failed) : '—', 'failed'],
+    ['成功率', successRate === null ? '—' : successRate.toFixed(1) + '%', 'success / total'],
+    ['平均耗时', stats && stats.avg_latency_ms !== null ? Math.round(stats.avg_latency_ms) + ' ms' : '—', 'avg_latency_ms'],
+    ['月配额合计', quotaTotal === null ? '—' : quotaTotal.toLocaleString(), 'Σ quota_month'],
+  ];
+
   return (
-    <div className={styles.pageWrapper}>
-      {/* 顶部导航栏 */}
-      <header className="fixed top-0 left-0 right-0 bg-white shadow-sm z-50 h-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            {/* Logo */}
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center">
-                    <i className="fas fa-shield-alt text-white text-sm"></i>
-                  </div>
-                  <span className="text-xl font-bold text-text-primary">DeepGuardian</span>
-                </div>
+    <DeskShell
+      title="个人中心"
+      meta="会话身份 · 检测记录 · 配额与用量　｜　数据来自 GET /v1/tasks · /v1/stats · /v1/keys"
+      actions={<Btn to="/free-detect" variant="invert" size="sm">发起检测</Btn>}
+    >
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_336px]">
+        {/* 资料卡 */}
+        <section className="dg-card">
+          <div className="flex items-start justify-between border-b px-6 py-4" style={cellLine}>
+            <div>
+              <div className="dg-label">账户 · ACCOUNT</div>
+              <h2 className="mt-1 text-[15px] font-semibold" style={{ color: 'var(--dg-desk-text)' }}>会话身份</h2>
+            </div>
+            <Pill tone={hasToken ? 'clear' : 'muted'}>{hasToken ? '已登录' : '未登录'}</Pill>
+          </div>
+
+          <dl>
+            {profileRows.map(([label, value, note]) => (
+              <div
+                key={label}
+                className="grid grid-cols-[88px_minmax(0,1fr)_auto] items-baseline gap-4 border-b px-6 py-3 last:border-b-0"
+                style={cellLine}
+              >
+                <dt className="text-[12px]" style={{ color: 'var(--dg-desk-text-2)' }}>{label}</dt>
+                <dd className="dg-num truncate text-[12px]" style={{ color: 'var(--dg-desk-text)' }}>{value}</dd>
+                <dd className="text-[11.5px]" style={{ color: 'var(--dg-desk-text-2)' }}>{note}</dd>
               </div>
-            </div>
-            
-            {/* 主导航菜单 */}
-            <nav className="hidden md:flex items-center space-x-8">
-              <Link to="/home" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>首页</Link>
-              <Link to="/free-detect" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>免费检测</Link>
-              <Link to="/smart-consult" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>智能咨询</Link>
-              <Link to="/solution" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>解决方案</Link>
-              <Link to="/tech-adv" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>技术优势</Link>
-              <Link to="/pricing" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>定价</Link>
-              <Link to="/api-doc" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>API文档</Link>
-              <Link to="/about-us" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>关于我们</Link>
-            </nav>
-            
-            {/* 用户操作区 */}
-            <div className="flex items-center space-x-4">
-              <button className="p-2 text-text-secondary hover:text-primary rounded-lg hover:bg-gray-100 transition-colors">
-                <i className="fas fa-search"></i>
-              </button>
-              <Link to="/user-center" className="text-primary font-medium border-b-2 border-primary py-1">个人中心</Link>
-            </div>
-            
-            {/* 移动端菜单按钮 */}
-            <button 
-              onClick={handleMobileMenuToggle}
-              className="md:hidden p-2 text-text-secondary hover:text-primary rounded-lg hover:bg-gray-100"
+            ))}
+          </dl>
+
+          <p
+            className="border-t px-6 py-4 text-[12px] leading-relaxed"
+            style={{ ...cellLine, color: 'var(--dg-desk-text-2)' }}
+          >
+            姓名、联系方式、注册时间与最后登录由网关侧维护。本页未接账户资料接口，因此不展示、也不推测这些字段。
+          </p>
+        </section>
+
+        {/* 配额与用量 */}
+        <section className="dg-card p-6">
+          <div className="flex items-baseline justify-between">
+            <div className="dg-label">配额与用量 · QUOTA</div>
+            <span className="dg-num text-[10.5px]" style={{ color: 'var(--dg-desk-text-2)' }}>近 30 天</span>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-px" style={{ background: 'var(--dg-desk-line)' }}>
+            {quotaCells.map(([label, value, note]) => (
+              <div key={label} className="p-4" style={{ background: 'var(--dg-desk-2)' }}>
+                <div className="dg-num text-[22px] font-semibold leading-none tracking-[-0.02em]">{value}</div>
+                <div className="mt-2 text-[12px]" style={{ color: 'var(--dg-desk-text)' }}>{label}</div>
+                <div className="dg-num mt-1 text-[10px]" style={{ color: 'var(--dg-desk-text-2)' }}>{note}</div>
+              </div>
+            ))}
+          </div>
+
+          <p className="mt-3 text-[11px] leading-relaxed" style={{ color: 'var(--dg-desk-text-2)' }}>
+            口径：调用量取 GET /v1/stats?range=30d 的 total / success / failed；配额为{' '}
+            <Link to="/api-manage" className="underline decoration-1 underline-offset-2">API 管理</Link>{' '}
+            中密钥 quota_month 的合计，非密钥级扣减。
+          </p>
+
+          {statsError ? (
+            <p className="mt-3 border-l-2 pl-3 text-[11.5px]" style={{ borderColor: 'var(--dg-forged)', color: 'var(--dg-desk-text-2)' }}>
+              统计读取失败：{statsError}
+            </p>
+          ) : null}
+          {keysError ? (
+            <p className="mt-2 border-l-2 pl-3 text-[11.5px]" style={{ borderColor: 'var(--dg-forged)', color: 'var(--dg-desk-text-2)' }}>
+              密钥读取失败：{keysError}
+            </p>
+          ) : null}
+        </section>
+      </div>
+
+      {/* 检测记录 */}
+      <section className="dg-card mt-6">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b px-6 py-4" style={cellLine}>
+          <div>
+            <div className="dg-label">检测记录 · TASKS</div>
+            <h2 className="mt-1 text-[15px] font-semibold" style={{ color: 'var(--dg-desk-text)' }}>历史任务</h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              value={historySearchTerm}
+              onChange={handleSearchChange}
+              placeholder="搜索任务号 / 报告号 / 状态"
+              className="h-9 w-[228px] max-w-full bg-transparent px-3 text-[12.5px] outline-none placeholder:text-[color:var(--dg-desk-text-2)]"
+              style={{ border: '1px solid var(--dg-desk-line)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk-text)' }}
+            />
+            <select
+              value={historyFilter}
+              onChange={handleFilterChange}
+              className="h-9 bg-transparent px-2 text-[12.5px] outline-none"
+              style={{ border: '1px solid var(--dg-desk-line)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk-text)' }}
             >
-              <i className="fas fa-bars"></i>
+              <option value="" style={{ color: 'var(--dg-ink)', background: 'var(--dg-surface)' }}>全部类型</option>
+              <option value="image" style={{ color: 'var(--dg-ink)', background: 'var(--dg-surface)' }}>图像</option>
+              <option value="video" style={{ color: 'var(--dg-ink)', background: 'var(--dg-surface)' }}>视频</option>
+              <option value="audio" style={{ color: 'var(--dg-ink)', background: 'var(--dg-surface)' }}>音频</option>
+              <option value="text" style={{ color: 'var(--dg-ink)', background: 'var(--dg-surface)' }}>文本</option>
+              <option value="deepfake" style={{ color: 'var(--dg-ink)', background: 'var(--dg-surface)' }}>深度伪造</option>
+            </select>
+          </div>
+        </div>
+
+        <div className={HEAD_GRID + ' border-b px-6 py-2.5'} style={cellLine}>
+          <button type="button" onClick={() => handleTableSort('time')} className="dg-label text-left">
+            提交时间{sortKey === 'time' ? ' ↓' : ''}
+          </button>
+          <button type="button" onClick={() => handleTableSort('type')} className="dg-label text-left">
+            类型{sortKey === 'type' ? ' ↑' : ''}
+          </button>
+          <span className="dg-label">任务号</span>
+          <button type="button" onClick={() => handleTableSort('status')} className="dg-label text-left">
+            状态{sortKey === 'status' ? ' ↑' : ''}
+          </button>
+          <span className="dg-label text-right">报告</span>
+        </div>
+
+        {tasksLoading ? (
+          <p className="px-6 py-10 text-center text-[12.5px]" style={{ color: 'var(--dg-desk-text-2)' }}>
+            正在读取 GET /v1/tasks…
+          </p>
+        ) : tasksError ? (
+          <div className="px-6 py-8">
+            <p className="border-l-2 pl-3 text-[12.5px]" style={{ borderColor: 'var(--dg-forged)', color: 'var(--dg-desk-text-2)' }}>
+              任务读取失败：{tasksError}　·　请确认网关状态与登录态
+            </p>
+          </div>
+        ) : pageRows.length === 0 ? (
+          <div className="px-6 py-10 text-center">
+            <p className="text-[13px]" style={{ color: 'var(--dg-desk-text)' }}>暂无检测任务</p>
+            <p className="mt-1 text-[12px]" style={{ color: 'var(--dg-desk-text-2)' }}>
+              {filteredTasks.length === 0 && (historySearchTerm || historyFilter)
+                ? '当前筛选条件没有命中记录。'
+                : '提交一次检测后，任务会出现在这里。'}
+            </p>
+            <div className="mt-4 flex justify-center">
+              <Btn to="/free-detect" variant="outline-invert" size="sm">去检测</Btn>
+            </div>
+          </div>
+        ) : (
+          pageRows.map((task) => {
+            const reportId = task.report_id;
+            return (
+              <div
+                key={task.task_id}
+                className={HEAD_GRID + ' border-b px-6 py-3 text-[12.5px] last:border-b-0'}
+                style={cellLine}
+              >
+                <span className="dg-num" style={{ color: 'var(--dg-desk-text-2)' }}>
+                  {formatTime(task.created_at ?? task.submitTime)}
+                </span>
+                <span style={{ color: 'var(--dg-desk-text)' }}>{TYPE_LABEL[task.content_type] ?? task.content_type}</span>
+                <span className="dg-num min-w-0 truncate" title={task.task_id} style={{ color: 'var(--dg-desk-text)' }}>
+                  {task.task_id}
+                </span>
+                <span><Pill tone={statusTone(task.status)}>{task.status}</Pill></span>
+                <span className="text-right">
+                  {reportId ? (
+                    <button
+                      type="button"
+                      onClick={() => handleViewReport(reportId)}
+                      className="text-[12px] underline decoration-1 underline-offset-2"
+                      style={{ color: 'var(--dg-desk-text)' }}
+                    >
+                      查看 →
+                    </button>
+                  ) : (
+                    <span className="dg-num text-[11px]" style={{ color: 'var(--dg-desk-text-2)' }}>—</span>
+                  )}
+                </span>
+              </div>
+            );
+          })
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t px-6 py-3.5" style={cellLine}>
+          <span className="dg-num text-[11px]" style={{ color: 'var(--dg-desk-text-2)' }}>
+            {tasksLoading
+              ? 'GET /v1/tasks'
+              : '显示 ' + rangeStart + '–' + rangeEnd + ' 条 / 共 ' + filteredTasks.length + ' 条'}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => handlePaginationClick(safePage - 1)}
+              disabled={safePage <= 1}
+              className="h-7 px-2.5 text-[11.5px] disabled:opacity-40"
+              style={{ border: '1px solid var(--dg-desk-line)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk-text-2)' }}
+            >
+              上一页
+            </button>
+            {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
+              <button
+                key={page}
+                type="button"
+                onClick={() => handlePaginationClick(page)}
+                className="dg-num h-7 min-w-[28px] px-2 text-[11.5px]"
+                style={{
+                  border: '1px solid var(--dg-desk-line)',
+                  borderRadius: 'var(--dg-r)',
+                  background: page === safePage ? 'var(--dg-desk-accent)' : 'transparent',
+                  color: page === safePage ? 'var(--dg-desk)' : 'var(--dg-desk-text-2)',
+                }}
+              >
+                {page}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => handlePaginationClick(safePage + 1)}
+              disabled={safePage >= totalPages}
+              className="h-7 px-2.5 text-[11.5px] disabled:opacity-40"
+              style={{ border: '1px solid var(--dg-desk-line)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk-text-2)' }}
+            >
+              下一页
             </button>
           </div>
         </div>
-      </header>
+      </section>
 
-      {/* 左侧菜单 */}
-      <aside className={`fixed left-0 top-16 bottom-0 w-60 bg-white shadow-sm z-40 transform transition-transform duration-300 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
-        <div className="p-4">
-          <nav className="space-y-2">
-            <Link to="/home" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-home w-5"></i>
-              <span>首页</span>
-            </Link>
-            <Link to="/free-detect" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-search w-5"></i>
-              <span>免费检测</span>
-            </Link>
-            <Link to="/smart-consult" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-comments w-5"></i>
-              <span>智能咨询</span>
-            </Link>
-            <Link to="/enterprise-consult" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-building w-5"></i>
-              <span>企业方案</span>
-            </Link>
-            <Link to="/judicial-detect" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-balance-scale w-5"></i>
-              <span>司法检测</span>
-            </Link>
-            <Link to="/user-center" className="flex items-center space-x-3 px-3 py-2 rounded-lg bg-primary/10 text-primary font-medium">
-              <i className="fas fa-user w-5"></i>
-              <span>个人中心</span>
-            </Link>
-            <Link to="/api-manage" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-code w-5"></i>
-              <span>API管理</span>
-            </Link>
-          </nav>
-        </div>
-      </aside>
-
-      {/* 主内容区 */}
-      <main className="ml-60 mt-16 min-h-screen">
-        {/* 页面头部 */}
-        <div className="bg-white border-b border-border-light px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-text-primary">个人中心</h1>
-              <nav className="flex items-center space-x-2 text-sm text-text-secondary mt-1">
-                <Link to="/home" className="hover:text-primary">首页</Link>
-                <i className="fas fa-chevron-right text-xs"></i>
-                <span>个人中心</span>
-              </nav>
-            </div>
-          </div>
-        </div>
-
-        {/* 个人信息区 */}
-        <section className="p-6">
-          <div className="bg-white rounded-2xl shadow-card p-8 animate-fade-in">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-bold text-text-primary">个人信息</h2>
-              <button onClick={handleEditProfile} className="text-primary hover:text-primary/80 font-medium">
-                <i className="fas fa-edit mr-2"></i>编辑信息
-              </button>
-            </div>
-            
-            <div className="grid md:grid-cols-3 gap-6">
-              <div className="space-y-4">
-                <div className="flex items-center space-x-4">
-                  <div className="w-16 h-16 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center">
-                    <i className="fas fa-user text-white text-2xl"></i>
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-semibold text-text-primary">张三</h3>
-                    <p className="text-sm text-text-secondary">普通用户</p>
-                  </div>
-                </div>
-              </div>
-              
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-text-secondary">邮箱</span>
-                  <span className="text-text-primary">zhangsan@example.com</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-text-secondary">手机号</span>
-                  <span className="text-text-primary">138****8888</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-text-secondary">注册时间</span>
-                  <span className="text-text-primary">2024-01-15</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-text-secondary">最后登录</span>
-                  <span className="text-text-primary">2024-03-20 14:30</span>
-                </div>
-              </div>
-              
-              <div className="space-y-3">
-                <button 
-                  onClick={() => setIsChangePasswordModalOpen(true)}
-                  className={`w-full ${styles.btnPrimary} text-white py-3 rounded-lg font-medium`}
-                >
-                  <i className="fas fa-key mr-2"></i>修改密码
-                </button>
-                <button onClick={handleBindPhone} className="w-full bg-white border border-border-light text-text-primary py-3 rounded-lg font-medium hover:bg-gray-50 transition-colors">
-                  <i className="fas fa-mobile-alt mr-2"></i>绑定手机号
-                </button>
-                <button onClick={handleBindEmail} className="w-full bg-white border border-border-light text-text-primary py-3 rounded-lg font-medium hover:bg-gray-50 transition-colors">
-                  <i className="fas fa-envelope mr-2"></i>绑定邮箱
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 检测历史区 */}
-        <section className="px-6 pb-6">
-          <div className="bg-white rounded-2xl shadow-card p-8 animate-slide-up">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-bold text-text-primary">检测历史</h2>
-              <div className="flex items-center space-x-4">
-                <div className="relative">
-                  <input 
-                    type="text" 
-                    value={historySearchTerm}
-                    onChange={handleSearchChange}
-                    placeholder="搜索检测记录..." 
-                    className="pl-10 pr-4 py-2 border border-border-light rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                  />
-                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-text-secondary"></i>
-                </div>
-                <select 
-                  value={historyFilter}
-                  onChange={handleFilterChange}
-                  className="px-4 py-2 border border-border-light rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                >
-                  <option value="">全部类型</option>
-                  <option value="image">图片检测</option>
-                  <option value="audio">音频检测</option>
-                  <option value="video">视频检测</option>
-                  <option value="text">文本检测</option>
-                </select>
-              </div>
-            </div>
-            
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-border-light">
-                    <th 
-                      className={`text-left py-3 px-4 font-semibold text-text-secondary ${styles.sortableHeader}`}
-                      onClick={() => handleTableSort('type')}
-                    >
-                      内容类型
-                      <i className="fas fa-sort ml-1 text-xs"></i>
-                    </th>
-                    <th 
-                      className={`text-left py-3 px-4 font-semibold text-text-secondary ${styles.sortableHeader}`}
-                      onClick={() => handleTableSort('time')}
-                    >
-                      提交时间
-                      <i className="fas fa-sort ml-1 text-xs"></i>
-                    </th>
-                    <th 
-                      className={`text-left py-3 px-4 font-semibold text-text-secondary ${styles.sortableHeader}`}
-                      onClick={() => handleTableSort('result')}
-                    >
-                      检测结果
-                      <i className="fas fa-sort ml-1 text-xs"></i>
-                    </th>
-                    <th className="text-left py-3 px-4 font-semibold text-text-secondary">操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {detectionHistory.map((item) => (
-                    <tr key={item.id} className={`${styles.tableRow} ${item.id !== detectionHistory[detectionHistory.length - 1].id ? 'border-b border-border-light/50' : ''}`}>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center space-x-2">
-                          <i className={`${item.icon} ${item.iconColor}`}></i>
-                          <span>{item.typeText}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-text-primary">{item.time}</td>
-                      <td className="py-3 px-4">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${item.resultBg} ${item.resultColor}`}>
-                          <i className={`fas ${item.result === 'real' ? 'fa-check-circle' : item.result === 'fake' ? 'fa-exclamation-triangle' : 'fa-question-circle'} mr-1`}></i>
-                          {item.resultText}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center space-x-2">
-                          <button 
-                            onClick={() => handleViewReport(item.reportId)}
-                            className="text-primary hover:text-primary/80 text-sm"
-                          >
-                            <i className="fas fa-eye mr-1"></i>查看报告
-                          </button>
-                          <button 
-                            onClick={() => handleDeleteHistory(item.taskId)}
-                            className="text-danger hover:text-danger/80 text-sm"
-                          >
-                            <i className="fas fa-trash mr-1"></i>删除
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            
-            {/* 分页 */}
-            <div className="flex items-center justify-between mt-6">
-              <div className="text-sm text-text-secondary">
-                显示 1-5 条，共 12 条记录
-              </div>
-              <div className="flex items-center space-x-2">
-                <button 
-                  onClick={() => handlePaginationClick(currentPage - 1)}
-                  disabled={currentPage === 1}
-                  className="px-3 py-1 border border-border-light rounded text-sm text-text-secondary hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <i className="fas fa-chevron-left mr-1"></i>上一页
-                </button>
-                <button 
-                  onClick={() => handlePaginationClick(1)}
-                  className={`px-3 py-1 rounded text-sm ${currentPage === 1 ? 'bg-primary text-white' : 'border border-border-light text-text-secondary hover:bg-gray-50'}`}
-                >
-                  1
-                </button>
-                <button 
-                  onClick={() => handlePaginationClick(2)}
-                  className={`px-3 py-1 rounded text-sm ${currentPage === 2 ? 'bg-primary text-white' : 'border border-border-light text-text-secondary hover:bg-gray-50'}`}
-                >
-                  2
-                </button>
-                <button 
-                  onClick={() => handlePaginationClick(3)}
-                  className={`px-3 py-1 rounded text-sm ${currentPage === 3 ? 'bg-primary text-white' : 'border border-border-light text-text-secondary hover:bg-gray-50'}`}
-                >
-                  3
-                </button>
-                <button 
-                  onClick={() => handlePaginationClick(currentPage + 1)}
-                  className="px-3 py-1 border border-border-light rounded text-sm text-text-secondary hover:bg-gray-50"
-                >
-                  下一页<i className="fas fa-chevron-right ml-1"></i>
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* API使用情况（企业用户可见） */}
-        <section className="px-6 pb-6 hidden">
-          <div className="bg-white rounded-2xl shadow-card p-8 animate-slide-up">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-bold text-text-primary">API使用概况</h2>
-              <Link to="/api-manage" className="text-primary hover:text-primary/80 font-medium">
-                进入管理后台
-                <i className="fas fa-arrow-right ml-1"></i>
-              </Link>
-            </div>
-            
-            <div className="grid md:grid-cols-4 gap-6 mb-6">
-              <div className="text-center p-4 bg-bg-secondary rounded-xl">
-                <div className="text-2xl font-bold text-primary mb-1">1,247</div>
-                <div className="text-sm text-text-secondary">本月调用量</div>
-              </div>
-              <div className="text-center p-4 bg-bg-secondary rounded-xl">
-                <div className="text-2xl font-bold text-success mb-1">8,753</div>
-                <div className="text-sm text-text-secondary">剩余额度</div>
-              </div>
-              <div className="text-center p-4 bg-bg-secondary rounded-xl">
-                <div className="text-2xl font-bold text-tertiary mb-1">99.8%</div>
-                <div className="text-sm text-text-secondary">成功率</div>
-              </div>
-              <div className="text-center p-4 bg-bg-secondary rounded-xl">
-                <div className="text-2xl font-bold text-warning mb-1">0.8s</div>
-                <div className="text-sm text-text-secondary">平均响应时间</div>
-              </div>
-            </div>
-            
-            <div className="bg-bg-secondary rounded-xl p-4">
-              <h3 className="font-semibold text-text-primary mb-3">API密钥状态</h3>
-              <div className="grid md:grid-cols-3 gap-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-text-secondary">活跃密钥</span>
-                  <span className="font-semibold text-success">2</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-text-secondary">已禁用</span>
-                  <span className="font-semibold text-text-secondary">1</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-text-secondary">总密钥数</span>
-                  <span className="font-semibold text-text-primary">3</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      {/* 修改密码模态框 */}
-      {isChangePasswordModalOpen && (
-        <div className="fixed inset-0 z-50">
-          <div className={`${styles.modalBackdrop} absolute inset-0`} onClick={() => setIsChangePasswordModalOpen(false)}></div>
-          <div className="relative flex items-center justify-center min-h-screen p-4">
-            <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h3 className="text-lg font-bold text-text-primary">修改密码</h3>
-                <button onClick={() => setIsChangePasswordModalOpen(false)} className="text-text-secondary hover:text-text-primary">
-                  <i className="fas fa-times"></i>
-                </button>
-              </div>
-              
-              <form onSubmit={handleChangePasswordSubmit} className="space-y-4">
-                <div>
-                  <label htmlFor="current-password" className="block text-sm font-medium text-text-secondary mb-2">当前密码</label>
-                  <input 
-                    type="password" 
-                    id="current-password" 
-                    value={changePasswordForm.currentPassword}
-                    onChange={(e) => handleChangePasswordInputChange('currentPassword', e.target.value)}
-                    className="w-full px-4 py-2 border border-border-light rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" 
-                    required 
-                  />
-                </div>
-                <div>
-                  <label htmlFor="new-password" className="block text-sm font-medium text-text-secondary mb-2">新密码</label>
-                  <input 
-                    type="password" 
-                    id="new-password" 
-                    value={changePasswordForm.newPassword}
-                    onChange={(e) => handleChangePasswordInputChange('newPassword', e.target.value)}
-                    className="w-full px-4 py-2 border border-border-light rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" 
-                    required 
-                  />
-                </div>
-                <div>
-                  <label htmlFor="confirm-password" className="block text-sm font-medium text-text-secondary mb-2">确认新密码</label>
-                  <input 
-                    type="password" 
-                    id="confirm-password" 
-                    value={changePasswordForm.confirmPassword}
-                    onChange={(e) => handleChangePasswordInputChange('confirmPassword', e.target.value)}
-                    className="w-full px-4 py-2 border border-border-light rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" 
-                    required 
-                  />
-                </div>
-                
-                <div className="flex space-x-3 pt-4">
-                  <button 
-                    type="button" 
-                    onClick={() => setIsChangePasswordModalOpen(false)}
-                    className="flex-1 px-4 py-2 border border-border-light rounded-lg text-text-secondary hover:bg-gray-50 transition-colors"
-                  >
-                    取消
-                  </button>
-                  <button 
-                    type="submit" 
-                    className={`flex-1 ${styles.btnPrimary} text-white py-2 rounded-lg font-medium`}
-                  >
-                    确认修改
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 删除确认模态框 */}
-      {isDeleteConfirmModalOpen && (
-        <div className="fixed inset-0 z-50">
-          <div className={`${styles.modalBackdrop} absolute inset-0`} onClick={() => {
-            setIsDeleteConfirmModalOpen(false);
-            setCurrentDeleteTaskId(null);
-          }}></div>
-          <div className="relative flex items-center justify-center min-h-screen p-4">
-            <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6">
-              <div className="text-center">
-                <div className="w-16 h-16 bg-danger/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <i className="fas fa-exclamation-triangle text-danger text-2xl"></i>
-                </div>
-                <h3 className="text-lg font-bold text-text-primary mb-2">确认删除</h3>
-                <p className="text-text-secondary mb-6">确定要删除这条检测记录吗？删除后将无法恢复。</p>
-                
-                <div className="flex space-x-3">
-                  <button 
-                    onClick={() => {
-                      setIsDeleteConfirmModalOpen(false);
-                      setCurrentDeleteTaskId(null);
-                    }}
-                    className="flex-1 px-4 py-2 border border-border-light rounded-lg text-text-secondary hover:bg-gray-50 transition-colors"
-                  >
-                    取消
-                  </button>
-                  <button 
-                    onClick={handleConfirmDelete}
-                    className="flex-1 bg-danger text-white py-2 rounded-lg font-medium hover:bg-danger/90 transition-colors"
-                  >
-                    确认删除
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+      <p className="mt-4 text-[11.5px] leading-relaxed" style={{ color: 'var(--dg-desk-text-2)' }}>
+        列表字段以 GET /v1/tasks 行为准，不含 verdict：判定、置信度与证据在报告页（GET /v1/report/{'{id}'}）读取。
+        记录删除与账户资料修改未接入接口，本页不提供入口。
+      </p>
+    </DeskShell>
   );
 };
 
 export default UserCenter;
-

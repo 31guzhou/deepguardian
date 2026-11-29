@@ -1,11 +1,106 @@
+import { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { PublicShell } from '../../components/AppShell';
+import { Btn, Honesty, Section, SectionHead } from '../../design/ui';
 
+const FREE = [
+  { m: '图片', quota: '50', fmt: 'JPG / PNG / WEBP', cap: '10 MB' },
+  { m: '音频', quota: '30', fmt: 'MP3 / WAV / FLAC', cap: '50 MB' },
+  { m: '视频', quota: '10', fmt: 'MP4 / AVI / MOV', cap: '200 MB' },
+  { m: '文本', quota: '100', fmt: '纯文本粘贴', cap: '无字数限制' },
+];
 
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import styles from './styles.module.css';
+const API_PRICE = [
+  { m: '图片', unit: '¥0.5', bulk: '¥0.3', corp: '¥0.2' },
+  { m: '音频', unit: '¥2.0', bulk: '¥1.5', corp: '¥1.0' },
+  { m: '视频', unit: '¥10.0', bulk: '¥8.0', corp: '¥6.0' },
+  { m: '文本', unit: '¥0.2', bulk: '¥0.15', corp: '¥0.1' },
+];
 
-const PricingPage: React.FC = () => {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+type Plan = {
+  id: string;
+  name: string;
+  price: string;
+  note: string;
+  rows: { k: string; v: string; off?: boolean }[];
+  recommended?: boolean;
+};
+
+const PLANS: Plan[] = [
+  {
+    id: 'basic',
+    name: '基础版',
+    price: '¥2,999',
+    note: '适合先跑通一条业务线',
+    rows: [
+      { k: '图片检测', v: '5,000 次/月' },
+      { k: '音频检测', v: '2,000 次/月' },
+      { k: '视频检测', v: '500 次/月' },
+      { k: '文本检测', v: '10,000 次/月' },
+      { k: 'API 密钥', v: '2 个' },
+      { k: '详细版报告', v: '含' },
+      { k: '批量检测 API', v: '未含', off: true },
+      { k: '技术支持', v: '未含', off: true },
+    ],
+  },
+  {
+    id: 'standard',
+    name: '标准版',
+    price: '¥8,999',
+    note: '适合多条内容线并行',
+    recommended: true,
+    rows: [
+      { k: '图片检测', v: '20,000 次/月' },
+      { k: '音频检测', v: '8,000 次/月' },
+      { k: '视频检测', v: '2,000 次/月' },
+      { k: '文本检测', v: '50,000 次/月' },
+      { k: 'API 密钥', v: '5 个' },
+      { k: '详细版报告', v: '含' },
+      { k: '批量检测 API', v: '含' },
+      { k: '技术支持', v: '7×12 小时' },
+    ],
+  },
+  {
+    id: 'premium',
+    name: '高级版',
+    price: '¥29,999',
+    note: '适合平台级批量接入',
+    rows: [
+      { k: '图片检测', v: '100,000 次/月' },
+      { k: '音频检测', v: '40,000 次/月' },
+      { k: '视频检测', v: '10,000 次/月' },
+      { k: '文本检测', v: '200,000 次/月' },
+      { k: 'API 密钥', v: '10 个' },
+      { k: '详细版报告', v: '含' },
+      { k: '批量检测 API', v: '含' },
+      { k: '技术支持', v: '7×24 小时' },
+    ],
+  },
+];
+
+const SAAS = [
+  { name: '基础订阅', price: '¥5,999', note: '适合小型企业，包含基础检测功能' },
+  { name: '企业订阅', price: '¥19,999', note: '适合中型企业，包含完整功能' },
+  { name: '高级订阅', price: '¥59,999', note: '适合大型企业，包含定制化服务' },
+];
+
+const SAAS_MERIT = [
+  { t: '全托管服务', d: '无需部署和维护基础设施，即开即用' },
+  { t: '快速集成', d: '标准 REST 接口，密钥开通后可直接调用' },
+  { t: '企业级安全', d: '数据加密、访问控制、调用留痕' },
+  { t: '弹性扩展', d: '按业务量调整配额，不按峰值一次性买断' },
+  { t: '专业支持', d: '7×24 小时技术支持与咨询服务' },
+];
+
+const PRIVATE_MERIT = [
+  { t: '数据本地化', d: '所有数据存储在企业内部，材料不出域' },
+  { t: '定制化配置', d: '按企业需求配置检测通道与报告详略' },
+  { t: '独立部署', d: '独立服务器与网络环境，避免外部依赖' },
+  { t: '合规对接', d: '满足金融、政府等行业的合规要求' },
+  { t: '专属支持', d: '专属技术对接与定期维护服务' },
+];
+
+export default function PricingPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -13,10 +108,6 @@ const PricingPage: React.FC = () => {
     document.title = '定价 - DeepGuardian';
     return () => { document.title = originalTitle; };
   }, []);
-
-  const handleMobileMenuToggle = () => {
-    setIsMobileMenuOpen(!isMobileMenuOpen);
-  };
 
   const handlePackagePurchase = (packageId: string) => {
     navigate(`/enterprise-consult?package_id=${packageId}`);
@@ -31,645 +122,261 @@ const PricingPage: React.FC = () => {
   };
 
   return (
-    <div className={styles.pageWrapper}>
-      {/* 顶部导航栏 */}
-      <header className="fixed top-0 left-0 right-0 bg-white shadow-sm z-50 h-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            {/* Logo */}
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center">
-                    <i className="fas fa-shield-alt text-white text-sm"></i>
-                  </div>
-                  <span className="text-xl font-bold text-text-primary">DeepGuardian</span>
+    <PublicShell>
+      <section className="border-b" style={{ borderColor: 'var(--dg-line)' }}>
+        <div className="dg-wrap py-16">
+          <p className="dg-label">定价 / PRICING</p>
+          <h1 className="dg-display mt-5" style={{ maxWidth: 820 }}>
+            价格写在页面上，
+            <br />
+            <em>口径写在旁边</em>
+          </h1>
+          <p className="dg-lede mt-6 max-w-[620px]">
+            免费额度、按量单价、企业套餐、SaaS 订阅、私有化部署，五条计费线各自独立。
+            没有“联系销售才知道价格”的档位，也没有按次之外的隐藏项。
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Btn to="/free-detect">先用免费额度</Btn>
+            <Btn to="/enterprise-consult" variant="ghost">企业接入</Btn>
+          </div>
+          <div className="mt-12 grid gap-8 border-t pt-6 sm:grid-cols-3" style={{ borderColor: 'var(--dg-line-2)' }}>
+            {[
+              ['4', '免费模态', '图片 50 / 音频 30 / 视频 10 / 文本 100，按次每月'],
+              ['¥0.2', 'API 起价', '文本检测单价，随批量档位下探至 ¥0.1'],
+              ['¥2,999', '企业套餐起价', '基础版月费，含 4 模态配额与 2 个密钥'],
+            ].map(([v, t, d]) => (
+              <div key={t}>
+                <div className="flex items-baseline gap-2">
+                  <span className="dg-num text-[24px] font-semibold leading-none">{v}</span>
+                  <span className="text-[12.5px] font-medium">{t}</span>
                 </div>
+                <div className="dg-small mt-2">{d}</div>
               </div>
-            </div>
-            
-            {/* 主导航菜单 */}
-            <nav className="hidden md:flex items-center space-x-8">
-              <Link to="/home" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>首页</Link>
-              <Link to="/free-detect" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>免费检测</Link>
-              <Link to="/smart-consult" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>智能咨询</Link>
-              <Link to="/solution" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>解决方案</Link>
-              <Link to="/tech-adv" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>技术优势</Link>
-              <Link to="/pricing" className="text-primary font-medium border-b-2 border-primary py-1">定价</Link>
-              <Link to="/api-doc" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>API文档</Link>
-              <Link to="/about-us" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>关于我们</Link>
-            </nav>
-            
-            {/* 用户操作区 */}
-            <div className="flex items-center space-x-4">
-              <button className="p-2 text-text-secondary hover:text-primary rounded-lg hover:bg-gray-100 transition-colors">
-                <i className="fas fa-search"></i>
-              </button>
-              <Link to="/login" className={`text-text-secondary hover:text-primary ${styles.navLink}`}>登录</Link>
-              <Link to="/register" className={`${styles.btnPrimary} text-white px-4 py-2 rounded-lg font-medium`}>注册</Link>
-            </div>
-            
-            {/* 移动端菜单按钮 */}
-            <button 
-              onClick={handleMobileMenuToggle}
-              className="md:hidden p-2 text-text-secondary hover:text-primary rounded-lg hover:bg-gray-100"
-            >
-              <i className="fas fa-bars"></i>
-            </button>
+            ))}
           </div>
         </div>
-      </header>
+      </section>
 
-      {/* 左侧菜单 */}
-      <aside className={`fixed left-0 top-16 bottom-0 w-60 bg-white shadow-sm z-40 transform transition-transform duration-300 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
-        <div className="p-4">
-          <nav className="space-y-2">
-            <Link to="/home" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-home w-5"></i>
-              <span>首页</span>
-            </Link>
-            <Link to="/free-detect" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-search w-5"></i>
-              <span>免费检测</span>
-            </Link>
-            <Link to="/smart-consult" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-comments w-5"></i>
-              <span>智能咨询</span>
-            </Link>
-            <Link to="/enterprise-consult" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-building w-5"></i>
-              <span>企业方案</span>
-            </Link>
-            <Link to="/judicial-detect" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-balance-scale w-5"></i>
-              <span>司法检测</span>
-            </Link>
-            <Link to="/user-center" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-user w-5"></i>
-              <span>个人中心</span>
-            </Link>
-            <Link to="/api-manage" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-code w-5"></i>
-              <span>API管理</span>
-            </Link>
-          </nav>
+      <Section>
+        <SectionHead
+          index="01 免费公众服务"
+          title="四种模态的基础额度，不绑支付方式"
+          lead="为普通用户提供基础的媒体真伪检测服务：额度按自然月计，结果为基础版报告，支持异议处理。"
+        />
+        <div className="dg-card overflow-x-auto">
+          <table className="dg-table">
+            <thead>
+              <tr>
+                <th>模态</th>
+                <th className="num">月额度（次）</th>
+                <th>支持格式</th>
+                <th className="num">单文件上限</th>
+                <th>结果</th>
+              </tr>
+            </thead>
+            <tbody>
+              {FREE.map((f) => (
+                <tr key={f.m}>
+                  <td className="font-medium">{f.m}检测</td>
+                  <td className="num">{f.quota}</td>
+                  <td className="dg-num text-[12.5px]" style={{ color: 'var(--dg-ink-2)' }}>{f.fmt}</td>
+                  <td className="num">{f.cap}</td>
+                  <td style={{ color: 'var(--dg-ink-3)' }}>基础版报告</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </aside>
-
-      {/* 主内容区 */}
-      <main className="ml-60 mt-16 min-h-screen">
-        {/* 页面头部 */}
-        <section className="bg-white border-b border-border-light">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-3xl font-bold text-text-primary">定价</h1>
-                <nav className="mt-2">
-                  <ol className="flex items-center space-x-2 text-sm text-text-secondary">
-                    <li><Link to="/home" className="hover:text-primary">首页</Link></li>
-                    <li><i className="fas fa-chevron-right text-xs"></i></li>
-                    <li className="text-text-primary">定价</li>
-                  </ol>
-                </nav>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 免费额度说明 */}
-        <section className="py-16 bg-white">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl font-bold text-text-primary mb-4">免费公众服务</h2>
-              <p className="text-lg text-text-secondary">为普通用户提供基础的媒体真伪检测服务</p>
-            </div>
-            
-            <div className="bg-gradient-to-br from-primary/5 to-secondary/5 rounded-2xl shadow-card p-8">
-              <div className="grid md:grid-cols-4 gap-8">
-                <div className="text-center">
-                  <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                    <i className="fas fa-image text-primary text-2xl"></i>
-                  </div>
-                  <h3 className="font-semibold text-text-primary mb-2">图片检测</h3>
-                  <p className="text-2xl font-bold text-primary">50次/月</p>
-                  <p className="text-sm text-text-secondary mt-1">支持JPG、PNG、WEBP</p>
-                </div>
-                
-                <div className="text-center">
-                  <div className="w-16 h-16 bg-secondary/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                    <i className="fas fa-microphone text-secondary text-2xl"></i>
-                  </div>
-                  <h3 className="font-semibold text-text-primary mb-2">音频检测</h3>
-                  <p className="text-2xl font-bold text-secondary">30次/月</p>
-                  <p className="text-sm text-text-secondary mt-1">支持MP3、WAV、FLAC</p>
-                </div>
-                
-                <div className="text-center">
-                  <div className="w-16 h-16 bg-tertiary/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                    <i className="fas fa-video text-tertiary text-2xl"></i>
-                  </div>
-                  <h3 className="font-semibold text-text-primary mb-2">视频检测</h3>
-                  <p className="text-2xl font-bold text-tertiary">10次/月</p>
-                  <p className="text-sm text-text-secondary mt-1">支持MP4、AVI、MOV</p>
-                </div>
-                
-                <div className="text-center">
-                  <div className="w-16 h-16 bg-warning/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                    <i className="fas fa-file-alt text-warning text-2xl"></i>
-                  </div>
-                  <h3 className="font-semibold text-text-primary mb-2">文本检测</h3>
-                  <p className="text-2xl font-bold text-warning">100次/月</p>
-                  <p className="text-sm text-text-secondary mt-1">无字数限制</p>
-                </div>
-              </div>
-              
-              <div className="mt-8 p-6 bg-white/50 rounded-xl">
-                <h4 className="font-semibold text-text-primary mb-4">使用限制：</h4>
-                <div className="grid md:grid-cols-2 gap-4 text-sm text-text-secondary">
-                  <div className="flex items-center">
-                    <i className="fas fa-info-circle text-info mr-2"></i>
-                    单文件大小限制：图片10MB，音频50MB，视频200MB
-                  </div>
-                  <div className="flex items-center">
-                    <i className="fas fa-info-circle text-info mr-2"></i>
-                    检测结果为基础版报告
-                  </div>
-                  <div className="flex items-center">
-                    <i className="fas fa-info-circle text-info mr-2"></i>
-                    处理优先级：标准
-                  </div>
-                  <div className="flex items-center">
-                    <i className="fas fa-info-circle text-info mr-2"></i>
-                    支持异议处理
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* API计费标准 */}
-        <section className="py-16 bg-bg-secondary">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl font-bold text-text-primary mb-4">API按量计费</h2>
-              <p className="text-lg text-text-secondary">灵活的按量计费模式，按需付费，降低成本</p>
-            </div>
-            
-            <div className="bg-white rounded-2xl shadow-card overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="bg-bg-secondary">
-                    <tr>
-                      <th className="px-6 py-4 text-left text-sm font-semibold text-text-primary">检测类型</th>
-                      <th className="px-6 py-4 text-left text-sm font-semibold text-text-primary">单价（元/次）</th>
-                      <th className="px-6 py-4 text-left text-sm font-semibold text-text-primary">批量优惠（1000+次）</th>
-                      <th className="px-6 py-4 text-left text-sm font-semibold text-text-primary">企业优惠（10000+次）</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-light">
-                    <tr className="hover:bg-bg-primary transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="flex items-center">
-                          <i className="fas fa-image text-primary mr-3"></i>
-                          <span className="font-medium">图片检测</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-text-primary font-semibold">¥0.5</td>
-                      <td className="px-6 py-4 text-success font-semibold">¥0.3</td>
-                      <td className="px-6 py-4 text-success font-semibold">¥0.2</td>
-                    </tr>
-                    <tr className="hover:bg-bg-primary transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="flex items-center">
-                          <i className="fas fa-microphone text-secondary mr-3"></i>
-                          <span className="font-medium">音频检测</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-text-primary font-semibold">¥2.0</td>
-                      <td className="px-6 py-4 text-success font-semibold">¥1.5</td>
-                      <td className="px-6 py-4 text-success font-semibold">¥1.0</td>
-                    </tr>
-                    <tr className="hover:bg-bg-primary transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="flex items-center">
-                          <i className="fas fa-video text-tertiary mr-3"></i>
-                          <span className="font-medium">视频检测</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-text-primary font-semibold">¥10.0</td>
-                      <td className="px-6 py-4 text-success font-semibold">¥8.0</td>
-                      <td className="px-6 py-4 text-success font-semibold">¥6.0</td>
-                    </tr>
-                    <tr className="hover:bg-bg-primary transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="flex items-center">
-                          <i className="fas fa-file-alt text-warning mr-3"></i>
-                          <span className="font-medium">文本检测</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-text-primary font-semibold">¥0.2</td>
-                      <td className="px-6 py-4 text-success font-semibold">¥0.15</td>
-                      <td className="px-6 py-4 text-success font-semibold">¥0.1</td>
-                    </tr>
-                    <tr className="hover:bg-bg-primary transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="flex items-center">
-                          <i className="fas fa-layer-group text-info mr-3"></i>
-                          <span className="font-medium">批量检测</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-text-secondary">按组合计费</td>
-                      <td className="px-6 py-4 text-text-secondary">享受额外9折</td>
-                      <td className="px-6 py-4 text-text-secondary">享受额外8折</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 企业套餐对比 */}
-        <section className="py-16 bg-white">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl font-bold text-text-primary mb-4">企业套餐</h2>
-              <p className="text-lg text-text-secondary">为不同规模企业提供专业的检测解决方案</p>
-            </div>
-            
-            <div className="grid md:grid-cols-3 gap-8">
-              {/* 基础版 */}
-              <div className={`${styles.priceCard} bg-white rounded-2xl shadow-card p-8 relative`}>
-                <div className="text-center mb-6">
-                  <h3 className="text-xl font-bold text-text-primary mb-2">基础版</h3>
-                  <div className="text-3xl font-bold text-primary mb-1">¥2,999</div>
-                  <div className="text-sm text-text-secondary">/月</div>
-                </div>
-                
-                <div className="space-y-3 mb-8">
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">图片检测：5000次/月</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">音频检测：2000次/月</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">视频检测：500次/月</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">文本检测：10000次/月</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">API密钥：2个</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">详细版报告</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-times ${styles.featureCross} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">批量检测API</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-times ${styles.featureCross} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">技术支持</span>
-                  </div>
-                </div>
-                
-                <button 
-                  onClick={() => handlePackagePurchase('basic')}
-                  className={`w-full ${styles.btnPrimary} text-white py-3 rounded-lg font-medium`}
-                >
-                  立即购买
-                </button>
-              </div>
-              
-              {/* 标准版 */}
-              <div className={`${styles.priceCard} bg-white rounded-2xl shadow-card p-8 relative ${styles.popular}`}>
-                <div className="text-center mb-6">
-                  <h3 className="text-xl font-bold text-text-primary mb-2">标准版</h3>
-                  <div className="text-3xl font-bold text-primary mb-1">¥8,999</div>
-                  <div className="text-sm text-text-secondary">/月</div>
-                </div>
-                
-                <div className="space-y-3 mb-8">
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">图片检测：20000次/月</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">音频检测：8000次/月</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">视频检测：2000次/月</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">文本检测：50000次/月</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">API密钥：5个</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">详细版报告</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">批量检测API</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">7×12小时技术支持</span>
-                  </div>
-                </div>
-                
-                <button 
-                  onClick={() => handlePackagePurchase('standard')}
-                  className={`w-full ${styles.btnPrimary} text-white py-3 rounded-lg font-medium`}
-                >
-                  立即购买
-                </button>
-              </div>
-              
-              {/* 高级版 */}
-              <div className={`${styles.priceCard} bg-white rounded-2xl shadow-card p-8 relative`}>
-                <div className="text-center mb-6">
-                  <h3 className="text-xl font-bold text-text-primary mb-2">高级版</h3>
-                  <div className="text-3xl font-bold text-primary mb-1">¥29,999</div>
-                  <div className="text-sm text-text-secondary">/月</div>
-                </div>
-                
-                <div className="space-y-3 mb-8">
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">图片检测：100000次/月</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">音频检测：40000次/月</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">视频检测：10000次/月</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">文本检测：200000次/月</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">API密钥：10个</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">详细版报告</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">批量检测API</span>
-                  </div>
-                  <div className="flex items-center">
-                    <i className={`fas fa-check ${styles.featureCheck} mr-3`}></i>
-                    <span className="text-sm text-text-secondary">7×24小时技术支持</span>
-                  </div>
-                </div>
-                
-                <button 
-                  onClick={() => handlePackagePurchase('premium')}
-                  className={`w-full ${styles.btnPrimary} text-white py-3 rounded-lg font-medium`}
-                >
-                  立即购买
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* SaaS订阅选项 */}
-        <section className="py-16 bg-bg-secondary">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl font-bold text-text-primary mb-4">SaaS订阅服务</h2>
-              <p className="text-lg text-text-secondary">全托管的云端解决方案，让您专注于业务核心</p>
-            </div>
-            
-            <div className="bg-white rounded-2xl shadow-card p-8">
-              <div className="grid md:grid-cols-2 gap-8 items-center">
-                <div>
-                  <h3 className="text-2xl font-bold text-text-primary mb-6">SaaS订阅优势</h3>
-                  <div className="space-y-4">
-                    <div className="flex items-start space-x-4">
-                      <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center flex-shrink-0 mt-1">
-                        <i className="fas fa-cloud text-primary"></i>
-                      </div>
-                      <div>
-                        <h4 className="font-semibold text-text-primary">全托管服务</h4>
-                        <p className="text-sm text-text-secondary">无需部署和维护基础设施，即开即用</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start space-x-4">
-                      <div className="w-12 h-12 bg-secondary/10 rounded-xl flex items-center justify-center flex-shrink-0 mt-1">
-                        <i className="fas fa-rocket text-secondary"></i>
-                      </div>
-                      <div>
-                        <h4 className="font-semibold text-text-primary">快速集成</h4>
-                        <p className="text-sm text-text-secondary">简单易用的API，10分钟内完成集成</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start space-x-4">
-                      <div className="w-12 h-12 bg-tertiary/10 rounded-xl flex items-center justify-center flex-shrink-0 mt-1">
-                        <i className="fas fa-shield-alt text-tertiary"></i>
-                      </div>
-                      <div>
-                        <h4 className="font-semibold text-text-primary">企业级安全</h4>
-                        <p className="text-sm text-text-secondary">数据加密、访问控制、合规认证</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start space-x-4">
-                      <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center flex-shrink-0 mt-1">
-                        <i className="fas fa-chart-line text-warning"></i>
-                      </div>
-                      <div>
-                        <h4 className="font-semibold text-text-primary">弹性扩展</h4>
-                        <p className="text-sm text-text-secondary">根据业务需求自动扩展计算资源</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start space-x-4">
-                      <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center flex-shrink-0 mt-1">
-                        <i className="fas fa-headset text-success"></i>
-                      </div>
-                      <div>
-                        <h4 className="font-semibold text-text-primary">专业支持</h4>
-                        <p className="text-sm text-text-secondary">7×24小时技术支持和专业咨询服务</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="bg-gradient-to-br from-primary/5 to-secondary/5 rounded-2xl p-6">
-                  <h4 className="text-xl font-bold text-text-primary mb-4 text-center">订阅价格</h4>
-                  <div className="space-y-4">
-                    <div className="bg-white rounded-xl p-4">
-                      <div className="flex justify-between items-center">
-                        <span className="font-medium text-text-primary">基础订阅</span>
-                        <span className="text-2xl font-bold text-primary">¥5,999<span className="text-sm font-normal">/月</span></span>
-                      </div>
-                      <p className="text-sm text-text-secondary mt-2">适合小型企业，包含基础检测功能</p>
-                    </div>
-                    <div className="bg-white rounded-xl p-4">
-                      <div className="flex justify-between items-center">
-                        <span className="font-medium text-text-primary">企业订阅</span>
-                        <span className="text-2xl font-bold text-primary">¥19,999<span className="text-sm font-normal">/月</span></span>
-                      </div>
-                      <p className="text-sm text-text-secondary mt-2">适合中型企业，包含完整功能</p>
-                    </div>
-                    <div className="bg-white rounded-xl p-4">
-                      <div className="flex justify-between items-center">
-                        <span className="font-medium text-text-primary">高级订阅</span>
-                        <span className="text-2xl font-bold text-primary">¥59,999<span className="text-sm font-normal">/月</span></span>
-                      </div>
-                      <p className="text-sm text-text-secondary mt-2">适合大型企业，包含定制化服务</p>
-                    </div>
-                  </div>
-                  <button 
-                    onClick={handleSaasConsult}
-                    className={`w-full mt-6 ${styles.btnPrimary} text-white py-3 rounded-lg font-medium`}
-                  >
-                    咨询详情
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 私有化部署方案 */}
-        <section className="py-16 bg-white">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl font-bold text-text-primary mb-4">私有化部署</h2>
-              <p className="text-lg text-text-secondary">为对数据安全有严格要求的企业提供本地化部署方案</p>
-            </div>
-            
-            <div className="bg-gradient-to-br from-primary/5 to-secondary/5 rounded-2xl shadow-card p-8">
-              <div className="grid md:grid-cols-2 gap-8 items-center">
-                <div>
-                  <h3 className="text-2xl font-bold text-text-primary mb-6">私有化部署优势</h3>
-                  <div className="space-y-4">
-                    <div className="flex items-start space-x-4">
-                      <div className="w-12 h-12 bg-danger/10 rounded-xl flex items-center justify-center flex-shrink-0 mt-1">
-                        <i className="fas fa-lock text-danger"></i>
-                      </div>
-                      <div>
-                        <h4 className="font-semibold text-text-primary">数据本地化</h4>
-                        <p className="text-sm text-text-secondary">所有数据存储在企业内部，确保数据安全</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start space-x-4">
-                      <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center flex-shrink-0 mt-1">
-                        <i className="fas fa-cogs text-warning"></i>
-                      </div>
-                      <div>
-                        <h4 className="font-semibold text-text-primary">定制化配置</h4>
-                        <p className="text-sm text-text-secondary">根据企业需求定制检测模型和参数</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start space-x-4">
-                      <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center flex-shrink-0 mt-1">
-                        <i className="fas fa-server text-success"></i>
-                      </div>
-                      <div>
-                        <h4 className="font-semibold text-text-primary">独立部署</h4>
-                        <p className="text-sm text-text-secondary">独立的服务器和网络环境，避免外部依赖</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start space-x-4">
-                      <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center flex-shrink-0 mt-1">
-                        <i className="fas fa-shield-alt text-info"></i>
-                      </div>
-                      <div>
-                        <h4 className="font-semibold text-text-primary">合规认证</h4>
-                        <p className="text-sm text-text-secondary">满足金融、政府等行业的合规要求</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start space-x-4">
-                      <div className="w-12 h-12 bg-tertiary/10 rounded-xl flex items-center justify-center flex-shrink-0 mt-1">
-                        <i className="fas fa-handshake text-tertiary"></i>
-                      </div>
-                      <div>
-                        <h4 className="font-semibold text-text-primary">专属支持</h4>
-                        <p className="text-sm text-text-secondary">专属技术团队支持和定期维护服务</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="bg-white rounded-2xl p-6 text-center">
-                  <div className="w-20 h-20 bg-gradient-to-br from-danger to-warning rounded-2xl flex items-center justify-center mx-auto mb-6">
-                    <i className="fas fa-building text-white text-3xl"></i>
-                  </div>
-                  <h4 className="text-xl font-bold text-text-primary mb-4">定制化报价</h4>
-                  <p className="text-text-secondary mb-6">
-                    私有化部署根据企业规模、功能需求、部署环境等因素定制报价，
-                    请联系我们获取详细方案和报价。
-                  </p>
-                  <div className="space-y-4">
-                    <button 
-                      onClick={handlePrivateConsult}
-                      className={`w-full ${styles.btnPrimary} text-white py-3 rounded-lg font-medium`}
-                    >
-                      联系我们
-                    </button>
-                    <div className="text-sm text-text-secondary">
-                      <p>电话：400-888-9999</p>
-                      <p>邮箱：sales@deepguardian.com</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 行动号召 */}
-        <section className="py-16 bg-gradient-to-br from-primary to-secondary text-white">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-            <h2 className="text-3xl font-bold mb-6">选择适合您的方案</h2>
-            <p className="text-xl mb-8 opacity-90">
-              无论您是个人用户还是企业机构，DeepGuardian都能为您提供专业的媒体真伪检测服务
+        <div className="mt-3 grid gap-2 md:grid-cols-2">
+          {[
+            '处理优先级：标准队列，与付费任务同队列不同优先级',
+            '支持异议处理：对结论有异议可在报告页发起复核',
+            '检测结果为基础版报告，证据图按需加载',
+            '免费额度按账号计，不随 API 密钥消耗',
+          ].map((t) => (
+            <p key={t} className="dg-small flex gap-2">
+              <span style={{ color: 'var(--dg-ink-3)' }}>—</span>
+              <span>{t}</span>
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link 
-                to="/free-detect" 
-                className="bg-white text-primary px-8 py-4 rounded-xl font-semibold text-lg shadow-lg hover:shadow-xl transition-all hover:-translate-y-1"
-              >
-                <i className="fas fa-search mr-2"></i>
-                立即免费检测
-              </Link>
-              <Link 
-                to="/enterprise-consult" 
-                className="border-2 border-white text-white px-8 py-4 rounded-xl font-semibold text-lg hover:bg-white hover:text-primary transition-all hover:-translate-y-1"
-              >
-                <i className="fas fa-building mr-2"></i>
-                咨询企业方案
-              </Link>
+          ))}
+        </div>
+      </Section>
+
+      <Section tone="surface">
+        <SectionHead
+          index="02 API 按量计费"
+          title="按次计价，批量档位写在表里"
+          lead="单价为单次调用价格；批量检测按组合计费，1000 次以上额外 9 折，10000 次以上额外 8 折。"
+        />
+        <div className="dg-card overflow-x-auto">
+          <table className="dg-table">
+            <thead>
+              <tr>
+                <th>检测类型</th>
+                <th className="num">单价（元/次）</th>
+                <th className="num">批量优惠（1000+ 次）</th>
+                <th className="num">企业优惠（10000+ 次）</th>
+              </tr>
+            </thead>
+            <tbody>
+              {API_PRICE.map((p) => (
+                <tr key={p.m}>
+                  <td className="font-medium">{p.m}检测</td>
+                  <td className="num">{p.unit}</td>
+                  <td className="num">{p.bulk}</td>
+                  <td className="num">{p.corp}</td>
+                </tr>
+              ))}
+              <tr>
+                <td className="font-medium">批量检测</td>
+                <td style={{ color: 'var(--dg-ink-3)' }}>按组合计费</td>
+                <td style={{ color: 'var(--dg-ink-3)' }}>额外 9 折</td>
+                <td style={{ color: 'var(--dg-ink-3)' }}>额外 8 折</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="dg-small mt-3">
+          计费单位为“一次检测请求”，一张图、一段音视频或一段文本各计一次；失败请求不计费口径以实际账单为准。
+        </p>
+      </Section>
+
+      <Section>
+        <SectionHead
+          index="03 企业套餐"
+          title="三档月付，配额和密钥数明码"
+          lead="套餐按月度配额计费，超出配额按上面的 API 单价叠加；不适合按量口径时再走私有化报价。"
+          aside={<span className="dg-num text-[11px]" style={{ color: 'var(--dg-ink-3)' }}>价格单位 · 人民币 · 未税</span>}
+        />
+        <div className="grid gap-px md:grid-cols-3" style={{ background: 'var(--dg-line)' }}>
+          {PLANS.map((p) => (
+            <div key={p.id} className="flex flex-col p-7" style={{ background: 'var(--dg-surface)' }}>
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="text-[17px] font-semibold">{p.name}</h3>
+                {p.recommended ? <span className="dg-label">推荐</span> : null}
+              </div>
+              <p className="dg-small mt-1">{p.note}</p>
+              <div className="mt-5 flex items-baseline gap-1.5">
+                <span className="dg-num text-[32px] font-semibold leading-none tracking-[-0.02em]">{p.price}</span>
+                <span className="dg-small">/月</span>
+              </div>
+              <div className="mt-6 flex-1 border-t" style={{ borderColor: 'var(--dg-line-2)' }}>
+                {p.rows.map((r) => (
+                  <div
+                    key={r.k}
+                    className="flex items-baseline justify-between gap-4 border-b py-2"
+                    style={{ borderColor: 'var(--dg-line)' }}
+                  >
+                    <span className="text-[13px]" style={{ color: r.off ? 'var(--dg-ink-3)' : 'var(--dg-ink-2)' }}>{r.k}</span>
+                    <span className="dg-num text-[12.5px]" style={{ color: r.off ? 'var(--dg-ink-3)' : 'var(--dg-ink)' }}>{r.v}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-6">
+                <Btn onClick={() => handlePackagePurchase(p.id)} className="w-full" variant={p.recommended ? 'primary' : 'ghost'}>
+                  立即购买
+                </Btn>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="dg-small mt-3">
+          购买动作会带到企业咨询表单，并预填咨询类型；套餐开通与扣费接口未接入，订单以商务确认为准。
+        </p>
+      </Section>
+
+      <Section tone="surface">
+        <SectionHead
+          index="04 SaaS 订阅"
+          title="全托管，不必自己运维推理服务"
+          lead="SaaS 订阅与企业套餐是两条独立计费线：前者含托管、升级与技术支持，后者按月度配额结算。"
+        />
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div>
+            {SAAS_MERIT.map((m) => (
+              <div key={m.t} className="border-t py-3.5" style={{ borderColor: 'var(--dg-line)' }}>
+                <div className="text-[13.5px] font-medium">{m.t}</div>
+                <p className="dg-small mt-1">{m.d}</p>
+              </div>
+            ))}
+          </div>
+          <div>
+            <div className="dg-label">订阅价格 · 未税</div>
+            <div className="mt-2">
+              {SAAS.map((s) => (
+                <div key={s.name} className="flex items-baseline justify-between gap-6 border-t py-4" style={{ borderColor: 'var(--dg-line-2)' }}>
+                  <div>
+                    <div className="text-[14px] font-medium">{s.name}</div>
+                    <div className="dg-small mt-0.5">{s.note}</div>
+                  </div>
+                  <div className="flex shrink-0 items-baseline gap-1">
+                    <span className="dg-num text-[22px] font-semibold leading-none">{s.price}</span>
+                    <span className="dg-small">/月</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-6">
+              <Btn onClick={handleSaasConsult}>咨询订阅详情</Btn>
             </div>
           </div>
-        </section>
-      </main>
-    </div>
+        </div>
+      </Section>
+
+      <Section>
+        <SectionHead
+          index="05 私有化部署"
+          title="材料不出域时，按环境报价"
+          lead="私有化部署按企业规模、功能需求、部署环境三项定价，不挂公开价目：报价前先确认推理资源与网络边界。"
+        />
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+          <div>
+            {PRIVATE_MERIT.map((m) => (
+              <div key={m.t} className="grid gap-1 border-t py-3.5 md:grid-cols-[140px_1fr]" style={{ borderColor: 'var(--dg-line)' }}>
+                <span className="text-[13.5px] font-medium">{m.t}</span>
+                <span className="dg-small">{m.d}</span>
+              </div>
+            ))}
+          </div>
+          <div className="dg-card p-6">
+            <div className="dg-label">定制化报价</div>
+            <p className="dg-body mt-3 text-[13.5px]">
+              私有化部署根据企业规模、功能需求、部署环境等因素定制报价。请在企业咨询表单里注明
+              模态范围、并发量与是否允许外网更新模型权重，我们会按这三项给出部署清单。
+            </p>
+            <div className="mt-6 space-y-3">
+              <Btn onClick={handlePrivateConsult} className="w-full">联系我们</Btn>
+              <Btn to="/api-doc" variant="ghost" className="w-full">先看接口契约</Btn>
+            </div>
+            <div className="mt-6 border-t pt-4" style={{ borderColor: 'var(--dg-line)' }}>
+              <p className="dg-num text-[11px]" style={{ color: 'var(--dg-ink-3)' }}>
+                报价要素 · 模态范围 / 并发量 / 部署环境
+              </p>
+            </div>
+          </div>
+        </div>
+        <div className="mt-6">
+          <Honesty>
+            价格口径：以上单价与套餐价均为页面价目，未含税、未含定制开发；配额与扣费由后端计量接口决定，本页不自行计算账单。
+            阈值仍未完成生产标定（calibrated = false），价格不构成精度承诺。
+          </Honesty>
+        </div>
+      </Section>
+
+      <section className="dg-desk dg-desk-grid">
+        <div className="dg-wrap flex flex-col items-start justify-between gap-8 py-16 md:flex-row md:items-center">
+          <div>
+            <h2 className="dg-h2" style={{ color: 'var(--dg-desk-text)' }}>不确定选哪一档</h2>
+            <p className="dg-body mt-3 max-w-[540px]">
+              先用免费额度跑三张自己的材料，再按模态与月量选套餐；量大或不允许出域的，直接走私有化。
+            </p>
+          </div>
+          <div className="flex gap-3">
+            <Btn to="/free-detect" variant="invert">立即免费检测</Btn>
+            <Btn to="/enterprise-consult" variant="outline-invert">咨询企业方案</Btn>
+          </div>
+        </div>
+      </section>
+    </PublicShell>
   );
-};
-
-export default PricingPage;
-
+}

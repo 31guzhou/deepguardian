@@ -58,14 +58,15 @@
 |---|---|---|
 | p-home | PublicShell | ✅ 已重设计（2026-11-30） |
 | p-tech_adv | PublicShell | ✅ 已重设计（2026-11-30） |
-| p-free_detect | PublicShell | ⬜ 待迁移（保留上传/五模态/证据网格逻辑） |
+| p-free_detect | PublicShell | ✅ 已换壳（2026-11-30）；上传/结果区内部细节待精修 |
 | p-judicial_detect | DeskShell | ⬜ 待迁移 |
-| p-report_detail | PublicShell（打印友好） | ⬜ 待迁移，同时修 B10 契约（顶层 is_tampered） |
+| p-report_detail | PublicShell（打印友好） | ✅ 已重做（含证据查看器、B10 回退读取） |
 | p-api_doc | PublicShell | ⬜ 待迁移（三栏文档版式） |
 | p-api_manage | DeskShell | ⬜ 待迁移（接 listKeys/getStats/logs，去静态表） |
-| p-user_center / p-objection_handle | DeskShell | ⬜ 待迁移 |
-| p-login / p-register / p-forgot_password | 独立居中版式 | ⬜ 待迁移 |
-| p-solution / p-pricing / p-enterprise_consult / p-about_us / p-smart_consult | PublicShell | ⬜ 待迁移（营销数字须带口径） |
+| p-user_center | DeskShell | ✅ 已重做 |
+| p-objection_handle | DeskShell | ⬜ 待迁移 |
+| p-login / p-register / p-forgot_password | 左右分栏 | ✅ 已重做 |
+| p-solution / p-pricing / p-enterprise_consult / p-about_us / p-smart_consult | PublicShell | ✅ 已重做（营销数字带口径） |
 
 ## 7. 验收（每次构建）
 

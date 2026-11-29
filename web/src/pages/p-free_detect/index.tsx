@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import styles from './styles.module.css';
+import { PublicShell } from '../../components/AppShell';
 import {
   detectImage,
   detectText,
@@ -18,6 +19,15 @@ import {
 import EvidenceGrid from '../../components/EvidenceGrid';
 import ImageLayer from '../../components/ImageLayer';
 import MetricPanel from '../../components/MetricPanel';
+
+const TABS: Array<{ id: TabType; label: string }> = [
+  { id: 'image', label: '图片检测' },
+  { id: 'deepfake', label: '深度伪造' },
+  { id: 'audio', label: '音频检测' },
+  { id: 'video', label: '视频检测' },
+  { id: 'text', label: '文本检测' },
+  { id: 'custom-algorithm', label: '自定义算法' },
+];
 
 type TabType = 'image' | 'deepfake' | 'audio' | 'video' | 'text' | 'custom-algorithm';
 
@@ -35,7 +45,6 @@ const FreeDetectorPage: React.FC = () => {
   
   // 状态管理
   const [activeTab, setActiveTab] = useState<TabType>('image');
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [showDetectionResult, setShowDetectionResult] = useState(false);
   // 结果全部来自 /v1/detect/image 的 data 段，页面不再自造真假/置信度/耗时
   const [detectionData, setDetectionData] = useState<DetectionData | null>(null);
@@ -100,10 +109,6 @@ const FreeDetectorPage: React.FC = () => {
     loadRecentTasks();
   }, []);
 
-  // 移动端菜单切换
-  const handleMobileMenuToggle = () => {
-    setIsMobileMenuOpen(!isMobileMenuOpen);
-  };
 
   // 标签页切换
   const handleTabChange = (tab: TabType) => {
@@ -321,156 +326,44 @@ const FreeDetectorPage: React.FC = () => {
     : '#';
 
   return (
-    <div className={styles.pageWrapper}>
-      {/* 顶部导航栏 */}
-      <header className="fixed top-0 left-0 right-0 bg-white shadow-sm z-50 h-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            {/* Logo */}
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center">
-                    <i className="fas fa-shield-alt text-white text-sm"></i>
-                  </div>
-                  <span className="text-xl font-bold text-text-primary">DeepGuardian</span>
-                </div>
-              </div>
-            </div>
-            
-            {/* 主导航菜单 */}
-            <nav className="hidden md:flex items-center space-x-8">
-              <Link to="/home" className="text-text-secondary hover:text-primary py-1">首页</Link>
-              <Link to="/free-detect" className="text-primary font-medium border-b-2 border-primary py-1">免费检测</Link>
-              <Link to="/smart-consult" className="text-text-secondary hover:text-primary py-1">智能咨询</Link>
-              <Link to="/solution" className="text-text-secondary hover:text-primary py-1">解决方案</Link>
-              <Link to="/tech-adv" className="text-text-secondary hover:text-primary py-1">技术优势</Link>
-              <Link to="/pricing" className="text-text-secondary hover:text-primary py-1">定价</Link>
-              <Link to="/api-doc" className="text-text-secondary hover:text-primary py-1">API文档</Link>
-              <Link to="/about-us" className="text-text-secondary hover:text-primary py-1">关于我们</Link>
-            </nav>
-            
-            {/* 用户操作区 */}
-            <div className="flex items-center space-x-4">
-              <button className="p-2 text-text-secondary hover:text-primary rounded-lg hover:bg-gray-100 transition-colors">
-                <i className="fas fa-search"></i>
-              </button>
-              <Link to="/login" className="text-text-secondary hover:text-primary">登录</Link>
-              <Link to="/register" className={`${styles.btnPrimary} text-white px-4 py-2 rounded-lg font-medium`}>注册</Link>
-            </div>
-            
-            {/* 移动端菜单按钮 */}
-            <button 
-              onClick={handleMobileMenuToggle}
-              className="md:hidden p-2 text-text-secondary hover:text-primary rounded-lg hover:bg-gray-100"
-            >
-              <i className="fas fa-bars"></i>
-            </button>
+    <PublicShell>
+      <div className="dg-noprint border-b" style={{ borderColor: 'var(--dg-line)', background: 'var(--dg-surface)' }}>
+        <div className="dg-wrap flex flex-wrap items-end justify-between gap-4 py-8">
+          <div>
+            <span className="dg-kicker">免费检测 / FREE DETECT</span>
+            <h1 className="dg-h2 mt-4">上传一份材料，看它有没有被改过</h1>
+            <p className="dg-body mt-2 max-w-[760px]">
+              五模态共用一套判定契约：返回结论、置信度、可定位证据与可追溯记录；材料不出域。
+            </p>
           </div>
+          <span className="dg-num text-[11px]" style={{ color: 'var(--dg-ink-3)' }}>calibrated=false · 单图 10–25s</span>
         </div>
-      </header>
-
-      {/* 左侧菜单 */}
-      <aside className={`fixed left-0 top-16 bottom-0 w-60 bg-white shadow-sm z-40 transform transition-transform duration-300 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
-        <div className="p-4">
-          <nav className="space-y-2">
-            <Link to="/home" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-home w-5"></i>
-              <span>首页</span>
-            </Link>
-            <Link to="/free-detect" className="flex items-center space-x-3 px-3 py-2 rounded-lg bg-primary/10 text-primary font-medium">
-              <i className="fas fa-search w-5"></i>
-              <span>免费检测</span>
-            </Link>
-            <Link to="/smart-consult" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-comments w-5"></i>
-              <span>智能咨询</span>
-            </Link>
-            <Link to="/enterprise-consult" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-building w-5"></i>
-              <span>企业方案</span>
-            </Link>
-            <Link to="/judicial-detect" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-balance-scale w-5"></i>
-              <span>司法检测</span>
-            </Link>
-            <Link to="/user-center" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-user w-5"></i>
-              <span>个人中心</span>
-            </Link>
-            <Link to="/api-manage" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-code w-5"></i>
-              <span>API管理</span>
-            </Link>
-          </nav>
-        </div>
-      </aside>
-
-      {/* 主内容区 */}
-      <main className="ml-60 mt-16 min-h-screen">
-        {/* 页面头部 */}
-        <section className="bg-white border-b border-border-light px-6 py-4">
-          <div className="max-w-6xl mx-auto">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-2xl font-bold text-text-primary">免费检测工具</h1>
-                <nav className="text-sm text-text-secondary mt-1">
-                  <Link to="/home" className="hover:text-primary">首页</Link>
-                  <span className="mx-2">/</span>
-                  <span>免费检测工具</span>
-                </nav>
-              </div>
-            </div>
-          </div>
-        </section>
-
+      </div>
+      <div className="dg-wrap py-10">
         {/* 内容区域 */}
-        <div className="max-w-6xl mx-auto px-6 py-8">
+        <div className="space-y-8">
           {/* 内容类型选择标签页 */}
           <div className="mb-8">
-            <div className="flex space-x-4" role="tablist">
-              <button 
-                onClick={() => handleTabChange('image')}
-                className={`px-6 py-3 text-sm font-medium rounded-lg focus:outline-none ${activeTab === 'image' ? styles.tabActive : styles.tabInactive}`}
-                role="tab"
-              >
-                <i className="fas fa-image mr-2"></i>图片检测
-              </button>
-              <button 
-                onClick={() => handleTabChange('deepfake')}
-                className={`px-6 py-3 text-sm font-medium rounded-lg focus:outline-none ${activeTab === 'deepfake' ? styles.tabActive : styles.tabInactive}`}
-                role="tab"
-              >
-                <i className="fas fa-user-shield mr-2"></i>深度伪造
-              </button>
-              <button 
-                onClick={() => handleTabChange('audio')}
-                className={`px-6 py-3 text-sm font-medium rounded-lg focus:outline-none ${activeTab === 'audio' ? styles.tabActive : styles.tabInactive}`}
-                role="tab"
-              >
-                <i className="fas fa-microphone mr-2"></i>音频检测
-              </button>
-              <button 
-                onClick={() => handleTabChange('video')}
-                className={`px-6 py-3 text-sm font-medium rounded-lg focus:outline-none ${activeTab === 'video' ? styles.tabActive : styles.tabInactive}`}
-                role="tab"
-              >
-                <i className="fas fa-video mr-2"></i>视频检测
-              </button>
-              <button 
-                onClick={() => handleTabChange('text')}
-                className={`px-6 py-3 text-sm font-medium rounded-lg focus:outline-none ${activeTab === 'text' ? styles.tabActive : styles.tabInactive}`}
-                role="tab"
-              >
-                <i className="fas fa-file-alt mr-2"></i>文本检测
-              </button>
-              <button 
-                onClick={() => handleTabChange('custom-algorithm')}
-                className={`px-6 py-3 text-sm font-medium rounded-lg focus:outline-none ${activeTab === 'custom-algorithm' ? styles.tabActive : styles.tabInactive}`}
-                role="tab"
-              >
-                <i className="fas fa-code mr-2"></i>自定义算法
-              </button>
+            <div className="flex flex-wrap gap-1 border-b" role="tablist" style={{ borderColor: 'var(--dg-line)' }}>
+              {TABS.map((t) => {
+                const on = activeTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => handleTabChange(t.id)}
+                    role="tab"
+                    aria-selected={on}
+                    className="-mb-px border-b-2 px-4 py-2.5 text-[13px] transition-colors"
+                    style={{
+                      borderColor: on ? 'var(--dg-ink)' : 'transparent',
+                      color: on ? 'var(--dg-ink)' : 'var(--dg-ink-3)',
+                      fontWeight: on ? 600 : 400,
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -478,13 +371,13 @@ const FreeDetectorPage: React.FC = () => {
           <div className="space-y-6">
             {/* 图片检测内容 */}
             {activeTab === 'image' && (
-              <div className="bg-white rounded-2xl shadow-card p-8">
-                <h3 className="text-xl font-bold text-text-primary mb-6">图片检测</h3>
-                <p className="text-text-secondary mb-6">支持JPG、PNG、WEBP等格式，检测AI生成、PS篡改、图像拼接等伪造痕迹</p>
+              <div className="dg-card  p-8">
+                <h3 className="text-xl font-bold text-[#14181d] mb-6">图片检测</h3>
+                <p className="text-[#6d757e] mb-6">支持JPG、PNG、WEBP等格式，检测AI生成、PS篡改、图像拼接等伪造痕迹</p>
                 
                 {/* 上传区域 */}
                 <div 
-                  className={`${styles.uploadArea} ${isDragOver ? styles.uploadAreaDragover : ''} rounded-xl p-8 text-center mb-6`}
+                  className={`${styles.uploadArea} ${isDragOver ? styles.uploadAreaDragover : ''} rounded-[2px] p-8 text-center mb-6`}
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
@@ -498,16 +391,16 @@ const FreeDetectorPage: React.FC = () => {
                   />
                   {!imageFile ? (
                     <div className="space-y-4">
-                      <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto">
-                        <i className="fas fa-cloud-upload-alt text-primary text-2xl"></i>
+                      <div className="w-16 h-16 bg-[#14181d]/[0.06] rounded-full flex items-center justify-center mx-auto">
+                        <i className="fas fa-cloud-upload-alt text-[#14181d] text-2xl"></i>
                       </div>
                       <div>
-                        <p className="text-lg font-medium text-text-primary mb-2">拖拽图片到此处或点击上传</p>
-                        <p className="text-sm text-text-secondary">支持 JPG、PNG、WEBP 格式，最大 10MB</p>
+                        <p className="text-lg font-medium text-[#14181d] mb-2">拖拽图片到此处或点击上传</p>
+                        <p className="text-sm text-[#6d757e]">支持 JPG、PNG、WEBP 格式，最大 10MB</p>
                       </div>
                       <button 
                         onClick={() => imageInputRef.current?.click()}
-                        className={`${styles.btnPrimary} text-white px-6 py-3 rounded-lg font-medium`}
+                        className={`dg-btn dg-btn--primary`}
                       >
                         选择图片文件
                       </button>
@@ -520,10 +413,10 @@ const FreeDetectorPage: React.FC = () => {
                         className="max-w-md mx-auto rounded-lg shadow-sm"
                       />
                       <div className="mt-4">
-                        <p className="text-sm text-text-secondary">{imageFile.name}</p>
+                        <p className="text-sm text-[#6d757e]">{imageFile.name}</p>
                         <button 
                           onClick={handleRemoveImage}
-                          className="text-danger hover:underline mt-2"
+                          className="text-[#ad3529] hover:underline mt-2"
                         >
                           移除图片
                         </button>
@@ -537,7 +430,7 @@ const FreeDetectorPage: React.FC = () => {
                   <button 
                     onClick={handleStartDetection}
                     disabled={!imageFile || isDetecting}
-                    className={`${styles.btnPrimary} text-white px-8 py-3 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed`}
+                    className="dg-btn dg-btn--primary"
                   >
                     <i className="fas fa-search mr-2"></i>开始检测
                   </button>
@@ -547,14 +440,14 @@ const FreeDetectorPage: React.FC = () => {
 
             {/* 深度伪造检测内容（基线：肤色人脸候选 + 经典取证特征） */}
             {activeTab === 'deepfake' && (
-              <div className="bg-white rounded-2xl shadow-card p-8">
-                <h3 className="text-xl font-bold text-text-primary mb-6">深度伪造检测</h3>
-                <p className="text-text-secondary mb-6">
+              <div className="dg-card  p-8">
+                <h3 className="text-xl font-bold text-[#14181d] mb-6">深度伪造检测</h3>
+                <p className="text-[#6d757e] mb-6">
                   上传含人脸的图片，检测换脸/合成痕迹（肤色人脸候选 + 高通残差/8×8 块效应/色度高频）。
                   这是基线启发式，不是 deepfake 模型，阈值未校准。
                 </p>
 
-                <div className={`${styles.uploadArea} rounded-xl p-8 text-center mb-6`}>
+                <div className={`${styles.uploadArea} rounded-[2px] p-8 text-center mb-6`}>
                   <input
                     type="file"
                     ref={deepfakeInputRef}
@@ -564,16 +457,16 @@ const FreeDetectorPage: React.FC = () => {
                   />
                   {!deepfakeFile ? (
                     <div className="space-y-4">
-                      <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto">
+                      <div className="w-16 h-16 bg-[#14181d]/10 rounded-full flex items-center justify-center mx-auto">
                         <i className="fas fa-user-shield text-primary text-2xl"></i>
                       </div>
                       <div>
-                        <p className="text-lg font-medium text-text-primary mb-2">拖拽人脸图片到此处或点击上传</p>
-                        <p className="text-sm text-text-secondary">支持 JPG、PNG、WEBP，最大 10MB</p>
+                        <p className="text-lg font-medium text-[#14181d] mb-2">拖拽人脸图片到此处或点击上传</p>
+                        <p className="text-sm text-[#6d757e]">支持 JPG、PNG、WEBP，最大 10MB</p>
                       </div>
                       <button
                         onClick={() => deepfakeInputRef.current?.click()}
-                        className={`${styles.btnPrimary} text-white px-6 py-3 rounded-lg font-medium`}
+                        className="dg-btn dg-btn--primary"
                       >
                         选择人脸图片
                       </button>
@@ -586,7 +479,7 @@ const FreeDetectorPage: React.FC = () => {
                         className="max-w-md mx-auto rounded-lg shadow-sm"
                       />
                       <div className="mt-4">
-                        <p className="text-sm text-text-secondary">{deepfakeFile.name}</p>
+                        <p className="text-sm text-[#6d757e]">{deepfakeFile.name}</p>
                         <button onClick={handleRemoveDeepfake} className="text-danger hover:underline mt-2">
                           移除图片
                         </button>
@@ -599,7 +492,7 @@ const FreeDetectorPage: React.FC = () => {
                   <button
                     onClick={handleStartDetection}
                     disabled={!deepfakeFile || isDetecting}
-                    className={`${styles.btnPrimary} text-white px-8 py-3 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed`}
+                    className="dg-btn dg-btn--primary"
                   >
                     <i className="fas fa-search mr-2"></i>开始检测
                   </button>
@@ -609,14 +502,14 @@ const FreeDetectorPage: React.FC = () => {
 
             {/* 音频检测内容 */}
             {activeTab === 'audio' && (
-              <div className="bg-white rounded-2xl shadow-card p-8">
-                <h3 className="text-xl font-bold text-text-primary mb-6">音频检测</h3>
-                <p className="text-text-secondary mb-6">
+              <div className="dg-card  p-8">
+                <h3 className="text-xl font-bold text-[#14181d] mb-6">音频检测</h3>
+                <p className="text-[#6d757e] mb-6">
                   仅支持 WAV PCM（无 ffmpeg，MP3/FLAC 请先转 WAV）；检测复制段与拼接突变（基线，阈值未校准）。
                 </p>
                 
                 {/* 上传区域 */}
-                <div className={`${styles.uploadArea} rounded-xl p-8 text-center mb-6`}>
+                <div className={`${styles.uploadArea} rounded-[2px] p-8 text-center mb-6`}>
                   <input 
                     type="file" 
                     ref={audioInputRef}
@@ -630,26 +523,26 @@ const FreeDetectorPage: React.FC = () => {
                         <i className="fas fa-microphone text-secondary text-2xl"></i>
                       </div>
                       <div>
-                        <p className="text-lg font-medium text-text-primary mb-2">拖拽音频到此处或点击上传</p>
-                        <p className="text-sm text-text-secondary">仅 WAV PCM，最大 50MB</p>
+                        <p className="text-lg font-medium text-[#14181d] mb-2">拖拽音频到此处或点击上传</p>
+                        <p className="text-sm text-[#6d757e]">仅 WAV PCM，最大 50MB</p>
                       </div>
                       <button 
                         onClick={() => audioInputRef.current?.click()}
-                        className={`${styles.btnSecondary} text-white px-6 py-3 rounded-lg font-medium`}
+                        className={`dg-btn dg-btn--ghost`}
                       >
                         选择音频文件
                       </button>
                     </div>
                   ) : (
                     <div>
-                      <div className="bg-bg-secondary rounded-lg p-4 max-w-md mx-auto">
+                      <div className="bg-[#ece8e1] rounded-lg p-4 max-w-md mx-auto">
                         <div className="flex items-center space-x-4">
                           <div className="w-12 h-12 bg-secondary/10 rounded-lg flex items-center justify-center">
                             <i className="fas fa-music text-secondary"></i>
                           </div>
                           <div className="flex-1 text-left">
-                            <p className="font-medium text-text-primary">{audioFile.name}</p>
-                            <p className="text-sm text-text-secondary">{formatFileSize(audioFile.size)}</p>
+                            <p className="font-medium text-[#14181d]">{audioFile.name}</p>
+                            <p className="text-sm text-[#6d757e]">{formatFileSize(audioFile.size)}</p>
                           </div>
                         </div>
                       </div>
@@ -670,7 +563,7 @@ const FreeDetectorPage: React.FC = () => {
                   <button 
                     onClick={handleStartDetection}
                     disabled={!audioFile || isDetecting}
-                    className={`${styles.btnSecondary} text-white px-8 py-3 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed`}
+                    className="dg-btn dg-btn--ghost"
                   >
                     <i className="fas fa-search mr-2"></i>开始检测
                   </button>
@@ -680,14 +573,14 @@ const FreeDetectorPage: React.FC = () => {
 
             {/* 视频检测内容 */}
             {activeTab === 'video' && (
-              <div className="bg-white rounded-2xl shadow-card p-8">
-                <h3 className="text-xl font-bold text-text-primary mb-6">视频检测</h3>
-                <p className="text-text-secondary mb-6">
+              <div className="dg-card  p-8">
+                <h3 className="text-xl font-bold text-[#14181d] mb-6">视频检测</h3>
+                <p className="text-[#6d757e] mb-6">
                   支持 MP4、AVI、MOV 等格式（本机 cv2 解码）；按 1fps 最多抽 6 帧复用图像通道（基线，未校准），不覆盖时序拼接/帧率异常。
                 </p>
                 
                 {/* 上传区域 */}
-                <div className={`${styles.uploadArea} rounded-xl p-8 text-center mb-6`}>
+                <div className={`${styles.uploadArea} rounded-[2px] p-8 text-center mb-6`}>
                   <input 
                     type="file" 
                     ref={videoInputRef}
@@ -701,12 +594,12 @@ const FreeDetectorPage: React.FC = () => {
                         <i className="fas fa-video text-tertiary text-2xl"></i>
                       </div>
                       <div>
-                        <p className="text-lg font-medium text-text-primary mb-2">拖拽视频到此处或点击上传</p>
-                        <p className="text-sm text-text-secondary">支持 MP4、AVI、MOV 格式，最大 200MB</p>
+                        <p className="text-lg font-medium text-[#14181d] mb-2">拖拽视频到此处或点击上传</p>
+                        <p className="text-sm text-[#6d757e]">支持 MP4、AVI、MOV 格式，最大 200MB</p>
                       </div>
                       <button 
                         onClick={() => videoInputRef.current?.click()}
-                        className="bg-gradient-to-r from-tertiary to-primary text-white px-6 py-3 rounded-lg font-medium"
+                        className="bg-[#ece8e1]"
                       >
                         选择视频文件
                       </button>
@@ -721,7 +614,7 @@ const FreeDetectorPage: React.FC = () => {
                         />
                       </div>
                       <div className="mt-4">
-                        <p className="text-sm text-text-secondary">{videoFile.name}</p>
+                        <p className="text-sm text-[#6d757e]">{videoFile.name}</p>
                         <button 
                           onClick={handleRemoveVideo}
                           className="text-danger hover:underline mt-2"
@@ -738,7 +631,7 @@ const FreeDetectorPage: React.FC = () => {
                   <button 
                     onClick={handleStartDetection}
                     disabled={!videoFile || isDetecting}
-                    className="bg-gradient-to-r from-tertiary to-primary text-white px-8 py-3 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="bg-[#ece8e1]"
                   >
                     <i className="fas fa-search mr-2"></i>开始检测
                   </button>
@@ -748,26 +641,26 @@ const FreeDetectorPage: React.FC = () => {
 
             {/* 文本检测内容 */}
             {activeTab === 'text' && (
-              <div className="bg-white rounded-2xl shadow-card p-8">
-                <h3 className="text-xl font-bold text-text-primary mb-6">文本检测</h3>
-                <p className="text-text-secondary mb-6">
+              <div className="dg-card  p-8">
+                <h3 className="text-xl font-bold text-[#14181d] mb-6">文本检测</h3>
+                <p className="text-[#6d757e] mb-6">
                   检测复制粘贴型重复段落（字符 n-gram；基线，阈值未校准）；不检测 AI 改写、语义或事实错误。
                 </p>
                 
                 {/* 文本输入区域 */}
                 <div className="mb-6">
-                  <label htmlFor="text-input" className="block text-sm font-medium text-text-primary mb-3">请输入或粘贴要检测的文本内容</label>
+                  <label htmlFor="text-input" className="block text-sm font-medium text-[#14181d] mb-3">请输入或粘贴要检测的文本内容</label>
                   <textarea 
                     id="text-input"
                     rows={8}
                     value={textContent}
                     onChange={handleTextChange}
-                    className="w-full px-4 py-3 border border-border-light rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent resize-none" 
+                    className="w-full px-4 py-3 border border-[#ddd8d0] rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent resize-none" 
                     placeholder="在此输入文本内容..."
                   />
                   <div className="flex justify-between items-center mt-2">
-                    <p className="text-sm text-text-secondary">支持中英文检测，建议文本长度不超过10000字符</p>
-                    <span className="text-sm text-text-secondary">{textContent.length}/10000</span>
+                    <p className="text-sm text-[#6d757e]">支持中英文检测，建议文本长度不超过10000字符</p>
+                    <span className="text-sm text-[#6d757e]">{textContent.length}/10000</span>
                   </div>
                 </div>
                 
@@ -776,7 +669,7 @@ const FreeDetectorPage: React.FC = () => {
                   <button 
                     onClick={handleStartDetection}
                     disabled={!textContent || isDetecting}
-                    className="bg-gradient-to-r from-warning to-danger text-white px-8 py-3 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="bg-[#ece8e1]"
                   >
                     <i className="fas fa-search mr-2"></i>开始检测
                   </button>
@@ -786,12 +679,12 @@ const FreeDetectorPage: React.FC = () => {
 
             {/* 自定义算法内容 */}
             {activeTab === 'custom-algorithm' && (
-              <div className="bg-white rounded-2xl shadow-card p-8">
-                <h3 className="text-xl font-bold text-text-primary mb-6">自定义算法集成</h3>
-                <p className="text-text-secondary mb-6">上传您自己的检测算法，与DeepGuardian系统集成使用</p>
+              <div className="dg-card  p-8">
+                <h3 className="text-xl font-bold text-[#14181d] mb-6">自定义算法集成</h3>
+                <p className="text-[#6d757e] mb-6">上传您自己的检测算法，与DeepGuardian系统集成使用</p>
                 
                 {/* 算法上传区域 */}
-                <div className={`${styles.uploadArea} rounded-xl p-8 text-center mb-6`}>
+                <div className={`${styles.uploadArea} rounded-[2px] p-8 text-center mb-6`}>
                   <input 
                     type="file" 
                     ref={algorithmInputRef}
@@ -805,12 +698,12 @@ const FreeDetectorPage: React.FC = () => {
                         <i className="fas fa-code text-tertiary text-2xl"></i>
                       </div>
                       <div>
-                        <p className="text-lg font-medium text-text-primary mb-2">上传您的自定义算法</p>
-                        <p className="text-sm text-text-secondary">支持 Python 文件(.py)或压缩包(.zip, .tar.gz)，最大 20MB</p>
+                        <p className="text-lg font-medium text-[#14181d] mb-2">上传您的自定义算法</p>
+                        <p className="text-sm text-[#6d757e]">支持 Python 文件(.py)或压缩包(.zip, .tar.gz)，最大 20MB</p>
                       </div>
                       <button 
                         onClick={() => algorithmInputRef.current?.click()}
-                        className="bg-gradient-to-r from-tertiary to-primary text-white px-6 py-3 rounded-lg font-medium"
+                        className="bg-[#ece8e1]"
                       >
                         选择算法文件
                       </button>
@@ -823,8 +716,8 @@ const FreeDetectorPage: React.FC = () => {
                             <i className="fas fa-file-code text-tertiary"></i>
                           </div>
                           <div className="flex-1 text-left">
-                            <p className="font-medium text-text-primary">{algorithmFile.name}</p>
-                            <p className="text-sm text-text-secondary">{formatFileSize(algorithmFile.size)}</p>
+                            <p className="font-medium text-[#14181d]">{algorithmFile.name}</p>
+                            <p className="text-sm text-[#6d757e]">{formatFileSize(algorithmFile.size)}</p>
                           </div>
                         </div>
                       </div>
@@ -843,10 +736,10 @@ const FreeDetectorPage: React.FC = () => {
                 {/* 算法配置区域 */}
                 {algorithmFile && (
                   <div className="mb-6">
-                    <h4 className="font-medium text-text-primary mb-3">算法配置</h4>
+                    <h4 className="font-medium text-[#14181d] mb-3">算法配置</h4>
                     <div className="space-y-4">
                       <div>
-                        <label htmlFor="algorithm-name" className="block text-sm font-medium text-text-primary mb-1">算法名称</label>
+                        <label htmlFor="algorithm-name" className="block text-sm font-medium text-[#14181d] mb-1">算法名称</label>
                         <input 
                           type="text" 
                           id="algorithm-name"
@@ -857,7 +750,7 @@ const FreeDetectorPage: React.FC = () => {
                         />
                       </div>
                       <div>
-                        <label htmlFor="algorithm-description" className="block text-sm font-medium text-text-primary mb-1">算法描述</label>
+                        <label htmlFor="algorithm-description" className="block text-sm font-medium text-[#14181d] mb-1">算法描述</label>
                         <textarea 
                           id="algorithm-description"
                           rows={3}
@@ -868,7 +761,7 @@ const FreeDetectorPage: React.FC = () => {
                         />
                       </div>
                       <div>
-                        <label htmlFor="algorithm-type" className="block text-sm font-medium text-text-primary mb-1">算法类型</label>
+                        <label htmlFor="algorithm-type" className="block text-sm font-medium text-[#14181d] mb-1">算法类型</label>
                         <select 
                           id="algorithm-type"
                           value={algorithmType}
@@ -890,7 +783,7 @@ const FreeDetectorPage: React.FC = () => {
                   <button 
                     onClick={handleIntegrateAlgorithm}
                     disabled={!algorithmFile || !algorithmName.trim()}
-                    className="bg-gradient-to-r from-tertiary to-primary text-white px-8 py-3 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="bg-[#ece8e1]"
                   >
                     <i className="fas fa-plug mr-2"></i>集成算法
                   </button>
@@ -898,10 +791,10 @@ const FreeDetectorPage: React.FC = () => {
                 
                 {/* 集成说明 */}
                 <div className="mt-8 bg-bg-secondary rounded-lg p-6">
-                  <h4 className="font-medium text-text-primary mb-3">集成说明</h4>
-                  <ul className="text-text-secondary space-y-2">
+                  <h4 className="font-medium text-[#14181d] mb-3">集成说明</h4>
+                  <ul className="text-[#6d757e] space-y-2">
                     <li className="flex items-start">
-                      <i className="fas fa-check-circle text-success mt-1 mr-2"></i>
+                      <i className="fas fa-check-circle text-[#1d6152] mt-1 mr-2"></i>
                       <span>Python算法需实现标准接口，详情请参考<Link to="/api-doc" className="text-primary hover:underline">API文档</Link></span>
                     </li>
                     <li className="flex items-start">
@@ -920,35 +813,35 @@ const FreeDetectorPage: React.FC = () => {
 
           {/* 检测失败：只显示错误卡片，不显示真假结论 */}
           {detectError && (
-            <div className="mt-6 bg-danger/5 border border-danger/20 rounded-2xl p-6">
+            <div className="mt-6 bg-danger/5 border border-danger/20 rounded-[2px] p-6">
               <h3 className="font-semibold text-danger mb-2">
                 <i className="fas fa-exclamation-triangle mr-2"></i>检测未完成
               </h3>
-              <p className="text-sm text-text-secondary">{detectError}</p>
+              <p className="text-sm text-[#6d757e]">{detectError}</p>
             </div>
           )}
 
           {/* 检测结果展示区 */}
           {showDetectionResult && detectionData && (
             <div>
-              <div className="bg-white rounded-2xl shadow-card p-8">
+              <div className="dg-card  p-8">
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-xl font-bold text-text-primary">检测结果</h3>
+                  <h3 className="text-xl font-bold text-[#14181d]">检测结果</h3>
                   <button 
                     onClick={() => setShowDetectionResult(false)}
-                    className="text-text-secondary hover:text-danger transition-colors"
+                    className="text-[#6d757e] hover:text-danger transition-colors"
                   >
                     <i className="fas fa-times"></i>
                   </button>
                 </div>
                 
-                <div className={`${styles.resultCard} rounded-xl p-6 mb-6`}>
+                <div className={`${styles.resultCard} rounded-[2px] p-6 mb-6`}>
                   <div className="flex items-center space-x-4 mb-4">
-                    <div className={`w-16 h-16 ${isReal ? 'bg-success/10' : 'bg-danger/10'} rounded-full flex items-center justify-center`}>
+                    <div className={`w-16 h-16 ${isReal ? 'bg-[#e9f2ef]' : 'bg-[#f8ebe8]'} rounded-full flex items-center justify-center`}>
                       <i className={`fas ${isReal ? 'fa-check text-success' : 'fa-exclamation-triangle text-danger'} text-2xl`}></i>
                     </div>
                     <div>
-                      <h4 className="text-xl font-bold text-text-primary">
+                      <h4 className="text-xl font-bold text-[#14181d]">
                         {result === 'real'
                           ? '真实可能性高'
                           : result === 'suspicious'
@@ -957,7 +850,7 @@ const FreeDetectorPage: React.FC = () => {
                           ? '无法判定'
                           : '伪造可能性高'}
                       </h4>
-                      <p className="text-text-secondary">
+                      <p className="text-[#6d757e]">
                         {detectionData.metrics?.method
                           ? `方法：${String(detectionData.metrics.method)}${calibrated ? '' : '（阈值未校准）'}`
                           : '检测结果来自后端接口'}
@@ -970,21 +863,21 @@ const FreeDetectorPage: React.FC = () => {
                       <div className={`text-3xl font-bold ${isReal ? 'text-success' : 'text-danger'} mb-1`}>
                         {confidenceText}
                       </div>
-                      <div className="text-sm text-text-secondary">置信度{calibrated ? '' : '（未校准）'}</div>
+                      <div className="text-sm text-[#6d757e]">置信度{calibrated ? '' : '（未校准）'}</div>
                     </div>
                     <div className="text-center">
                       <div className="text-3xl font-bold text-primary mb-1">{timeText}</div>
-                      <div className="text-sm text-text-secondary">检测时间</div>
+                      <div className="text-sm text-[#6d757e]">检测时间</div>
                     </div>
                     <div className="text-center">
                       <div className="text-3xl font-bold text-secondary mb-1">{agentsText}</div>
-                      <div className="text-sm text-text-secondary">智能体数量</div>
+                      <div className="text-sm text-[#6d757e]">智能体数量</div>
                     </div>
                   </div>
                   
                   <div className="bg-bg-secondary rounded-lg p-4">
-                    <h5 className="font-medium text-text-primary mb-3">检测分析摘要</h5>
-                    <p className="text-text-secondary">
+                    <h5 className="font-medium text-[#14181d] mb-3">检测分析摘要</h5>
+                    <p className="text-[#6d757e]">
                       {analysisText}
                     </p>
                   </div>
@@ -1001,7 +894,7 @@ const FreeDetectorPage: React.FC = () => {
                       showBoxes={true}
                     />
                   ) : (
-                    <div className="bg-bg-secondary rounded-xl p-6 text-sm text-text-secondary flex items-center">
+                    <div className="bg-bg-secondary rounded-[2px] p-6 text-sm text-[#6d757e] flex items-center">
                       该模态无图像证据图；判定依据与指标见右侧。
                     </div>
                   )}
@@ -1017,12 +910,12 @@ const FreeDetectorPage: React.FC = () => {
                   {detectionData.report_id ? (
                     <Link 
                       to={reportHref}
-                      className={`${styles.btnPrimary} text-white px-6 py-3 rounded-lg font-medium text-center`}
+                      className="dg-btn dg-btn--primary"
                     >
                       <i className="fas fa-file-alt mr-2"></i>查看详细报告
                     </Link>
                   ) : (
-                    <span className="text-sm text-text-secondary self-center">本次未生成报告（report_id=null）</span>
+                    <span className="text-sm text-[#6d757e] self-center">本次未生成报告（report_id=null）</span>
                   )}
                   <button 
                     onClick={() => {
@@ -1044,9 +937,9 @@ const FreeDetectorPage: React.FC = () => {
 
           {/* 检测历史记录 */}
           <div className="mt-8">
-            <div className="bg-white rounded-2xl shadow-card p-8">
+            <div className="dg-card  p-8">
               <div className="flex items-center justify-between mb-6">
-                <h3 className="text-xl font-bold text-text-primary">检测历史</h3>
+                <h3 className="text-xl font-bold text-[#14181d]">检测历史</h3>
                 <Link to="/user-center" className="text-primary hover:text-primary/80 text-sm font-medium">
                   查看全部 <i className="fas fa-arrow-right ml-1"></i>
                 </Link>
@@ -1056,10 +949,10 @@ const FreeDetectorPage: React.FC = () => {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-border-light">
-                      <th className="text-left py-3 px-4 font-medium text-text-secondary">内容类型</th>
-                      <th className="text-left py-3 px-4 font-medium text-text-secondary">提交时间</th>
-                      <th className="text-left py-3 px-4 font-medium text-text-secondary">检测结果</th>
-                      <th className="text-left py-3 px-4 font-medium text-text-secondary">操作</th>
+                      <th className="text-left py-3 px-4 font-medium text-[#6d757e]">内容类型</th>
+                      <th className="text-left py-3 px-4 font-medium text-[#6d757e]">提交时间</th>
+                      <th className="text-left py-3 px-4 font-medium text-[#6d757e]">检测结果</th>
+                      <th className="text-left py-3 px-4 font-medium text-[#6d757e]">操作</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1071,7 +964,7 @@ const FreeDetectorPage: React.FC = () => {
                             <span>{contentTypeLabel(task.contentType)}</span>
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-text-secondary">{task.submitTime || '—'}</td>
+                        <td className="py-3 px-4 text-[#6d757e]">{task.submitTime || '—'}</td>
                         <td className="py-3 px-4">
                           <span
                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
@@ -1079,7 +972,7 @@ const FreeDetectorPage: React.FC = () => {
                                 ? 'bg-success/10 text-success'
                                 : task.status === 'failed'
                                 ? 'bg-danger/10 text-danger'
-                                : 'bg-bg-secondary text-text-secondary'
+                                : 'bg-bg-secondary text-[#6d757e]'
                             }`}
                           >
                             {task.status === 'done'
@@ -1098,14 +991,14 @@ const FreeDetectorPage: React.FC = () => {
                               查看报告
                             </Link>
                           ) : (
-                            <span className="text-sm text-text-secondary">—</span>
+                            <span className="text-sm text-[#6d757e]">—</span>
                           )}
                         </td>
                       </tr>
                     ))}
                     {recentTasks.length === 0 && (
                       <tr>
-                        <td colSpan={4} className="py-8 text-center text-text-secondary">
+                        <td colSpan={4} className="py-8 text-center text-[#6d757e]">
                           {recentError || '暂无检测记录（登录后检测会写入 /v1/tasks）'}
                         </td>
                       </tr>
@@ -1116,8 +1009,8 @@ const FreeDetectorPage: React.FC = () => {
             </div>
           </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </PublicShell>
   );
 };
 

@@ -84,6 +84,12 @@
   .dg-btn--outline-invert { background: transparent; color: var(--dg-desk-text); border-color: var(--dg-desk-line); }
   .dg-btn--outline-invert:hover { border-color: var(--dg-desk-text-2); }
 
+  /* 旧页面遗留的原子类不应改写组件尺寸：用双类提高优先级 */
+  .dg-btn.dg-btn { height: 44px; padding: 0 22px; border-radius: var(--dg-r-sm); font-size: 14px; }
+  .dg-btn.dg-btn--sm { height: 34px; padding: 0 14px; font-size: 13px; }
+  .dg-card.dg-card { border-radius: var(--dg-r); }
+  .dg-pill.dg-pill { height: 26px; border-radius: var(--dg-r); }
+
   /* ---------- 判词 ---------- */
   .dg-pill {
     display: inline-flex; align-items: center; gap: 6px;

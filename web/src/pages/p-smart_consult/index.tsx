@@ -1,8 +1,9 @@
-
-import React, { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import type { ChangeEvent, DragEvent, KeyboardEvent } from 'react';
 import ReactMarkdown from 'react-markdown';
-import styles from './styles.module.css';
+import type { Components } from 'react-markdown';
+import { PublicShell } from '../../components/AppShell';
+import { Btn, Honesty, Section } from '../../design/ui';
 import llmService from '../../services/llm';
 import type { ChatMessage as LLMChatMessage } from '../../types/llm';
 
@@ -22,6 +23,9 @@ interface Message {
   attachment?: Attachment; // 附件（可选）
 }
 
+const WELCOME =
+  '您好！我是DeepGuardian智能助手，可以为您提供媒体真伪检测相关的专业咨询服务。请问有什么可以帮助您的吗？';
+
 // 从 localStorage 加载缓存的聊天记录
 const loadCachedMessages = (): Message[] => {
   try {
@@ -37,11 +41,7 @@ const loadCachedMessages = (): Message[] => {
     console.error('加载聊天记录缓存失败:', error);
   }
   // 返回默认欢迎消息
-  return [{
-    id: '1',
-    text: '您好！我是DeepGuardian智能助手，可以为您提供媒体真伪检测相关的专业咨询服务。请问有什么可以帮助您的吗？',
-    sender: 'ai'
-  }];
+  return [{ id: '1', text: WELCOME, sender: 'ai' }];
 };
 
 // 保存聊天记录到 localStorage
@@ -53,15 +53,46 @@ const saveMessagesToCache = (messages: Message[]) => {
   }
 };
 
-const SmartConsultPage: React.FC = () => {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  
+const QUICK = [
+  '如何判断一张图片是否被AI生成？',
+  '音频检测的准确率有多高？',
+  '什么是深度伪造技术？',
+  '如何防范AI换脸诈骗？',
+];
+
+const MD: Components = {
+  p: ({ children }) => <p className="mb-2.5 last:mb-0">{children}</p>,
+  ul: ({ children }) => <ul className="mb-2.5 list-disc space-y-1 pl-4 last:mb-0">{children}</ul>,
+  ol: ({ children }) => <ol className="mb-2.5 list-decimal space-y-1 pl-4 last:mb-0">{children}</ol>,
+  li: ({ children }) => <li className="pl-0.5">{children}</li>,
+  strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+  h3: ({ children }) => <h3 className="mb-2 mt-3 text-[14.5px] font-semibold first:mt-0">{children}</h3>,
+  h4: ({ children }) => <h4 className="mb-1.5 mt-3 text-[13.5px] font-semibold first:mt-0">{children}</h4>,
+  a: ({ children, href }) => (
+    <a href={href} className="underline underline-offset-2">{children}</a>
+  ),
+  code: ({ className, children }) =>
+    className ? (
+      <code className={className} style={{ fontFamily: 'var(--dg-font-mono)' }}>{children}</code>
+    ) : (
+      <code className="border px-1 py-0.5 text-[12px]" style={{ borderColor: 'var(--dg-line)', borderRadius: 2, fontFamily: 'var(--dg-font-mono)' }}>
+        {children}
+      </code>
+    ),
+  blockquote: ({ children }) => (
+    <blockquote className="my-2 border-l-2 pl-3" style={{ borderColor: 'var(--dg-line-2)', color: 'var(--dg-ink-2)' }}>
+      {children}
+    </blockquote>
+  ),
+};
+
+export default function SmartConsultPage() {
   // 聊天状态 - 从缓存加载初始消息
   const [chatMessages, setChatMessages] = useState<Message[]>(loadCachedMessages());
   const [chatInput, setChatInput] = useState('');
   const [isChatLoading, setIsChatLoading] = useState(false);
   const chatMessagesRef = useRef<HTMLDivElement>(null);
-  
+
   // 文件上传状态
   const [pendingAttachment, setPendingAttachment] = useState<Attachment | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -86,11 +117,6 @@ const SmartConsultPage: React.FC = () => {
     }
   }, [chatMessages]);
 
-  // 移动端菜单切换
-  const handleMobileMenuToggle = () => {
-    setIsMobileMenuOpen(!isMobileMenuOpen);
-  };
-
   // 文件类型校验
   const ALLOWED_TYPES = {
     image: ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'],
@@ -100,11 +126,11 @@ const SmartConsultPage: React.FC = () => {
   // 验证文件类型
   const validateFileType = (file: File): { valid: boolean; type?: 'image' | 'document'; error?: string } => {
     const allAllowedTypes = [...ALLOWED_TYPES.image, ...ALLOWED_TYPES.document];
-    
+
     if (!allAllowedTypes.includes(file.type)) {
       return { valid: false, error: '不支持的文件类型，仅支持图片(jpg/png/gif/webp)和文档(pdf/doc/docx)' };
     }
-    
+
     const type = ALLOWED_TYPES.image.includes(file.type) ? 'image' : 'document';
     return { valid: true, type };
   };
@@ -122,7 +148,7 @@ const SmartConsultPage: React.FC = () => {
   // 处理文件选择
   const handleFileSelect = async (file: File) => {
     const validation = validateFileType(file);
-    
+
     if (!validation.valid) {
       alert(validation.error);
       return;
@@ -156,7 +182,7 @@ const SmartConsultPage: React.FC = () => {
   };
 
   // 文件输入变化
-  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileInputChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       handleFileSelect(file);
@@ -166,21 +192,21 @@ const SmartConsultPage: React.FC = () => {
   };
 
   // 拖拽进入
-  const handleDragOver = (e: React.DragEvent) => {
+  const handleDragOver = (e: DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragOver(true);
   };
 
   // 拖拽离开
-  const handleDragLeave = (e: React.DragEvent) => {
+  const handleDragLeave = (e: DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragOver(false);
   };
 
   // 拖拽放下
-  const handleDrop = (e: React.DragEvent) => {
+  const handleDrop = (e: DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragOver(false);
@@ -204,7 +230,7 @@ const SmartConsultPage: React.FC = () => {
       // 构建消息内容：如果没有文字但有附件，自动填充描述
       let messageContent = message;
       if (!messageContent && pendingAttachment) {
-        messageContent = pendingAttachment.type === 'image' 
+        messageContent = pendingAttachment.type === 'image'
           ? `[用户上传了一张图片：${pendingAttachment.name}]`
           : `[用户上传了一个文档：${pendingAttachment.name}]`;
       }
@@ -231,7 +257,7 @@ const SmartConsultPage: React.FC = () => {
 
       try {
         console.log('🚀 开始调用 LLM...');
-        
+
         // 构建对话历史
         const llmMessages: LLMChatMessage[] = [
           {
@@ -254,35 +280,35 @@ const SmartConsultPage: React.FC = () => {
         let fullResponse = '';
         for await (const chunk of llmService.chatStream(llmMessages)) {
           fullResponse += chunk;
-          setChatMessages(prev => 
-            prev.map(msg => 
-              msg.id === aiMessageId 
+          setChatMessages(prev =>
+            prev.map(msg =>
+              msg.id === aiMessageId
                 ? { ...msg, text: fullResponse }
                 : msg
             )
           );
         }
-        
+
         // 如果流式响应为空，使用非流式调用作为备选
         if (!fullResponse) {
           console.log('⚠️ 流式响应为空，尝试非流式调用...');
           fullResponse = await llmService.chat(llmMessages);
-          setChatMessages(prev => 
-            prev.map(msg => 
-              msg.id === aiMessageId 
+          setChatMessages(prev =>
+            prev.map(msg =>
+              msg.id === aiMessageId
                 ? { ...msg, text: fullResponse }
                 : msg
             )
           );
         }
-        
+
         console.log('✅ LLM 调用成功，回复长度:', fullResponse.length);
       } catch (error) {
         console.error('❌ LLM 调用失败:', error);
         const errorMessage = error instanceof Error ? error.message : '未知错误';
-        setChatMessages(prev => 
-          prev.map(msg => 
-            msg.id === aiMessageId 
+        setChatMessages(prev =>
+          prev.map(msg =>
+            msg.id === aiMessageId
               ? { ...msg, text: `抱歉，我遇到了一些问题：${errorMessage}。请稍后再试。` }
               : msg
           )
@@ -293,7 +319,7 @@ const SmartConsultPage: React.FC = () => {
     }
   };
 
-  const handleChatKeyPress = (e: React.KeyboardEvent) => {
+  const handleChatKeyPress = (e: KeyboardEvent) => {
     if (e.key === 'Enter') {
       handleSendMessage();
     }
@@ -307,267 +333,159 @@ const SmartConsultPage: React.FC = () => {
   // 清空聊天记录
   const handleClearChat = () => {
     if (window.confirm('确定要清空所有聊天记录吗？')) {
-      const defaultMessage: Message = {
-        id: '1',
-        text: '您好！我是DeepGuardian智能助手，可以为您提供媒体真伪检测相关的专业咨询服务。请问有什么可以帮助您的吗？',
-        sender: 'ai'
-      };
-      setChatMessages([defaultMessage]);
+      setChatMessages([{ id: '1', text: WELCOME, sender: 'ai' }]);
       localStorage.removeItem('smart_consult_messages');
     }
   };
 
   return (
-    <div className={styles.pageWrapper}>
-      {/* 顶部导航栏 */}
-      <header className="fixed top-0 left-0 right-0 bg-white shadow-sm z-50 h-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            {/* Logo */}
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center">
-                    <i className="fas fa-shield-alt text-white text-sm"></i>
-                  </div>
-                  <span className="text-xl font-bold text-text-primary">DeepGuardian</span>
-                </div>
-              </div>
-            </div>
-            
-            {/* 主导航菜单 */}
-            <nav className="hidden md:flex items-center space-x-8">
-              <Link to="/home" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>首页</Link>
-              <Link to="/free-detect" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>免费检测</Link>
-              <Link to="/smart-consult" className="text-primary font-medium border-b-2 border-primary py-1">智能咨询</Link>
-              <Link to="/solution" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>解决方案</Link>
-              <Link to="/tech-adv" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>技术优势</Link>
-              <Link to="/pricing" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>定价</Link>
-              <Link to="/api-doc" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>API文档</Link>
-              <Link to="/about-us" className={`text-text-secondary hover:text-primary py-1 ${styles.navLink}`}>关于我们</Link>
-            </nav>
-            
-            {/* 用户操作区 */}
-            <div className="flex items-center space-x-4">
-              <button className="p-2 text-text-secondary hover:text-primary rounded-lg hover:bg-gray-100 transition-colors">
-                <i className="fas fa-search"></i>
-              </button>
-              <Link to="/login" className={`text-text-secondary hover:text-primary ${styles.navLink}`}>登录</Link>
-              <Link to="/register" className={`${styles.btnPrimary} text-white px-4 py-2 rounded-lg font-medium`}>注册</Link>
-            </div>
-            
-            {/* 移动端菜单按钮 */}
-            <button 
-              onClick={handleMobileMenuToggle}
-              className="md:hidden p-2 text-text-secondary hover:text-primary rounded-lg hover:bg-gray-100"
-            >
-              <i className="fas fa-bars"></i>
-            </button>
+    <PublicShell>
+      <section className="border-b" style={{ borderColor: 'var(--dg-line)' }}>
+        <div className="dg-wrap py-12">
+          <p className="dg-label">智能咨询 / CONSULT</p>
+          <h1 className="dg-display mt-4" style={{ maxWidth: 820, fontSize: 48, lineHeight: 1.1 }}>
+            先问清楚，<em>再决定信不信</em>
+          </h1>
+          <p className="dg-lede mt-5 max-w-[620px]">
+            问检测口径、问模态边界、问怎么防骗。助手会把问题拆开解释；但判定结论只认检测接口，
+            不认对话——这一点写在右侧的边界里。
+          </p>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <Btn to="/free-detect">直接去检测</Btn>
+            <Btn to="/api-doc" variant="ghost">看接口契约</Btn>
           </div>
         </div>
-      </header>
+      </section>
 
-      {/* 左侧菜单 */}
-      <aside className={`fixed left-0 top-16 bottom-0 w-60 bg-white shadow-sm z-40 transform transition-transform duration-300 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
-        <div className="p-4">
-          <nav className="space-y-2">
-            <Link to="/home" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-home w-5"></i>
-              <span>首页</span>
-            </Link>
-            <Link to="/free-detect" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-search w-5"></i>
-              <span>免费检测</span>
-            </Link>
-            <Link to="/smart-consult" className="flex items-center space-x-3 px-3 py-2 rounded-lg bg-primary/10 text-primary font-medium">
-              <i className="fas fa-comments w-5"></i>
-              <span>智能咨询</span>
-            </Link>
-            <Link to="/enterprise-consult" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-building w-5"></i>
-              <span>企业方案</span>
-            </Link>
-            <Link to="/judicial-detect" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-balance-scale w-5"></i>
-              <span>司法检测</span>
-            </Link>
-            <Link to="/user-center" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-user w-5"></i>
-              <span>个人中心</span>
-            </Link>
-            <Link to="/api-manage" className="flex items-center space-x-3 px-3 py-2 rounded-lg text-text-secondary hover:bg-gray-100 hover:text-primary transition-colors">
-              <i className="fas fa-code w-5"></i>
-              <span>API管理</span>
-            </Link>
-          </nav>
-        </div>
-      </aside>
-
-      {/* 主内容区 */}
-      <main className="ml-60 mt-16 min-h-screen">
-        {/* 页面头部 */}
-        <section className="bg-white border-b border-border-light px-6 py-4">
-          <div className="max-w-6xl mx-auto">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-2xl font-bold text-text-primary">智能咨询</h1>
-                <nav className="text-sm text-text-secondary mt-1">
-                  <Link to="/home" className="hover:text-primary">首页</Link>
-                  <span className="mx-2">/</span>
-                  <span>智能咨询</span>
-                </nav>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 智能咨询内容 */}
-        <div className="max-w-6xl mx-auto px-6 py-8 h-[calc(100vh-140px)]">
-          <div className="bg-white rounded-2xl shadow-card p-8 h-full flex flex-col">
-            {/* 标题区 - 固定 */}
-            <div className="mb-4 flex items-center justify-between flex-shrink-0">
-              <div>
-                <h3 className="text-xl font-bold text-text-primary mb-2">DeepGuardian 智能助手</h3>
-                <p className="text-text-secondary">与AI助手对话，获取媒体真伪检测相关的专业咨询服务</p>
+      <Section>
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,1.62fr)_minmax(0,0.78fr)] lg:items-start">
+          {/* 左：对话 */}
+          <div className="dg-card flex h-[540px] flex-col lg:h-[660px]">
+            <div className="flex items-center justify-between gap-4 border-b px-5 py-3.5" style={{ borderColor: 'var(--dg-line)' }}>
+              <div className="flex items-baseline gap-3">
+                <h2 className="text-[14.5px] font-semibold">DeepGuardian 智能助手</h2>
+                <span className="dg-num text-[11px]" style={{ color: 'var(--dg-ink-3)' }}>
+                  {chatMessages.length} 条记录 · 本地缓存
+                </span>
               </div>
               <button
+                type="button"
                 onClick={handleClearChat}
-                className="px-4 py-2 text-sm text-danger hover:bg-danger/10 rounded-lg transition-colors flex items-center space-x-2"
+                className="text-[12.5px]"
+                style={{ color: 'var(--dg-ink-3)' }}
                 title="清空聊天记录"
               >
-                <i className="fas fa-trash-alt"></i>
-                <span>清空记录</span>
+                清空记录
               </button>
             </div>
-            
-            {/* 聊天消息区域 - flex-1 撑满 */}
-            <div 
+
+            <div
               ref={chatMessagesRef}
-              className={`${styles.chatContainer} rounded-xl p-6 flex-1 min-h-0 overflow-y-auto space-y-4 mb-4`}
+              className="flex-1 space-y-5 overflow-y-auto px-5 py-6"
+              style={{ background: 'var(--dg-paper)' }}
             >
-              {chatMessages.map((message) => (
-                <div 
-                  key={message.id}
-                  className={message.sender === 'user' ? 'flex items-start justify-end space-x-3' : 'flex items-start space-x-3'}
-                >
-                  {message.sender === 'user' ? (
-                    <>
-                      <div className={`${styles.userMessage} ${styles.messageBubble} rounded-lg px-4 py-3 shadow-sm text-white`}>
-                        {/* 附件显示 */}
-                        {message.attachment && (
-                          <div className="mb-2">
-                            {message.attachment.type === 'image' && message.attachment.previewUrl ? (
-                              <img 
-                                src={message.attachment.previewUrl} 
-                                alt={message.attachment.name}
-                                className="max-w-xs rounded-lg"
-                              />
-                            ) : (
-                              <div className="flex items-center space-x-2 bg-white/20 rounded px-3 py-2">
-                                <i className={`fas ${
-                                  message.attachment.mimeType === 'application/pdf' ? 'fa-file-pdf' :
-                                  'fa-file-word'
-                                } text-lg`}></i>
-                                <span className="text-sm">{message.attachment.name}</span>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                        {message.text && <p className="whitespace-pre-wrap">{message.text}</p>}
-                      </div>
-                      <div className="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center flex-shrink-0">
-                        <i className="fas fa-user text-white text-sm"></i>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center flex-shrink-0">
-                        <i className="fas fa-robot text-white text-sm"></i>
-                      </div>
-                      <div className={`${styles.aiMessage} ${styles.messageBubble} rounded-lg px-4 py-3 shadow-sm`}>
-                        <div className={styles.markdownContent}>
-                          <ReactMarkdown>
-                            {message.text}
-                          </ReactMarkdown>
+              {chatMessages.map((message) => {
+                const isUser = message.sender === 'user';
+                return (
+                  <div key={message.id} className={isUser ? 'flex items-start justify-end gap-3' : 'flex items-start gap-3'}>
+                    {!isUser ? (
+                      <span
+                        className="dg-num mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border text-[9px]"
+                        style={{ borderColor: 'var(--dg-line-2)', background: 'var(--dg-surface)', color: 'var(--dg-ink-3)', borderRadius: 2 }}
+                      >
+                        DG
+                      </span>
+                    ) : null}
+
+                    <div
+                      className="max-w-[76%] px-4 py-3 text-[14px] leading-[1.7]"
+                      style={isUser
+                        ? { background: 'var(--dg-ink)', color: '#fff', borderRadius: 2 }
+                        : { background: 'var(--dg-surface)', border: '1px solid var(--dg-line)', borderRadius: 2 }}
+                    >
+                      {message.attachment ? (
+                        <div className="mb-2">
+                          {message.attachment.type === 'image' && message.attachment.previewUrl ? (
+                            <img
+                              src={message.attachment.previewUrl}
+                              alt={message.attachment.name}
+                              className="max-h-52 max-w-full"
+                              style={{ borderRadius: 2 }}
+                            />
+                          ) : (
+                            <div
+                              className="flex items-center gap-2 border px-2.5 py-1.5 text-[12px]"
+                              style={{
+                                borderColor: isUser ? 'rgba(255,255,255,0.3)' : 'var(--dg-line)',
+                                borderRadius: 2,
+                              }}
+                            >
+                              <span className="dg-num text-[10px]" style={{ color: isUser ? '#cfd3d9' : 'var(--dg-ink-3)' }}>
+                                {message.attachment.mimeType === 'application/pdf' ? 'PDF' : 'DOC'}
+                              </span>
+                              <span className="dg-num truncate text-[11.5px]">{message.attachment.name}</span>
+                            </div>
+                          )}
                         </div>
-                      </div>
-                    </>
-                  )}
-                </div>
-              ))}
-            </div>
-            
-            {/* 快速问题 - 固定在输入框上方 */}
-            <div className="mb-4 bg-bg-secondary rounded-lg p-4 flex-shrink-0">
-              <h4 className="font-medium text-text-primary mb-3">您可以咨询以下内容：</h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                <button 
-                  onClick={() => handleQuickQuestion('如何判断一张图片是否被AI生成？')}
-                  className="bg-white px-4 py-2 rounded-lg text-left hover:bg-primary/5 transition-colors"
-                >
-                  <i className="fas fa-lightbulb text-warning mr-2"></i>如何判断一张图片是否被AI生成？
-                </button>
-                <button 
-                  onClick={() => handleQuickQuestion('音频检测的准确率有多高？')}
-                  className="bg-white px-4 py-2 rounded-lg text-left hover:bg-primary/5 transition-colors"
-                >
-                  <i className="fas fa-lightbulb text-warning mr-2"></i>音频检测的准确率有多高？
-                </button>
-                <button 
-                  onClick={() => handleQuickQuestion('什么是深度伪造技术？')}
-                  className="bg-white px-4 py-2 rounded-lg text-left hover:bg-primary/5 transition-colors"
-                >
-                  <i className="fas fa-lightbulb text-warning mr-2"></i>什么是深度伪造技术？
-                </button>
-                <button 
-                  onClick={() => handleQuickQuestion('如何防范AI换脸诈骗？')}
-                  className="bg-white px-4 py-2 rounded-lg text-left hover:bg-primary/5 transition-colors"
-                >
-                  <i className="fas fa-lightbulb text-warning mr-2"></i>如何防范AI换脸诈骗？
-                </button>
-              </div>
+                      ) : null}
+
+                      {isUser ? (
+                        message.text ? <p className="whitespace-pre-wrap">{message.text}</p> : null
+                      ) : (
+                        <div>
+                          <ReactMarkdown components={MD}>{message.text}</ReactMarkdown>
+                        </div>
+                      )}
+                    </div>
+
+                    {isUser ? (
+                      <span
+                        className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border text-[10px]"
+                        style={{ borderColor: 'var(--dg-line-2)', background: 'var(--dg-surface)', color: 'var(--dg-ink-2)', borderRadius: 2 }}
+                      >
+                        你
+                      </span>
+                    ) : null}
+                  </div>
+                );
+              })}
             </div>
 
-            {/* 输入区域 - 固定 */}
-            <div className="flex-shrink-0">
-              {/* 附件预览区 */}
-              {pendingAttachment && (
-                <div className={`${styles.attachmentPreview} mb-3 p-3 rounded-lg flex items-center justify-between`}>
-                  <div className="flex items-center space-x-3">
+            <div className="border-t px-5 py-4" style={{ borderColor: 'var(--dg-line)' }}>
+              {pendingAttachment ? (
+                <div
+                  className="mb-3 flex items-center justify-between gap-3 border px-3 py-2"
+                  style={{ borderColor: 'var(--dg-line-2)', background: 'var(--dg-surface-2)', borderRadius: 2 }}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
                     {pendingAttachment.type === 'image' && pendingAttachment.previewUrl ? (
-                      <img 
-                        src={pendingAttachment.previewUrl} 
-                        alt={pendingAttachment.name}
-                        className={styles.previewImage}
-                      />
+                      <img src={pendingAttachment.previewUrl} alt={pendingAttachment.name} className="h-9 w-9 object-cover" style={{ borderRadius: 2 }} />
                     ) : (
-                      <div className="flex items-center space-x-2">
-                        <i className={`fas ${
-                          pendingAttachment.mimeType === 'application/pdf' ? 'fa-file-pdf text-red-500' :
-                          'fa-file-word text-blue-500'
-                        } text-2xl`}></i>
-                        <span className="text-sm text-text-primary">{pendingAttachment.name}</span>
-                      </div>
+                      <span className="dg-num text-[10px]" style={{ color: 'var(--dg-ink-3)' }}>
+                        {pendingAttachment.mimeType === 'application/pdf' ? 'PDF' : 'DOC'}
+                      </span>
                     )}
+                    <span className="dg-num truncate text-[11.5px]">{pendingAttachment.name}</span>
                   </div>
                   <button
+                    type="button"
                     onClick={handleRemoveAttachment}
-                    className="text-danger hover:bg-danger/10 p-2 rounded-lg transition-colors"
+                    className="shrink-0 text-[12px]"
+                    style={{ color: 'var(--dg-ink-3)' }}
                     title="删除附件"
                   >
-                    <i className="fas fa-times"></i>
+                    移除
                   </button>
                 </div>
-              )}
-              
-              {/* 输入框和按钮 */}
-              <div 
-                className={`flex space-x-3 ${isDragOver ? styles.dropZoneActive : ''}`}
+              ) : null}
+
+              <div
+                className="flex items-stretch gap-2"
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
+                style={isDragOver ? { outline: '1px dashed var(--dg-ink)', outlineOffset: 4 } : undefined}
               >
-                {/* 隐藏的文件输入 */}
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -575,42 +493,87 @@ const SmartConsultPage: React.FC = () => {
                   onChange={handleFileInputChange}
                   className="hidden"
                 />
-                
-                {/* 上传按钮 */}
                 <button
+                  type="button"
                   onClick={handleUploadClick}
-                  className="p-3 text-text-secondary hover:text-primary hover:bg-gray-100 rounded-lg transition-colors"
+                  className="dg-btn dg-btn--ghost dg-btn--sm shrink-0"
                   title="上传文件"
                 >
-                  <i className="fas fa-paperclip text-lg"></i>
+                  附件
                 </button>
-                
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                   onKeyPress={handleChatKeyPress}
-                  placeholder={isDragOver ? "松开鼠标上传文件..." : "请输入您的问题..."} 
-                  className={`flex-1 px-4 py-3 border border-border-light rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${isDragOver ? styles.dropZoneInput : ''}`}
+                  placeholder={isDragOver ? '松开鼠标上传文件...' : '请输入您的问题...'}
+                  className="w-full flex-1 border bg-white px-3 py-2.5 text-[14px] outline-none"
+                  style={{ borderColor: 'var(--dg-line-2)', borderRadius: 2 }}
                 />
-                <button 
+                <Btn
                   onClick={handleSendMessage}
                   disabled={(!chatInput.trim() && !pendingAttachment) || isChatLoading}
-                  className={`${styles.btnPrimary} text-white px-6 py-3 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed`}
+                  size="sm"
+                  className="shrink-0"
                 >
-                  {isChatLoading ? (
-                    <i className="fas fa-spinner fa-spin"></i>
-                  ) : (
-                    <i className="fas fa-paper-plane"></i>
-                  )}
-                </button>
+                  {isChatLoading ? '回复中…' : '发送'}
+                </Btn>
               </div>
+
+              <p className="dg-small mt-2.5">
+                附件支持 jpg / png / gif / webp / pdf / doc / docx；Enter 发送，记录只存在本浏览器。
+              </p>
             </div>
           </div>
-        </div>
-      </main>
-    </div>
-  );
-};
 
-export default SmartConsultPage;
+          {/* 右：说明 */}
+          <aside>
+            <div className="dg-label">这个助手能回答什么</div>
+            <div className="mt-3 border-t" style={{ borderColor: 'var(--dg-line-2)' }}>
+              {[
+                ['检测口径', '判定三态、置信度、通道分数分别是什么意思'],
+                ['模态边界', '图像 / 视频 / 音频 / 文本 / 深度伪造各自能做到哪一步'],
+                ['材料处理', '本地化部署与“材料不出域”的具体含义'],
+                ['防骗常识', 'AI 换脸、语音克隆、伪造票据的常见破绽'],
+              ].map(([k, v]) => (
+                <div key={k} className="border-b py-3" style={{ borderColor: 'var(--dg-line)' }}>
+                  <div className="text-[13px] font-medium">{k}</div>
+                  <p className="dg-small mt-1">{v}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="dg-label mt-8">可以这样问</div>
+            <div className="mt-3 flex flex-col gap-2">
+              {QUICK.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => handleQuickQuestion(q)}
+                  className="border px-3 py-2 text-left text-[12.5px] transition-colors"
+                  style={{ borderColor: 'var(--dg-line)', borderRadius: 2, color: 'var(--dg-ink-2)' }}
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-8">
+              <Honesty>
+                对话由大模型生成，可能出错或不完整；涉及真假判定一律以检测接口返回的结论与证据为准。
+                阈值未完成生产标定（calibrated = false），回复中的精度表述不构成承诺。
+              </Honesty>
+            </div>
+
+            <div className="mt-6 border-t pt-4" style={{ borderColor: 'var(--dg-line)' }}>
+              <p className="dg-small">
+                聊天记录保存在本浏览器 localStorage（键名 smart_consult_messages），点“清空记录”会同时删除本地缓存；
+                对话内容会发送到大模型服务处理。
+              </p>
+            </div>
+          </aside>
+        </div>
+      </Section>
+    </PublicShell>
+  );
+}

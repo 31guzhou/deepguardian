@@ -1,9 +1,7 @@
-
-
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import styles from './styles.module.css';
 import { login, setToken, ApiError } from '../../services/api';
+import { Btn } from '../../design/ui';
 
 interface LoginFormData {
   username: string;
@@ -16,16 +14,39 @@ interface ValidationResult {
   message?: string;
 }
 
+function Mark() {
+  return (
+    <svg width="30" height="30" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <path d="M1.5 6.5V1.5h5M24.5 6.5V1.5h-5M1.5 19.5v5h5M24.5 19.5v5h-5" />
+      <circle cx="13" cy="13" r="5.6" />
+      <circle cx="13" cy="13" r="1.9" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+const FIELD = 'h-11 w-full bg-white px-3 text-[14px] outline-none transition-colors';
+
+const fieldStyle = (invalid: boolean): React.CSSProperties => ({
+  border: '1px solid ' + (invalid ? 'var(--dg-forged)' : 'var(--dg-line-2)'),
+  borderRadius: 'var(--dg-r-sm)',
+});
+
+const LOGIN_FACTS: Array<[string, string]> = [
+  ['检测记录', 'GET /v1/tasks 返回的任务、类型与状态'],
+  ['证据与报告', '六件套证据、报告号、sha256 与任务号'],
+  ['配额与用量', 'GET /v1/stats 的调用量、成功与失败'],
+];
+
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
-  
+
   // 表单状态
   const [formData, setFormData] = useState<LoginFormData>({
     username: '',
     password: '',
-    rememberMe: false
+    rememberMe: false,
   });
-  
+
   // UI状态
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -50,7 +71,7 @@ const LoginPage: React.FC = () => {
           setFormData(prev => ({
             ...prev,
             username: savedUsername,
-            rememberMe: true
+            rememberMe: true,
           }));
         }
       }
@@ -62,15 +83,14 @@ const LoginPage: React.FC = () => {
     if (!username.trim()) {
       return { valid: false, message: '请输入用户名、邮箱或手机号' };
     }
-    
+
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     const phoneRegex = /^1[3-9]\d{9}$/;
-    
+
     if (username.length >= 3 || emailRegex.test(username) || phoneRegex.test(username)) {
       return { valid: true };
-    } else {
-      return { valid: false, message: '请输入有效的用户名、邮箱或手机号' };
     }
+    return { valid: false, message: '请输入有效的用户名、邮箱或手机号' };
   };
 
   const validatePassword = (password: string): ValidationResult => {
@@ -99,9 +119,9 @@ const LoginPage: React.FC = () => {
   const handleInputChange = (field: keyof LoginFormData, value: string | boolean) => {
     setFormData(prev => ({
       ...prev,
-      [field]: value
+      [field]: value,
     }));
-    
+
     // 输入时清除错误信息
     if (field === 'username') {
       setUsernameError('');
@@ -116,18 +136,10 @@ const LoginPage: React.FC = () => {
   const handleInputBlur = (field: 'username' | 'password') => {
     if (field === 'username') {
       const validation = validateUsername(formData.username);
-      if (!validation.valid) {
-        setUsernameError(validation.message || '');
-      } else {
-        setUsernameError('');
-      }
+      setUsernameError(validation.valid ? '' : (validation.message || ''));
     } else if (field === 'password') {
       const validation = validatePassword(formData.password);
-      if (!validation.valid) {
-        setPasswordError(validation.message || '');
-      } else {
-        setPasswordError('');
-      }
+      setPasswordError(validation.valid ? '' : (validation.message || ''));
     }
   };
 
@@ -140,7 +152,6 @@ const LoginPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // 清除之前的消息
     hideLoginMessage();
 
     // 验证表单
@@ -182,7 +193,7 @@ const LoginPage: React.FC = () => {
         }
       }
 
-      showLoginMessage('登录成功，正在跳转...', true);
+      showLoginMessage('登录成功，正在跳转…', true);
       setTimeout(() => {
         navigate('/user-center');
       }, 800);
@@ -194,7 +205,7 @@ const LoginPage: React.FC = () => {
         } else if (error.code === 429) {
           showLoginMessage('尝试过于频繁，请稍后再试（429 rate_limited）', false);
         } else {
-          showLoginMessage(`登录失败：${error.message}（${error.code}）`, false);
+          showLoginMessage('登录失败：' + error.message + '（' + error.code + '）', false);
         }
       } else {
         showLoginMessage('登录失败：网络错误，请确认 VITE_API_BASE_URL 与网关状态', false);
@@ -202,12 +213,6 @@ const LoginPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  // 处理第三方登录
-  const handleSocialLogin = (platform: string) => {
-    console.log(`${platform}登录功能需要第三方SDK支持`);
-    showLoginMessage(`${platform}登录功能开发中...`);
   };
 
   // 处理键盘事件
@@ -218,171 +223,168 @@ const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className={styles.pageWrapper}>
-      {/* 登录容器 */}
-      <div className="w-full max-w-md animate-fade-in">
-        {/* Logo和标题区域 */}
-        <div className="text-center mb-8 animate-slide-up">
-          <div className="flex items-center justify-center space-x-3 mb-4">
-            <div className="w-12 h-12 bg-gradient-to-br from-primary to-secondary rounded-xl flex items-center justify-center">
-              <i className="fas fa-shield-alt text-white text-xl"></i>
-            </div>
-            <span className="text-2xl font-bold text-text-primary">DeepGuardian</span>
-          </div>
-          <h1 className="text-2xl font-bold text-text-primary mb-2">欢迎登录</h1>
-          <p className="text-text-secondary">智能媒体真伪检测平台</p>
-        </div>
+    <div className="min-h-screen" style={{ background: 'var(--dg-paper)' }}>
+      <div className="mx-auto grid min-h-screen w-full max-w-[1180px] px-10 lg:grid-cols-[minmax(0,1fr)_380px]">
+        {/* 左：品牌 + 一句话价值 */}
+        <section
+          className="flex flex-col justify-between border-b py-12 lg:border-b-0 lg:border-r lg:py-16 lg:pr-16"
+          style={{ borderColor: 'var(--dg-line)' }}
+        >
+          <div>
+            <Link to="/home" className="inline-flex items-center gap-3" style={{ color: 'var(--dg-ink)' }}>
+              <Mark />
+              <span className="leading-none">
+                <span className="block text-[16px] font-semibold tracking-[-0.02em]">DeepGuardian</span>
+                <span className="dg-num mt-1.5 block text-[10.5px] tracking-[0.06em]" style={{ color: 'var(--dg-ink-3)' }}>
+                  数字材料鉴伪引擎
+                </span>
+              </span>
+            </Link>
 
-        {/* 登录表单 */}
-        <div className={`bg-white rounded-2xl shadow-card p-8 ${styles.slideUpDelay1}`}>
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* 用户名/邮箱/手机号输入框 */}
-            <div className="space-y-2">
-              <label htmlFor="username" className="block text-sm font-medium text-text-primary">
-                用户名/邮箱/手机号
-              </label>
-              <div className="relative">
-                <input 
-                  type="text" 
-                  id="username" 
-                  name="username" 
-                  value={formData.username}
-                  onChange={(e) => handleInputChange('username', e.target.value)}
-                  onBlur={() => handleInputBlur('username')}
-                  onKeyDown={handleKeyDown}
-                  className={`w-full px-4 py-3 border border-border-light rounded-xl ${styles.formInputFocus} transition-all`}
-                  placeholder="请输入用户名、邮箱或手机号"
-                  required
-                />
-                <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-text-secondary">
-                  <i className="fas fa-user"></i>
-                </div>
-              </div>
-              {usernameError && (
-                <div className={styles.errorMessage}>{usernameError}</div>
-              )}
-            </div>
+            <h1 className="dg-h2 mt-12 max-w-[420px]">登录，接着看上次那份材料</h1>
+            <p className="dg-body mt-5 max-w-[400px]">
+              检出记录、证据图、报告编号与哈希都在账号下；一份材料从提交到结论，路径可回放。
+            </p>
 
-            {/* 密码输入框 */}
-            <div className="space-y-2">
-              <label htmlFor="password" className="block text-sm font-medium text-text-primary">
-                密码
-              </label>
-              <div className="relative">
-                <input 
-                  type={isPasswordVisible ? 'text' : 'password'}
-                  id="password" 
-                  name="password" 
-                  value={formData.password}
-                  onChange={(e) => handleInputChange('password', e.target.value)}
-                  onBlur={() => handleInputBlur('password')}
-                  onKeyDown={handleKeyDown}
-                  className={`w-full px-4 py-3 pr-12 border border-border-light rounded-xl ${styles.formInputFocus} transition-all`}
-                  placeholder="请输入密码"
-                  required
-                />
-                <button 
-                  type="button" 
-                  onClick={togglePasswordVisibility}
-                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-text-secondary hover:text-primary transition-colors"
+            <dl className="mt-10 max-w-[440px]">
+              {LOGIN_FACTS.map(([key, text]) => (
+                <div
+                  key={key}
+                  className="grid grid-cols-[96px_minmax(0,1fr)] gap-4 border-t py-3"
+                  style={{ borderColor: 'var(--dg-line)' }}
                 >
-                  <i className={`fas ${isPasswordVisible ? 'fa-eye-slash' : 'fa-eye'}`}></i>
-                </button>
+                  <dt className="dg-label pt-[2px]">{key}</dt>
+                  <dd className="text-[13px] leading-relaxed" style={{ color: 'var(--dg-ink-2)' }}>{text}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          <p className="dg-num mt-10 text-[10.5px]" style={{ color: 'var(--dg-ink-3)' }}>
+            本地化部署 · 材料不出域 · 阈值未完成生产标定
+          </p>
+        </section>
+
+        {/* 右：380px 表单卡 */}
+        <section className="flex flex-col justify-center py-12 lg:py-16 lg:pl-16">
+          <div className="w-full max-w-[380px]">
+            <div className="dg-card p-7">
+              <div className="dg-label">登录 · SIGN IN</div>
+              <h2 className="dg-h3 mt-2">登录取证工作台</h2>
+              <p className="dg-small mt-1.5">使用平台账号登录；登录后回到检测记录。</p>
+
+              <form onSubmit={handleSubmit} className="mt-6">
+                {/* 用户名/邮箱/手机号 */}
+                <div className="mb-4">
+                  <div className="mb-1.5 flex items-baseline justify-between">
+                    <label htmlFor="username" className="text-[12.5px] font-medium">用户名 / 邮箱 / 手机号</label>
+                    <span className="dg-label">≥ 3 字符</span>
+                  </div>
+                  <input
+                    type="text"
+                    id="username"
+                    name="username"
+                    value={formData.username}
+                    onChange={(e) => handleInputChange('username', e.target.value)}
+                    onBlur={() => handleInputBlur('username')}
+                    onKeyDown={handleKeyDown}
+                    className={FIELD}
+                    style={fieldStyle(Boolean(usernameError))}
+                    placeholder="用户名、邮箱或手机号"
+                    autoComplete="username"
+                    required
+                  />
+                  {usernameError ? (
+                    <p className="mt-1.5 text-[12px]" style={{ color: 'var(--dg-forged)' }}>{usernameError}</p>
+                  ) : null}
+                </div>
+
+                {/* 密码 */}
+                <div className="mb-1">
+                  <div className="mb-1.5 flex items-baseline justify-between">
+                    <label htmlFor="password" className="text-[12.5px] font-medium">口令</label>
+                    <span className="dg-label">≥ 6 位</span>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type={isPasswordVisible ? 'text' : 'password'}
+                      id="password"
+                      name="password"
+                      value={formData.password}
+                      onChange={(e) => handleInputChange('password', e.target.value)}
+                      onBlur={() => handleInputBlur('password')}
+                      onKeyDown={handleKeyDown}
+                      className={FIELD + ' pr-14'}
+                      style={fieldStyle(Boolean(passwordError))}
+                      placeholder="请输入密码"
+                      autoComplete="current-password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={togglePasswordVisibility}
+                      className="absolute right-0 top-0 h-11 px-3 text-[12px]"
+                      style={{ color: 'var(--dg-ink-3)' }}
+                    >
+                      {isPasswordVisible ? '隐藏' : '显示'}
+                    </button>
+                  </div>
+                  {passwordError ? (
+                    <p className="mt-1.5 text-[12px]" style={{ color: 'var(--dg-forged)' }}>{passwordError}</p>
+                  ) : null}
+                </div>
+
+                {/* 记住账号 / 忘记密码 */}
+                <div className="mt-4 flex items-center justify-between">
+                  <label className="flex cursor-pointer items-center gap-2 text-[12.5px]" style={{ color: 'var(--dg-ink-2)' }}>
+                    <input
+                      type="checkbox"
+                      checked={formData.rememberMe}
+                      onChange={(e) => handleInputChange('rememberMe', e.target.checked)}
+                      className="h-3.5 w-3.5"
+                      style={{ accentColor: 'var(--dg-ink)' }}
+                    />
+                    记住账号
+                  </label>
+                  <Link
+                    to="/forgot-password"
+                    className="text-[12.5px] underline decoration-1 underline-offset-4"
+                    style={{ color: 'var(--dg-ink)' }}
+                  >
+                    忘记密码
+                  </Link>
+                </div>
+
+                <Btn type="submit" disabled={isLoading} className="mt-6 w-full disabled:opacity-60">
+                  {isLoading ? '登录中…' : '登录'}
+                </Btn>
+
+                {loginMessage ? (
+                  <div
+                    className="mt-4 border-l-2 pl-3"
+                    style={{ borderColor: isLoginMessageSuccess ? 'var(--dg-clear)' : 'var(--dg-forged)' }}
+                  >
+                    <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--dg-ink-2)' }}>{loginMessage}</p>
+                  </div>
+                ) : null}
+              </form>
+
+              <div className="mt-6 flex items-center justify-between border-t pt-4" style={{ borderColor: 'var(--dg-line)' }}>
+                <span className="dg-small">还没有账号</span>
+                <Link to="/register" className="text-[13px] font-medium underline decoration-1 underline-offset-4">
+                  注册账号 →
+                </Link>
               </div>
-              {passwordError && (
-                <div className={styles.errorMessage}>{passwordError}</div>
-              )}
             </div>
 
-            {/* 记住密码和忘记密码 */}
-            <div className="flex items-center justify-between">
-              <label className="flex items-center space-x-2 cursor-pointer">
-                <input 
-                  type="checkbox" 
-                  checked={formData.rememberMe}
-                  onChange={(e) => handleInputChange('rememberMe', e.target.checked)}
-                  className="w-4 h-4 text-primary border-border-light rounded focus:ring-primary"
-                />
-                <span className="text-sm text-text-secondary">记住密码</span>
-              </label>
-              <Link to="/forgot-password" className={`text-sm text-primary ${styles.linkHover}`}>
-                忘记密码？
-              </Link>
-            </div>
-
-            {/* 登录按钮 */}
-            <button 
-              type="submit" 
-              disabled={isLoading}
-              className={`w-full ${styles.btnPrimary} text-white py-3 px-4 rounded-xl font-semibold text-lg shadow-lg`}
-            >
-              <span>{isLoading ? '登录中...' : '登录'}</span>
-              {isLoading && (
-                <i className="fas fa-spinner fa-spin ml-2"></i>
-              )}
-            </button>
-
-            {/* 登录状态提示 */}
-            {loginMessage && (
-              <div className={`text-center ${isLoginMessageSuccess ? styles.successMessage : styles.errorMessage}`}>
-                {loginMessage}
-              </div>
-            )}
-          </form>
-
-          {/* 注册链接 */}
-          <div className="mt-6 text-center">
-            <p className="text-text-secondary">
-              还没有账号？
-              <Link to="/register" className={`text-primary font-medium ${styles.linkHover}`}>
-                立即注册
-              </Link>
+            <p className="dg-num mt-4 text-[10.5px]" style={{ color: 'var(--dg-ink-3)' }}>
+              POST /v1/auth/login · token → sessionStorage · dg_token
             </p>
           </div>
-
-          {/* 第三方登录 */}
-          <div className="mt-8">
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-border-light"></div>
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="px-4 bg-white text-text-secondary">或使用以下方式登录</span>
-              </div>
-            </div>
-            <div className="mt-6 flex justify-center space-x-4">
-              <button 
-                onClick={() => handleSocialLogin('微信')}
-                className="w-10 h-10 bg-success rounded-lg flex items-center justify-center text-white hover:bg-green-600 transition-colors"
-              >
-                <i className="fab fa-weixin"></i>
-              </button>
-              <button 
-                onClick={() => handleSocialLogin('QQ')}
-                className="w-10 h-10 bg-info rounded-lg flex items-center justify-center text-white hover:bg-blue-600 transition-colors"
-              >
-                <i className="fab fa-qq"></i>
-              </button>
-              <button 
-                onClick={() => handleSocialLogin('微博')}
-                className="w-10 h-10 bg-danger rounded-lg flex items-center justify-center text-white hover:bg-red-600 transition-colors"
-              >
-                <i className="fab fa-weibo"></i>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* 页脚 */}
-        <div className={`text-center mt-8 ${styles.slideUpDelay2}`}>
-          <p className="text-sm text-text-secondary">
-            © 2024 DeepGuardian. 保留所有权利。
-          </p>
-        </div>
+        </section>
       </div>
     </div>
   );
 };
 
 export default LoginPage;
-
