@@ -36,7 +36,7 @@
 | T18 | 消融矩阵实跑（12 构件 × 3 条件） | 已完成 | `bench/results/ablation_realA.csv`、`bench/RESULTS.md` | 见 RESULTS 的复跑命令 | 结论：K2/K6/N源 稳定正贡献；K5/Q 在 clean 下为负；multi_region 无样本 |
 | T19 | 断点可恢复机制（仓库级） | 已完成 | `AGENTS.md`、`docs/CRAF_PROGRESS.md`、`var/ckpt/` | 人工约定 | 后续 agent 必须先读台账再动手 |
 | T17 | 性能预算实测（1080p/4K，UFE ≤8s） | 已完成 | `var/perf_budget.py`（开发期脚本） | `python var/perf_budget.py`：1080p 1.26s / 4K 2.85s（unified，deep 关） | 4K 上 K6 占 1.33s，可后续降采样估计 Q |
-| T16 | 全量回归 + 提交 | 进行中 | — | `python -m unittest discover -s inference/tests -t .`（325 OK, skip 4）、`-s bench/tests`（20 OK, skip 3） | 每次提交前跑这三条 + audit + check_docs |
+| T16 | 全量回归 + 提交 | 已完成 | 提交 `30ba4da`（realB/GPU/e2e）、`588e2d4`（敏感性） | `python -m unittest discover -s inference/tests -t .`（325 OK, skip 4）、`-s bench/tests`（22 OK, skip 3）、audit PASS、check_docs PASS | 后续改动继续跑四道门禁 |
 | T20 | 评测集扩展（multi_region / removal / 三次压缩） | 已完成 | `bench/gen_eval_set.py`、`bench/ablation.py`（新增 removal 条件）、`var/evalset/realB` | `python -m bench.gen_eval_set --out var/evalset --set realB --bases <4 张大图> --max-side 1200` → 104 张；条件样本数 clean 36 / strong_compress 28 / multi_region 24 / removal 24 | 3 种移除补全（inpaint/clone/diffuse）+ 2~3 区域 + 3 次压缩 |
 | T21 | 真 GPU 三源端到端（首次） | 已完成 | `bench/RESULTS.md`「真 GPU 三源端到端（首次）」、`var/gpu3/` | `python var/gpu3/run_gpu3.py`（真实 torch/cuda） | 5/5 图 deep.status=ok、sources=dense,sparse,block；VRAM 增量 274.3MB、deep_ms 均值 74.7ms；`dense.enabled=false` 仍会命中 K5-OFF（R7 被覆盖） |
 | T22 | HTTP 端口级 smoke（craf 字段 + legacy 契约） | 已完成 | `scripts/http_e2e.py`（27→35 项）、`var/http_probe_craf.json`、`var/ckpt/http-smoke.md` | 起 8081（真实 torch/cv2）+8080 后 `python scripts/http_e2e.py` → **35/35 PASS** | 真实图经网关：craf_mode=unified、sources=dense,sparse,block、scores dense .418/sparse .801/block .380、**evidence_graph 未被裁剪（10 nodes/7 edges）**、六件套与 trad_ms 完好 → B6 只剩前端视图 |
@@ -44,7 +44,8 @@
 
 ## 3. 最近验证基线（改动后必须重新跑并更新本行）
 
-> 2026-11-29 收口：inference 325 OK / bench 22 OK / audit PASS / check_docs PASS（bench 20→22：新增多区域/移除生成用例与敏感性脚本用例）。
+> 2026-11-29 收口（提交 `588e2d4`）：inference 325 OK / bench 22 OK / audit PASS / check_docs PASS
+> （bench 20→22：新增多区域/移除生成用例与敏感性脚本用例）。评测集 realB 104 张、消融 480 行、敏感性 12 轴点。
 
 
 | 门禁 | 命令 | 期望 |
