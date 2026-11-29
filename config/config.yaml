@@ -370,3 +370,14 @@ generated:                   # AIGC/整幅生成判据族（全部自定；见 d
     recon_error:             # G5：重建误差类（M3，需权重与 GPU）
       enabled: false
       fuse_weight: null
+
+av:                          # L4 跨模态一致性（唇音同步/时序，全部自定）
+  enabled: true
+  backend: lite              # lite | model（model 权重缺失时自动降级 lite 并注明）
+  ffmpeg: ""                 # 空 = 查 PATH，再查 D:\work\bin\ffmpeg\bin\ffmpeg.exe
+  lite:
+    fps: 12                  # 自定：抽帧率（1fps 不足以做唇音同步）
+    max_frames: 96           # 自定：约 8 秒
+    max_lag_frames: 4        # 自定：±4 帧的对齐搜索
+  model:
+    weights: ""              # torch 后端权重（scripts/train_av_sync.py 产出，M3）

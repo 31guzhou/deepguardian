@@ -1,4 +1,4 @@
-# 多模态基线智能体（video / audio / text / deepfake）
+﻿# 多模态基线智能体（video / audio / text / deepfake）
 
 > 2026-11-29 起 A 线四模态不再是 501：各自有一个**可复现的基线智能体**。
 > 全部阈值未标定（每个响应 `metrics.calibrated=false`），输出是**证据强度**，不是准确率结论。
@@ -74,3 +74,22 @@ evidence{images:{},boxes,timings} / rationale / filename / file_sha256 / file_by
   2026-11-29（Phase F）已跑通 tsc/vite build，dist 由网关同源托管；**浏览器点击验证仍未做**，覆盖回原仓库后需重跑构建（web/README.md 第 8 节）。
 - 未接 MinIO 两桶：上传件仍写 `app.upload_dir`，证据仍写 `app.evidence_dir`；
   `store/objects.py` 只有单元测试，未进 pipeline（无 MinIO 服务可验证）。
+
+## 6. L4 跨模态一致性（唇音同步 / 时序）
+
+入口 `inference/agents/av_sync.py`，两条后端以 `av.backend` 切换。
+
+| 后端 | 状态 | 做法 | 依赖 |
+|---|---|---|---|
+| `lite` | **已实现** | 口部 ROI（肤色人脸框下 1/3）平均亮度序列 × 音频短时能量包络做归一化互相关（±4 帧对齐搜索）；低相关 = 可疑。辅助证据：静音段占比（无人声时向 0 收缩） | 无模型、无新依赖；视频解码需 cv2，音轨抽取需 ffmpeg |
+| `model` | **未实现（planned）** | torch 后端，权重来自 `av.model.weights`；计划用 `D:\data` 的真实视频自监督训练（`scripts/train_av_sync.py`，M3）。权重缺失时自动降级 lite 并在 notes 注明 | torch + 权重 |
+
+**为什么口部信号用"平均亮度"而不是帧差**：帧差能量与音频振幅相位差 90°，互相关会系统性变差；
+开口度（ROI 平均亮度）与语音能量同相，才对齐得上。帧差另存 `metrics.motion` 作辅助。
+
+**已知边界（不得当作已实现）**：
+
+- 无音轨 / 无人脸 / 几乎无人声 → `undetermined`，不给倾向结论；
+- 音乐、旁白、多人对话会让"低相关"产生假阳性 → `report_only`，未进仲裁；
+- 阈值与 `av.lite.*` 全部自定，未标定；
+- `model` 后端与 SyncNet 类权重尚未落地，对外只能写"lite 基线"。
