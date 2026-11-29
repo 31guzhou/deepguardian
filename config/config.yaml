@@ -367,9 +367,12 @@ generated:                   # AIGC/整幅生成判据族（全部自定；见 d
       tile: 32               # 自定：瓦片边长
       top_q: 0.90            # 自定：取该分位的瓦片离群度作判据分
       z_k: 2.5               # 自定：稳健离群度达到该值即判 1.0
-    recon_error:             # G5：重建误差类（M3，需权重与 GPU）
-      enabled: false
+    recon_error:             # G5：重建误差（M3；代理版可跑，真 AE/DIRE 需权重）
+      enabled: true
       fuse_weight: null
+      jpeg_q: 30             # 自定：代理版的往返压缩质量
+      psnr_lo: 24.0          # 自定：PSNR 达到 lo 映射为 0
+      psnr_hi: 34.0          # 自定：PSNR 达到 hi 映射为 1
 
 av:                          # L4 跨模态一致性（唇音同步/时序，全部自定）
   enabled: true
