@@ -44,21 +44,25 @@
 
 ## 3. 最近验证基线（改动后必须重新跑并更新本行）
 
+> 2026-12-01 收口复核：inference **409** OK（skipped=5）/ bench **25** OK（skipped=3）/ audit PASS；
+> check_docs 在 README、ACCEPTANCE、API.md 同步计数与 `/v1/detect/aigc` 后 PASS（本轮只改文档）。
 > 2026-11-29 收口（提交 `588e2d4`）：inference 325 OK / bench 22 OK / audit PASS / check_docs PASS
 > （bench 20→22：新增多区域/移除生成用例与敏感性脚本用例）。评测集 realB 104 张、消融 480 行、敏感性 12 轴点。
 
 
 | 门禁 | 命令 | 期望 |
 |---|---|---|
-| inference 单测 | `python -m unittest discover -s inference/tests -t .` | 325 tests OK（skipped=4） |
-| bench 单测 | `python -m unittest discover -s bench/tests -t .` | 22 tests OK（skipped=3） |
+| inference 单测 | `python -m unittest discover -s inference/tests -t .` | 409 tests OK（skipped=5） |
+| bench 单测 | `python -m unittest discover -s bench/tests -t .` | 25 tests OK（skipped=3） |
 | 能力审计 | `python scripts/audit_capabilities.py` | exit 0，PASS |
 | 文档漂移 | `set DG_NODE=<bundled node> & python scripts/check_docs.py` | exit 0，PASS（无 DG_NODE 会 FileNotFoundError，属环境问题） |
 | CRAF 4 图 | `python bench/eval_craf_kernels.py` | K1 0.089/0.195/0.023/0.000；all4 0.089/0.195/0.220/0.010 |
 
 ## 4. 已知缺陷 / 风险（复核时优先看）
 
-- **B6** 前端证据图谱视图未做：`evidence_graph`（nodes/edges）已在 API 产出，前端仍只显示六件套+框；加一个图谱视图属后续（不改上传与结果主流程）。
+- **B6（已闭环，2026-12-01 复核）** 前端证据图谱视图：报告页已消费 `craf.evidence_graph`
+  （`web/src/pages/p-report_detail/index.tsx` 取 `report.craf.evidence_graph` 并渲染 `<EvidenceGraph>`），
+  legacy 两源报告无图时有空态文案。复核发现的其他前端缺陷见 `README.md §11`。
 
 - **B1** K5 适用边界：复制位移 < `dense.post.min_dist`(50px) 或块数过少时不报（论文阈值决定，非 bug）；工作图只缩不放。
 - **B2** K3 密集点性能：4800 点约 3.2s，超 2s 预算（未做加速路径）。

@@ -37,6 +37,7 @@
 | POST | /v1/detect/audio | 同上 | 已实现（基线） | 仅 WAV PCM；重复段/拼接启发式；未标定；已落库 |
 | POST | /v1/detect/text | 同上 | 已实现（基线） | 重复段检测（复制粘贴型）；>10000 字符先 400；未标定；已落库 |
 | POST | /v1/detect/deepfake | 同上 | 已实现（基线） | 肤色人脸候选 + 经典取证；无 deepfake 模型；未标定；已落库 |
+| POST | /v1/detect/aigc | 同上 | 已实现（实验，只产证据） | AIGC 判据族证据端点（M3）：不跑仲裁/不建任务/不存证，只回判据证据；未标定判据 report_only，低分不等于真实 |
 | GET | /v1/task/{task_id} | 同上 | 已实现 | 状态/耗时/metrics/evidence/report_id |
 | GET | /v1/tasks | 同上 | 已实现 | 司法页任务列表（submitTime/completeTime 字段） |
 | GET | /v1/report/{report_id}?format=json|html|pdf | 同上 | JSON/HTML 已实现，PDF 501 | 报告 + 存证链 |
