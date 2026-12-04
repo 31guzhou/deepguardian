@@ -1,0 +1,103 @@
+# DG 后端 v2 · 可验证取证内核（设计 + 实施状态）
+
+- 版本：v2.0-P0（2026-12-05）
+- 状态：P0 已落地；P1（Merkle/复验器）以下为设计，未实施
+- 代码基线：分支 `feat/lead-fix-p0`，从 `0b99ffd` 切出
+- 依据：RQ / Trillian / immudb / OpenCTI 的源码级核验（`var/research/source-analysis/`）
+
+## 1. 设计公理
+
+1. 不信任服务端：复验只需要证据包 + 公钥 + 复验器。
+2. 过程也是证据：方法版本、参数、输入摘要、环境摘要可重放。
+3. 拒答是合法结论：证据不足输出 `INCONCLUSIVE + 原因码`。
+
+## 2. 目标架构：四平面 + 五进程 + 三条链
+
+```text
+体验平面   Web / 报告 / 证据图 / dg-verify CLI
+取证平面   api（鉴权/校验/入队/写库+outbox）      ← 不跑检测
+分析平面   worker（CRAF 引擎 / 多通道 / 仲裁）
+证明平面   sequencer（批量 Merkle + 签名检查点）   ← P1
+数据平面   MySQL（元数据/状态/日志） MinIO（WORM） Redis（队列/租约）
+治理平面   身份/租户/配额/审计/KMS
+```
+
+三条链：保管链（exhibit→artifact→custody）、判定链（run→finding→rationale）、证明链（leaf→node→checkpoint）。
+
+## 3. 数据模型（P0 已实现，迁移 V3）
+
+| 表 | 作用 | 关键字段 |
+|---|---|---|
+| `tenant` / `api_key` | 租户与密钥 | 密钥只存 sha256 |
+| `task` | 任务/租约 | `status`（pending/running/done/failed/**dead**）、`lease_until`、`attempts`、`max_attempts`、`idempotency_key` |
+| `report` | 报告 | `report_sha256`、`chain_json`（P1 升级为 prev_hash 链） |
+| `evidence_file` | 证据文件索引 | `sha256`、`kind` |
+| `objection` | 异议闭环 | `status`、`reply` |
+| `audit_log` | 访问审计 | `request_id`、`ms` |
+| `outbox` | 事务性事件 | `topic`、`payload`、`published_at` |
+| `idempotency_keys` | 幂等响应 | `(tenant_id, idem_key)` 唯一 |
+
+迁移：`inference/store/migrations/V3__p0_queue_outbox_idem.sql`；新库由 `schema.sql` 一次建成。
+`schema_migrations` 记账 + checksum 校验由 `scripts/migrate_db.py` 维护。
+
+## 4. 队列内核（P0 已实现）
+
+```text
+dg:q:task      list   待处理（LPUSH / BRPOP）
+dg:wip         zset   score = 租约到期时间戳（运行中）
+dg:q:dead      list   死信（task_id/reason/at/attempts）
+```
+
+- 出队即登记租约；执行期间每 20s 心跳续租（DB `lease_until` + Redis `wip` 同步）。
+- `_drain` 内看门狗 `reclaim_due()` 回收过期租约；任务按 `attempts/max_attempts` 回队或进 dead。
+- 语义来源：RQ `StartedJobRegistry.cleanup()`（源码核验）。
+
+## 5. 事务与幂等（P0 已实现）
+
+- `repo.transaction()`：MySQL 单连接、异常整体回滚；MemoryRepo 用快照回滚（测试/联调）。
+- `_persist_result` / `_persist_multimodal`：报告 + 证据文件 + 任务状态 + `run.finished` outbox **一次提交**。
+- `Idempotency-Key` 请求头：`/v1/detect/image` 先查 `idempotency_keys`，命中直接返回首次响应；成功后写入。
+
+## 6. 证据链与复验（P1 设计）
+
+- 日志表：`log_tree / log_subtree / log_leaf / log_head`（照 Trillian MySQL 7 表简化）。
+- 批量建树：每 64 leaf 或 2s 出一次 `TreeHead(TreeSize, RootHash, RootSignature)`；Ed25519 签名。
+- `dg-verify bundle/ --pubkey`：12 项校验（结构/规范化/摘要/叶子/路径/根/签名/序号单调/run manifest/判定链/等级自洽/时间戳）。
+- 输出三态：`VERIFIED / VERIFIED_WITH_WARNINGS / FAILED`。
+
+## 7. API 面
+
+| 资源 | 状态 |
+|---|---|
+| `POST /v1/detect/image`（幂等） | 已实现 |
+| `POST /v1/detect/{batch,video,audio,text,deepfake}` | 已实现 |
+| `GET /v1/task/{id}` / `GET /v1/tasks` / `GET /v1/report/{id}` | 已实现 |
+| `GET /v1/agent/capabilities` / objections / stats / logs / keys | 已实现 |
+| `POST /v1/bundles/{id}/verify`（离线复验） | P1 |
+
+约定：`Idempotency-Key`、`X-Request-Id`、`X-DG-Ms`、15 个错误码。
+
+## 8. 可观测与门禁
+
+- 指标沿用 `observe/metrics`（RED + 队列长度 + 后端可用性）。
+- P1 增：`dg_chain_append_latency`、`dg_checkpoint_age`、`dg_proof_verify_total{result}`、`dg_dead_letter_depth`。
+- 每次合并门禁：compileall 0；`unittest discover -s inference/tests` 全绿；`scripts/audit_capabilities.py`；`scripts/check_docs.py`。
+- 混沌验证（P1）：`kill -9` worker、Redis 只读、MySQL 断连、检查点回滚 → 不丢证据、不重复入链。
+
+## 9. 迭代路线
+
+| 阶段 | 内容 | 状态 |
+|---|---|---|
+| P0 | 事务/outbox/幂等 + 租约队列 + worker 看门狗 | **已完成** |
+| P1 | prev_hash → Merkle 日志 → 签名检查点 → `dg-verify` | 未开始 |
+| P2 | 读模型投影 + DB 角色 + schema_migrations 治理 | 未开始 |
+| P3 | 报告/复验页 + 比赛 Demo + 开源包装 | 未开始 |
+
+## 10. 明确不做
+
+不拆微服务、不引 Kafka/RabbitMQ/NATS、不换 MySQL、不引 Temporal/RQ 依赖（只抄语义）、不做 2PC、不做"区块链存证"叙事。
+
+## 11. 可信度
+
+- 本文件描述的 P0 行为可由代码路径直接验证：`repo.transaction()`、`redis_store` wip/dead、`worker` 心跳/看门狗、`v1.detect_image` 幂等。
+- 未实施部分不得对外表述为"已具备"。

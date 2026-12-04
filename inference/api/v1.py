@@ -41,6 +41,11 @@ def _read_upload(name: str = "file") -> tuple:
 @v1_bp.route("/detect/image", methods=["POST"])
 def detect_image():
     ctx = deps.authenticate()
+    idem = (request.headers.get("Idempotency-Key") or "").strip()
+    if idem:
+        row = deps.repo().idem_get(ctx.tenant_id, idem)
+        if row is not None:
+            return jsonify(row.get("response_json") or {}), 200
     upload = request.files.get("file") or (request.files.getlist("files")[0] if request.files.getlist("files") else None)
     if upload is None or not upload.filename:
         raise DGError("invalid_request", "未上传文件（字段 file）")
@@ -63,7 +68,10 @@ def detect_image():
         deps.request_id(),
     )
     deps.audit(200)
-    return _json_ok(data)
+    body = ok(data, request_id=deps.request_id(), message="ok")
+    if idem:
+        deps.repo().idem_put(ctx.tenant_id, idem, body)
+    return jsonify(body), 200
 
 
 @v1_bp.route("/detect/aigc", methods=["POST"])

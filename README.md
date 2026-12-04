@@ -7,7 +7,7 @@ CRAF 统一取证引擎（稀疏 K1–K4 / 稠密 K5 / 块级 K6+条件项 Q / �
 REST 与内网接口、Express 网关（含零依赖等价实现）、MySQL/Redis/S3 兼容对象存储（本机已实跑）、报告哈希存证链、内容溯源证据（来源线索+感知哈希）、异议处置闭环，
 以及接真后的前端页面。可本机验证的链路均已跑通；未标定项与未验证项见第 7、9 节。
 
-> **2026-12-05 复核**：单测计数已按实跑更新（468 + 25）；复核发现的**代码缺陷与文档漂移**逐条登记在第 11 节，
+> **2026-12-05 复核**：单测计数已按实跑更新（478 + 25）；复核发现的**代码缺陷与文档漂移**逐条登记在第 11 节，
 > 本轮**只改文档、未改代码**，登记项在修复前不得对外宣称为正常。
 
 > **仓库定位（重要）**
@@ -137,7 +137,7 @@ node gateway/src/index.js
 
 ```bash
 python -m compileall -q inference scripts bench
-python -m unittest discover -s inference/tests -t .   # 468 tests, OK (skipped=5)
+python -m unittest discover -s inference/tests -t .   # 478 tests, OK (skipped=5)
 python -m unittest discover -s bench/tests -t .       # 25 tests, OK (skipped=3)
 python scripts/smoke.py                               # 40/40（Flask test client，stub 后端）
 python scripts/http_e2e.py                            # 35/35（需先起 8081/8080；含 CRAF 字段/evidence_graph/legacy 契约）
@@ -203,7 +203,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 
 | 项 | 结果 |
 |---|---|
-| unittest | 468 tests, OK (skipped=5) |
+| unittest | 478 tests, OK (skipped=5) |
 | bench unittest | 25 tests, OK (skipped=3) |
 | smoke | 40/40（stub 后端；六件套/仲裁/报告链/四模态落库） |
 | HTTP e2e（经网关） | 35/35（含 readyz/metrics、P0-0 旁路回归、音频落库链、50 文件批量、20 次 /upload、CRAF 三源/evidence_graph 与 legacy 契约） |

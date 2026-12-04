@@ -124,7 +124,7 @@ def _register_cors(app: Flask, cfg: Any) -> None:
             response.headers["Access-Control-Allow-Credentials"] = "true"
             response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
             response.headers["Access-Control-Allow-Headers"] = (
-                "Content-Type, X-Api-Key, Authorization, X-Request-Id"
+                "Content-Type, X-Api-Key, Authorization, X-Request-Id, Idempotency-Key"
             )
             response.headers["Access-Control-Expose-Headers"] = "X-DG-Ms, X-DG-Backend, X-DG-Degraded, X-Request-Id"
         return response
