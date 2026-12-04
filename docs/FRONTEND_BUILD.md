@@ -38,7 +38,7 @@ npm run budget      # 体积基线报告
 | 单 chunk gzip | **42.7 KB**（最大 `p-smart_consult`；20+ 路由 chunk） | ≤60 KB | 达标（W4a） |
 | CSS gzip | 28.4 KB | ≤40 KB | 达标 |
 | 最大页面行数 | **1026**（`p-free_detect`，按换行计） | ≤250 | 未达标（W4b；17/17 页已冻结，只许变小） |
-| 前端测试 | 1 用例（ErrorBoundary） | ≥60 | 33（W3c 后） |
+| 前端测试 | 1 用例（ErrorBoundary） | ≥60 | 36（W3c+W5 后） |
 | ESLint | 0 error / 0 warning | 0 | 达标 |
 | tsc strict | 0 error | 0 | 达标 |
 | verify_no_fake | 全 0 | 0 | 达标 |
@@ -192,7 +192,7 @@ eslint    → 0 error / 0 warning
 |---|---|---|
 | 行数门禁 | `web/scripts/check_page_size.mjs`、`npm run check:size`、`build_web.ps1` 第 4 步 | 上限 250 行；17 个存量页逐个冻结当前行数（只许变小，拆完删条目）；新增页面超限即失败 |
 
-实测：16/17 页仍超 250（最大 `p-free_detect` 1026）；`p-objection_handle` 已拆完（~160）。门禁只能"防恶化"，其余页面拆 `widgets/`+`features/` 尚未开始。
+实测：4/17 页仍超 250（free_detect 1026、judicial 873、api_manage 831、api_doc 653）；其余 13 页已 ≤250。
 
 ## 2E. W3c 异议页（已实施，同时完成一个 W4b 拆页）
 
@@ -205,6 +205,63 @@ eslint    → 0 error / 0 warning
 | 测试 | `src/entities/objection/queries.test.ts` | 2 条：列表解包；非法 status 在边界被拒 |
 
 页面行数：`p-objection_handle` 668 → **~160**（行数冻结条目已删除）。前端测试 33。
+
+## 2F. W5 质量门禁（部分已实施）
+
+| 项 | 文件 | 说明 |
+|---|---|---|
+| a11y 门禁（jsdom） | `src/test/a11y.ts` + `src/pages/p-objection_handle/objection_page.test.tsx` | `axe.run` 断言 critical=0；jsdom 无颜色计算，`color-contrast` 规则显式关闭（这是限制，不是通过） |
+| 页面集成测试 | 同上 | 3 条：列表→选中→详情、completed 无处置动作（I7）、无 critical a11y 违规 |
+| 测试清理 | `src/test/setup.ts` | vitest 未开 globals，手动 `cleanup()`，避免跨用例 DOM 叠加（本轮踩到并修复） |
+
+仍未做：Playwright 5 条真实浏览器 E2E（浏览器二进制未安装）；4 主页面 axe 全量（现只覆盖异议页）；LCP/INP 实测。
+
+## 2G. CI（已提交，未在本机验证运行）
+
+`.github/workflows/web.yml`：push/PR 跑 `npm ci → typecheck → lint → verify:contracts → test → check:size → build → budget(enforce) → verify_no_fake`。YAML 已用 PyYAML 解析通过；**本机无 CI runner，未观察过 GitHub Actions 实际运行**，不能宣称"CI 已绿"。
+
+## 2H. W4b 批次 1（4 页已拆，并行执行）
+
+| 页面 | 前 | 后 | 新 widget |
+|---|---|---|---|
+| `p-enterprise_consult` | 602 | **209** | `widgets/ent-consult/`（3 段 + types） |
+| `p-smart_consult` | 580 | **250** | `widgets/smart-consult/`（对话/侧栏/hero + 缓存/附件纯函数） |
+| `p-register` | 553 | **225** | `widgets/register/`（品牌区/表单/成功模态 + 校验纯函数） |
+| `p-forgot_password` | 476 | **243** | `widgets/forgot-password/`（品牌区/重置表单 + 表单类型） |
+
+验证：`tsc -b` / `eslint src --max-warnings 0` / `vitest 36 passed` / `check_page_size` PASS（12/17 仍超限）；构建与预算 PASS。视觉一致性是"逐字保留 JSX/类名/inline style"的静态保证，未做浏览器截图比对（记为风险）。
+
+## 2I. W4b 批次 2（4 页已拆，并行执行）
+
+| 页面 | 前 | 后 | 新 widget |
+|---|---|---|---|
+| `p-report_detail` | 450 | **167** | `widgets/report-{banner,evidence,metrics,graph,chain,provenance}/` |
+| `p-user_center` | 416 | **168** | `widgets/user-center/`（资料卡/配额卡/检测记录） |
+| `p-login` | 391 | **224** | `widgets/login/`（品牌区/表单 + 类型） |
+| `p-pricing` | 383 | **44** | `widgets/pricing/`（7 个 Section 组件） |
+
+`p-report_detail` 的 `activeEvidence` 状态下沉到 `report-evidence`；判定色仍由 `presentVerdict` + `toneToPill` 唯一决定。验证：tsc/eslint/vitest 36/check_page_size（8/17 仍超限）/build/budget 全绿。视觉等价性依据逐行搬运 + 旧构建产物比对（user_center），非像素级截图。
+
+## 2J. W6 起步（Radix 原语，部分）
+
+| 项 | 文件 | 说明 |
+|---|---|---|
+| Radix 依赖 | `package.json` | `@radix-ui/react-dialog`、`@radix-ui/react-tabs`（运行时 +30 包，预算仍 PASS） |
+| Dialog 原语 | `src/shared/ui/dialog.tsx` | 统一 Overlay/Content/Title/Description/Close；焦点陷阱、ESC、aria 由 Radix 负责 |
+| 首个替换 | `src/pages/p-objection_handle/index.tsx` | 受理成功模态改为 Radix Dialog；页面测试（含 a11y）通过 |
+
+未做：Tabs 替换（`p-free_detect` 仍是手写 tab）、token 语义化、组件文档页、字体子集化。
+
+## 2K. W4b 批次 3（4 页已拆，并行执行）
+
+| 页面 | 前 | 后 | 新 widget |
+|---|---|---|---|
+| `p-home` | 380 | **49** | `widgets/home/`（hero/capability/technology/evidence） |
+| `p-about_us` | 360 | **33** | `widgets/about-us/`（9 个分区组件） |
+| `p-tech_adv` | 342 | **55** | `widgets/tech-adv/`（7 个 section） |
+| `p-solution` | 334 | **57** | `widgets/solution/`（场景数据 + 7 个展示组件） |
+
+子代理给出的等价性证据：home/about 用旧生产 chunk 做规范化元素树/字符多重集比对（equal:true）；solution 做字符串字面量对照。仍非浏览器像素级截图。验证：tsc/eslint/36 tests/build/budget 全绿，页面行数 4/17 仍超限。
 
 ## 3. 已知技术债清单（W0 冻结）
 
@@ -224,7 +281,7 @@ cd web
 npm run typecheck        # tsc -b
 npm run lint             # eslint src --max-warnings 0（I1 边界 + I5 反模式）
 npm run verify:contracts # 契约生成物无漂移
-npm test                 # vitest run（33 用例）
+npm test                 # vitest run（36 用例）
 npm run build            # tsc -b && vite build
 npm run budget           # --enforce：entry≤180/chunk≤60/css≤40 KB gzip
 npm run check:size       # 页面行数：新增≤250，存量只许变小

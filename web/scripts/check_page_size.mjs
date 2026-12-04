@@ -14,18 +14,6 @@ const GRANDFATHER = {
   'p-judicial_detect/index.tsx': 873,
   'p-api_manage/index.tsx': 831,
   'p-api_doc/index.tsx': 653,
-  'p-enterprise_consult/index.tsx': 602,
-  'p-smart_consult/index.tsx': 580,
-  'p-register/index.tsx': 553,
-  'p-forgot_password/index.tsx': 476,
-  'p-report_detail/index.tsx': 450,
-  'p-user_center/index.tsx': 416,
-  'p-login/index.tsx': 391,
-  'p-pricing/index.tsx': 383,
-  'p-home/index.tsx': 380,
-  'p-about_us/index.tsx': 360,
-  'p-tech_adv/index.tsx': 342,
-  'p-solution/index.tsx': 334,
 };
 
 const count = (path) => readFileSync(path, 'utf8').split('\n').length;

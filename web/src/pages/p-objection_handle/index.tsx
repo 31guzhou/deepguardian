@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { DeskShell } from '../../components/AppShell';
 import { Btn } from '../../design/ui';
 import { ApiError } from '../../shared/api/http';
+import { Dialog, DialogClose, DialogContent, DialogDescription } from '../../shared/ui/dialog';
 import { objectionsQuery, useHandleObjection, useSubmitObjection } from '../../entities/objection/queries';
 import ObjectionList from '../../widgets/objection-list';
 import ObjectionDetail from '../../widgets/objection-detail';
@@ -96,21 +97,20 @@ export default function ObjectionHandlePage() {
         </div>
       </div>
 
-      {showSuccess ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(6,10,14,0.72)' }}>
-          <div className="w-full max-w-sm p-6" style={{ background: 'var(--dg-desk-2)', border: '1px solid var(--dg-desk-line)', borderRadius: 'var(--dg-r)' }}>
-            <div className="dg-label">受理 · ACCEPTED</div>
-            <h3 className="mt-1 text-[15px] font-semibold" style={{ color: 'var(--dg-desk-text)' }}>异议已登记</h3>
-            <p className="mt-2 text-[12px] leading-relaxed" style={{ color: 'var(--dg-desk-text-2)' }}>
-              网关已返回 objection_id，状态 status=pending；处置由 admin 在详情区提交，完成后状态与回复会同步到列表。
-            </p>
-            <p className="dg-num mt-3 truncate text-[11px]" style={{ color: 'var(--dg-desk-text)' }}>{submittedId}</p>
-            <div className="mt-5 flex justify-end">
-              <Btn variant="invert" size="sm" onClick={() => setShowSuccess(false)}>确定</Btn>
-            </div>
+      <Dialog open={showSuccess} onOpenChange={setShowSuccess}>
+        <DialogContent title="异议已登记">
+          <div className="dg-label mt-3">受理 · ACCEPTED</div>
+          <DialogDescription className="mt-2 text-[12px] leading-relaxed" style={{ color: 'var(--dg-desk-text-2)' }}>
+            网关已返回 objection_id，状态 status=pending；处置由 admin 在详情区提交，完成后状态与回复会同步到列表。
+          </DialogDescription>
+          <p className="dg-num mt-3 truncate text-[11px]" style={{ color: 'var(--dg-desk-text)' }}>{submittedId}</p>
+          <div className="mt-5 flex justify-end">
+            <DialogClose asChild>
+              <Btn variant="invert" size="sm">确定</Btn>
+            </DialogClose>
           </div>
-        </div>
-      ) : null}
+        </DialogContent>
+      </Dialog>
     </DeskShell>
   );
 }
