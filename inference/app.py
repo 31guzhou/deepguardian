@@ -148,6 +148,24 @@ def _refresh_gauges(cache: Any, repo: Any) -> None:
         METRICS.set_gauge("dg_queue_length", float(cache.queue_len()), queue="task")
     except Exception:  # noqa: BLE001 - 指标渲染不得因后端异常失败
         pass
+    # P2：死信深度 / 证据链规模 / 检查点新鲜度
+    try:
+        METRICS.set_gauge("dg_dead_letter_depth", float(cache.dead_len()))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from .store.repo import parse_iso
+
+        METRICS.set_gauge("dg_log_leaves", float(len(repo._all("log_leaf", {}, order=None))))
+        heads = repo._all("log_head", {}, order=None)
+        if heads:
+            latest = max(heads, key=lambda h: int(h.get("tree_size") or 0))
+            created = parse_iso(latest.get("created_at"))
+            if created is not None:
+                METRICS.set_gauge("dg_checkpoint_age_seconds",
+                                  max(0.0, time.time() - created.timestamp()))
+    except Exception:  # noqa: BLE001
+        pass
     for name, backend in (("dg_cache_up", cache), ("dg_store_up", repo)):
         try:
             ok = bool((backend.health() or {}).get("ok", True))

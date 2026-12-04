@@ -115,6 +115,9 @@ class Cache:
         body.update({"task_id": str(task_id), "reason": str(reason or ""), "at": int(time.time())})
         return self.client().lpush(self._k("q:dead"), json.dumps(body, ensure_ascii=False))
 
+    def dead_len(self):
+        return int(self.client().llen(self._k("q:dead")))
+
     def queue_len(self): return int(self.client().llen(self._k("q:task")))
 
     def set_json(self, key, obj, ttl=None):
@@ -254,6 +257,10 @@ class MemoryCache(Cache):
         with self._lock:
             self._dead.append(body)
         return len(self._dead)
+
+    def dead_len(self):
+        with self._lock:
+            return len(self._dead)
 
     def queue_len(self):
         with self._lock:

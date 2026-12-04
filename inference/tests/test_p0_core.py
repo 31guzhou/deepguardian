@@ -79,6 +79,7 @@ class QueueLeaseTest(unittest.TestCase):
         cache.dead_letter("t1", "boom", {"attempts": 3})
         self.assertEqual(cache._dead[-1]["task_id"], "t1")
         self.assertEqual(cache._dead[-1]["reason"], "boom")
+        self.assertEqual(cache.dead_len(), 1)
 
 
 class WorkerRetryTest(unittest.TestCase):
