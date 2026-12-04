@@ -13,7 +13,7 @@ from . import merkle, signing
 from ..store.repo import now_iso
 
 __all__ = ["TREE_ID", "DEFAULT_BATCH", "append", "checkpoint", "latest_head", "get_head",
-           "leaf_hashes", "rows", "head_bytes", "verify_head"]
+           "leaf_hashes", "rows", "pending", "head_bytes", "verify_head"]
 
 TREE_ID = 1
 DEFAULT_BATCH = 32
@@ -85,8 +85,8 @@ def checkpoint(repo: Any) -> Optional[Dict[str, Any]]:
         return _write_checkpoint(repo, got) if got else None
 
 
-def append(repo: Any, payload: Dict[str, Any], batch_size: int = DEFAULT_BATCH) -> Dict[str, Any]:
-    """追加一个叶子；累计到 batch_size 时同事务出检查点。"""
+def append(repo: Any, payload: Dict[str, Any]) -> Dict[str, Any]:
+    """只追加叶子；检查点由独立 sequencer（或出包兜底）生成，不在写路径上。"""
     lh = merkle.leaf_hash(payload)
     for attempt in range(5):
         try:
@@ -95,16 +95,17 @@ def append(repo: Any, payload: Dict[str, Any], batch_size: int = DEFAULT_BATCH) 
                 seq = (int(got[-1]["seq"]) if got else 0) + 1
                 repo._insert("log_leaf", {"tree_id": TREE_ID, "seq": seq, "leaf_hash": lh,
                                           "payload": payload, "created_at": now_iso()})
-                got.append({"seq": seq, "leaf_hash": lh})
-                last = latest_head(repo)
-                pending = len(got) - int((last or {}).get("tree_size") or 0)
-                head = _write_checkpoint(repo, got) if pending >= max(1, int(batch_size or DEFAULT_BATCH)) else None
-                return {"seq": seq, "leaf_hash": lh, "tree_size": seq,
-                        "checkpoint": head, "root_hash": (head or {}).get("root_hash")}
-        except Exception:  # noqa: BLE001 - seq/检查点冲突：重试
+                return {"seq": seq, "leaf_hash": lh, "tree_size": seq}
+        except Exception:  # noqa: BLE001 - seq 冲突：重试
             if attempt == 4:
                 raise
     raise RuntimeError("unreachable")
+
+
+def pending(repo: Any) -> int:
+    """尚未被检查点覆盖的叶子数。"""
+    head = latest_head(repo)
+    return len(_rows(repo)) - int((head or {}).get("tree_size") or 0)
 
 
 def verify_head(head: Dict[str, Any], pub_pem: bytes) -> bool:

@@ -53,15 +53,18 @@ class LedgerAppendTest(unittest.TestCase):
         self.assertIsNotNone(subtree)
         self.assertEqual(len(subtree["nodes"]["levels"]), 2)
 
-    def test_batch_checkpoint_at_threshold(self):
+    def test_sequencer_checkpoints_at_threshold(self):
         from inference.ledger import ledger
+        from inference.sequencer import run_once
 
         repo = MemoryRepo()
-        ledger.append(repo, {"i": 1}, batch_size=2)
+        ledger.append(repo, {"i": 1})
+        ledger.append(repo, {"i": 2})
         self.assertIsNone(ledger.latest_head(repo))
-        out = ledger.append(repo, {"i": 2}, batch_size=2)
-        self.assertIsNotNone(out["checkpoint"])
-        self.assertEqual(out["checkpoint"]["tree_size"], 2)
+        head = run_once(repo, batch_size=2)
+        self.assertIsNotNone(head)
+        self.assertEqual(head["tree_size"], 2)
+        self.assertIsNone(run_once(repo, batch_size=2))  # 无新叶子，不重复出根
 
 
 if __name__ == "__main__":

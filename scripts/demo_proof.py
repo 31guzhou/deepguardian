@@ -34,8 +34,8 @@ def run(out_dir: str) -> dict:
     repo.add_report_projection({"report_id": "r-demo", "tenant_id": "demo", "task_id": task_id,
                                 "verdict": "fake", "confidence": 0.82})
     meta = ledger.append(repo, {"task_id": task_id, "tenant_id": "demo",
-                                "report_sha256": _REPORT, "evidence_sha256": "0" * 64},
-                         batch_size=1)
+                                "report_sha256": _REPORT, "evidence_sha256": "0" * 64})
+    ledger.checkpoint(repo)
     bundle = bundle_mod.build(repo, task_id)
     path = out / "bundle.json"
     path.write_text(json.dumps(bundle, ensure_ascii=False, indent=2), encoding="utf-8")
