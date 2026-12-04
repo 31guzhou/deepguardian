@@ -1,0 +1,18 @@
+{
+ "kind": "platt",
+ "name": "face_vit",
+ "a": 7.252213,
+ "b": -3.606624,
+ "applicable_to": "image",
+ "n": 200,
+ "meta": {
+  "kind": "platt",
+  "n_raw": 200,
+  "n_real": 100,
+  "n_fake": 100,
+  "source": "公开人脸集 face_test_00.parquet（label names=['Fake', 'Real']；n_real=100/n_fake=100；可能与模型训练集重叠，标定只解决跨源可比）",
+  "dataset_sha256": "ba37752a1b66a7b61d3062d1ed440dcbeb73baf11042732bcb831d0c236784e7",
+  "synthetic": false,
+  "collected_at": "2026-12-04T17:25:48+08:00"
+ }
+}

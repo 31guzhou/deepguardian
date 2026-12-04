@@ -194,20 +194,30 @@ deepfake/audio 另带 `independent{kind,status,score,metrics,notes}`（§10，�
 
 - 表格式：`{"kind":"platt", "a","b","applicable_to","n","meta":{"dataset_sha256","source","n_real","n_fake"}}`；
 - 门槛：每类 ≥50、必须带标定集指纹与来源；缺指纹的表读回即"未标定"；
+- **可分性前置检查**：标定集上 AUC ≤ 0.6 说明该模型在此分布不可分（域外/退化）→ **拒绝建表并清除旧表**
+  （发布 a≈0 的"标定"比不标定更误导）；
 - 已入库表（`calib/crossmodal/`，见其 README.md）：
-  - `av_sync`（合成 A/V 协议 av_sync_synthetic_v1，n=160，AUC 0.99）；
-  - `video_temporal`（合成时序协议 temporal_synthetic_v1，n=160，AUC 1.00，合成集容易，不代表真实视频）。
-- 未入库（待数据）：`face_vit`、`audio_ssl`（公开数据分片下载未完成）、`image_channel`（缺篡改标注集）；
-- 重标命令：`python scripts/calibrate_independent.py --av-synthetic 80 --temporal-synthetic 80`
+  - `face_vit`：公开人脸集 face_test_00（Fake 5492 / Real 5413，抽 100/类），**真实数据**，AUC 0.998 / EER 3.0%；
+    注意该公开集可能与 Virtus 训练集重叠，此表只解决"跨源可比"，不代表泛化精度；
+  - `av_sync`：合成 A/V 协议 av_sync_synthetic_v1，n=160，AUC 0.994；
+  - `video_temporal`：合成时序协议 temporal_synthetic_v1，n=160，AUC 1.000（合成集容易，不代表真实视频）；
+- **被拒的源**：`audio_ssl` 在 WaveFake 测试集（ASVspoof 域外）上 AUC 0.502 → 不可分，**未建表**，
+  保持 report_only（该模型只在 ASVspoof2019 上训练过，跨域需换模型或域内数据）；
+- 未入库（待数据）：`image_channel`（缺像素级篡改标注集）、`video_frames`（同上）；
+- 重标命令：`python scripts/calibrate_independent.py --face-parquet ... --audio-parquet ... --av-synthetic 80 --temporal-synthetic 80`
 
 ## 11. 真交叉验证现状（不得写反）
 
 - **能做的**：视频材料现在最多有 4 个证据族（image 帧 / av 同步 / temporal 时序 / audio 音频模型），
   其中 av 与 temporal 已标定 → `cross_modal.status ∈ agree/conflict`，`fused_p` 按 `1-Π(1-p_i)` 计算；
   两族分歧 ≥0.35 → `human_review=true`（`scripts/smoke_independent.py` 可复现）。
+  图像/人脸材料：`face_vit` 已用公开数据标定，但 `image_channel` 未标定 → 只有 1 个已标定族，
+  仍然 `report_only`（单图材料不强行裁决）。
 - **不能说的**：
-  - 不能说"交叉验证已实现"：temporal 与 av 的标定都来自**合成协议**，真实视频上泛化未评估；
+  - 不能说"交叉验证已实现"：temporal 与 av 的标定来自**合成协议**，真实视频上泛化未评估；
+    face_vit 的标定集与模型训练集可能重叠；
   - 不能说"结果由跨模态仲裁裁决"：`crossmodal.mode=report_only`，裁决不覆盖单路结论（`applied=false`）；
-  - 不能说 image 族已标定：`image_channel` 没有篡改标注集，仍是 report_only。
-- **下一步（按顺序）**：①用真实带音轨视频重标 av_sync；②`face_vit`/`audio_ssl` 用公开集标定（脚本已就绪）；
+  - 不能说 image 族已标定：`image_channel` 没有篡改标注集，仍是 report_only；
+  - 不能说音频模型可用：它在 ASVspoof 之外的 WaveFake 数据上 AUC 0.50（域外退化），**未标定、不发布表**。
+- **下一步（按顺序）**：①用真实带音轨视频重标 av_sync；②换一个跨域音频伪造模型（或在域内采数据）；
   ③`image_channel` 需要 CASIA 类像素级标注集；④真实材料上 A/B 评估 `adjudicate` 的误判代价。

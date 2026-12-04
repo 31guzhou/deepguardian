@@ -60,7 +60,52 @@ def unload() -> None:
 
 
 def read_wav(blob: bytes) -> Tuple[np.ndarray, int]:
-    """WAV bytes → (float32 [-1,1] 单声道, sr)；不是 WAV PCM 抛 unsupported_media。"""
+    """WAV bytes → (float32 [-1,1] 单声道, sr)；支持 PCM(1) 与 IEEE float(3)，其余 415。"""
+    try:
+        return _read_wav_stdlib(blob)
+    except Exception:  # noqa: BLE001  wave 模块不认 format=3（IEEE float）→ 手工解析兜底
+        return _read_wav_manual(blob)
+
+
+def _read_wav_manual(blob: bytes) -> Tuple[np.ndarray, int]:
+    """手工解析 RIFF（覆盖 wave 模块不认的 IEEE float 格式）。"""
+    if len(blob) < 12 or blob[:4] != b"RIFF" or blob[8:12] != b"WAVE":
+        raise DGError("unsupported_media", "音频仅支持 WAV（RIFF/WAVE）")
+    pos = 12
+    fmt = None
+    data = None
+    while pos + 8 <= len(blob):
+        cid = blob[pos: pos + 4]
+        size = int.from_bytes(blob[pos + 4: pos + 8], "little")
+        body = blob[pos + 8: pos + 8 + size]
+        if cid == b"fmt ":
+            fmt = body
+        elif cid == b"data":
+            data = body
+            break
+        pos += 8 + size + (size & 1)
+    if fmt is None or data is None:
+        raise DGError("unsupported_media", "WAV 缺少 fmt/data 块")
+    tag = int.from_bytes(fmt[0:2], "little")
+    channels = int.from_bytes(fmt[2:4], "little")
+    sr = int.from_bytes(fmt[4:8], "little")
+    bits = int.from_bytes(fmt[14:16], "little")
+    if tag == 3 and bits == 32:
+        x = np.frombuffer(data, dtype=np.float32)
+    elif tag == 1 and bits == 16:
+        x = np.frombuffer(data, dtype=np.int16).astype(np.float32) / 32768.0
+    elif tag == 1 and bits == 8:
+        x = (np.frombuffer(data, dtype=np.uint8).astype(np.float32) - 128.0) / 128.0
+    elif tag == 1 and bits == 32:
+        x = np.frombuffer(data, dtype=np.int32).astype(np.float32) / 2147483648.0
+    else:
+        raise DGError("unsupported_media", "不支持的 WAV 编码 tag=%d bits=%d" % (tag, bits))
+    if channels > 1:
+        x = x.reshape(-1, channels).mean(axis=1)
+    return x.astype(np.float32), int(sr)
+
+
+def _read_wav_stdlib(blob: bytes) -> Tuple[np.ndarray, int]:
     try:
         with wave.open(io.BytesIO(blob), "rb") as fh:
             channels = fh.getnchannels()

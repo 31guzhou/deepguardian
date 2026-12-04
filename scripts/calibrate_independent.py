@@ -81,20 +81,44 @@ def _report(name, real, fake, table) -> None:
 
 # ---------------------------------------------------------------- face
 
+def _guard(name: str, real, fake) -> bool:
+    """建表前置检查：标定集上 AUC ≤ 0.6 说明该模型在此分布不可分（域外/退化），
+    拒绝建表并清掉旧表——发布一个 a≈0 的"标定"比不标定更误导。"""
+    auc = _auc(real, fake)
+    if auc < 0.6:
+        print("REFUSE: %s 在标定集上 AUC=%.3f ≤ 0.6（域外或退化），拒绝建表并清除旧表" % (name, auc))
+        stale = OUT_DIR / ("%s.json" % name)
+        if stale.exists():
+            stale.unlink()
+        return False
+    return True
+
+
 def run_face(path: Path, n: int, cfg) -> int:
+    """人脸 parquet：从 HF features 的 label names 读语义（Fake/Real），不按 0/1 猜。"""
     import cv2
     import pyarrow.parquet as pq
+    import json as _json
 
     from inference.channels.independent import face
 
+    pf = pq.ParquetFile(path)
+    names: list = []
+    try:
+        meta = pf.schema_arrow.metadata or {}
+        hf = _json.loads(meta.get(b"huggingface", b"{}").decode("utf-8"))
+        names = list(((hf.get("info") or {}).get("features", {}).get("label") or {}).get("names") or [])
+    except Exception:  # noqa: BLE001  没有元数据时按文件名里的约定
+        names = []
+    fake_idx = names.index("Fake") if "Fake" in names else 0
+    real_idx = names.index("Real") if "Real" in names else 1
     per_class = {"real": [], "fake": []}
     target = int(n)
-    pf = pq.ParquetFile(path)
     for batch in pf.iter_batches(batch_size=128, columns=["image", "label"]):
         imgs = batch.column("image").to_pylist()
         labels = batch.column("label").to_pylist()
         for item, label in zip(imgs, labels):
-            kind = "real" if int(label) == 0 else "fake"
+            kind = "fake" if int(label) == fake_idx else "real"
             if len(per_class[kind]) >= target:
                 continue
             arr = cv2.imdecode(np.frombuffer(item["bytes"], dtype=np.uint8), cv2.IMREAD_COLOR)
@@ -109,11 +133,15 @@ def run_face(path: Path, n: int, cfg) -> int:
     if len(per_class["real"]) < 50 or len(per_class["fake"]) < 50:
         print("FAIL: 有效样本不足 real=%d fake=%d" % (len(per_class["real"]), len(per_class["fake"])))
         return 1
+    if not _guard("face_vit", per_class["real"], per_class["fake"]):
+        return 1
     table = calib_cross.fit_platt("face_vit", per_class["real"], per_class["fake"],
                                   applicable_to="image",
                                   dataset_sha256=_sha_of_file(path),
-                                  source="Hemg/deepfake-and-real-images %s（公开数据集；n=%d/%d）"
-                                         % (path.name, len(per_class["real"]), len(per_class["fake"])),
+                                  source="公开人脸集 %s（label names=%s；n_real=%d/n_fake=%d；"
+                                         "可能与模型训练集重叠，标定只解决跨源可比）"
+                                         % (path.name, names or "Fake=0/Real=1",
+                                            len(per_class["real"]), len(per_class["fake"])),
                                   cfg=cfg)
     calib_cross.save(table, cfg)
     _report("face_vit", per_class["real"], per_class["fake"], table)
@@ -122,8 +150,16 @@ def run_face(path: Path, n: int, cfg) -> int:
 
 # ---------------------------------------------------------------- audio
 
+def _label_kind(label) -> str:
+    """音频集标签有两种约定：字符串 REAL/FAKE（大写）或整数 0=bonafide/1=spoof。"""
+    if isinstance(label, str):
+        text = label.strip().lower()
+        return "fake" if text in ("fake", "spoof", "1", "bona fide=false") else "real"
+    return "fake" if int(label) == 1 else "real"
+
+
 def run_audio(path: Path, n: int, cfg) -> int:
-    """音频 parquet：列名随数据集不同，自动找音频列与标签列。"""
+    """音频 parquet：自动找音频列与标签列；标签支持字符串与整数两种约定。"""
     import pyarrow.parquet as pq
 
     from inference.channels.independent import audio_model
@@ -141,7 +177,7 @@ def run_audio(path: Path, n: int, cfg) -> int:
         audios = batch.column(audio_col).to_pylist()
         labels = batch.column(label_col).to_pylist()
         for item, label in zip(audios, labels):
-            kind = "real" if int(label) == 0 else "fake"
+            kind = _label_kind(label)
             if len(per_class[kind]) >= target:
                 continue
             raw = item.get("bytes") if isinstance(item, dict) else item
@@ -155,6 +191,8 @@ def run_audio(path: Path, n: int, cfg) -> int:
             break
     if min(len(per_class["real"]), len(per_class["fake"])) < 50:
         print("FAIL: 有效样本不足 real=%d fake=%d" % (len(per_class["real"]), len(per_class["fake"])))
+        return 1
+    if not _guard("audio_ssl", per_class["real"], per_class["fake"]):
         return 1
     table = calib_cross.fit_platt("audio_ssl", per_class["real"], per_class["fake"],
                                   applicable_to="audio", dataset_sha256=_sha_of_file(path),
@@ -216,6 +254,8 @@ def run_av_synthetic(n: int, cfg) -> int:
         return 1
     params = json.dumps({"protocol": "av_sync_synthetic_v1", "fps": 12, "seconds": 2,
                          "mismatch": ["roll", "reverse"], "seed": 2026}, sort_keys=True)
+    if not _guard("av_sync", per_class["real"], per_class["fake"]):
+        return 1
     table = calib_cross.fit_platt("av_sync", per_class["real"], per_class["fake"],
                                   applicable_to="video", dataset_sha256=calib_cross.fingerprint(params),
                                   source="合成 A/V 协议 av_sync_synthetic_v1（非真实视频）", cfg=cfg,
@@ -248,6 +288,8 @@ def run_temporal_synthetic(n: int, cfg) -> int:
     params = json.dumps({"protocol": "temporal_synthetic_v1", "size": size, "frames": 9,
                          "real": "brightness ramp", "fake": "row roll + frame shuffle", "seed": 2027},
                         sort_keys=True)
+    if not _guard("video_temporal", per_class["real"], per_class["fake"]):
+        return 1
     table = calib_cross.fit_platt("video_temporal", per_class["real"], per_class["fake"],
                                   applicable_to="video",
                                   dataset_sha256=calib_cross.fingerprint(params),
@@ -279,8 +321,9 @@ def _write_readme(cfg) -> None:
             name, "已标定" if item["calibrated"] else "未标定", item["kind"], item["n"],
             (item["source"] or "").replace("|", "/")))
     lines += ["", "生成：`python scripts/calibrate_independent.py ...`（见 docs/MULTIMODAL.md §10.4）",
-              "说明：Platt 表 p=P(篡改|分)；人脸/音频用公开数据集，av_sync 用合成协议。",
-              "未标定的源（如 video_temporal、image_channel）在仲裁里只 report_only。"]
+              "说明：Platt 表 p=P(篡改|分)；face_vit 用公开数据集，av_sync/video_temporal 用合成协议；标定集 AUC≤0.6 的源拒绝建表。",
+              "未标定的源（%s）在仲裁里只 report_only。"
+              % "、".join(k for k, v in st["sources"].items() if not v["calibrated"])]
     (OUT_DIR / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

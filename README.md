@@ -187,10 +187,12 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
   响应带 `data.orchestration`（计划指纹 + 逐步轨迹）。超时是**协作式**（步边界检查，不能抢占推理），
   升级只对视频（2fps/12 帧加密抽样），图像上采样仍由 CRAF R0 内部做。见 [docs/MULTIMODAL.md](docs/MULTIMODAL.md) §7。
 - **跨模态仲裁（报告态）**：`arbiter/crossmodal.py` 做证据族记账（同族只算一次）、Platt 标定归一
-  （`arbiter/calib_cross.py`：每类 ≥50 且必须带标定集指纹）与冲突策略（分歧 → human_review）。
-  已入库 2 张**合成协议**标定表（`calib/crossmodal/`：av_sync、video_temporal）→ 带音轨视频可算出
-  `fused_p`、`status ∈ agree/conflict`；但 `mode=report_only`，**裁决不覆盖单路结论**（applied=false），
-  人脸/音频/图像族的真实数据标定未完成；不得宣称“跨模态交叉验证已实现”。见 [docs/MULTIMODAL.md](docs/MULTIMODAL.md) §8/§10/§11。
+  （`arbiter/calib_cross.py`：每类 ≥50、必须带标定集指纹，标定集 AUC≤0.6 的源拒绝建表）与冲突策略
+  （分歧 → human_review）。已入库 3 张表（`calib/crossmodal/`）：`face_vit`（公开人脸集 n=200，AUC .998，
+  可能与模型训练集重叠）、`av_sync` / `video_temporal`（**合成协议** n=160）→ 带音轨视频可算出
+  `fused_p`、`status ∈ agree/conflict`；但 `mode=report_only`，**裁决不覆盖单路结论**（applied=false）。
+  `image_channel` 无篡改标注集、`audio_ssl` 在 ASVspoof 域外 AUC .50 → 两者都未标定；不得宣称“跨模态交叉验证已实现”。
+  见 [docs/MULTIMODAL.md](docs/MULTIMODAL.md) §8/§10/§11。
 - **独立证据族（模型层）**：`channels/independent/` 三路只吃原始像素/波形、不消费图像通道输出——
   人脸 ViT（virtus, MIT）、音频 wav2vec2（Apache-2.0）、视频时序 RAFT（BSD-3 系）；权重在仓库外
   （`scripts/fetch_independent_models.py` 可下载/检查），缺失即 `unavailable` 且不静默降级为启发式。
