@@ -268,6 +268,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 - [inference/store/migrations/README.md](inference/store/migrations/README.md) —— schema 迁移顺序与回滚
 - [docs/MULTIMODAL.md](docs/MULTIMODAL.md) —— 四模态方法与边界
 - [docs/FRONTEND.md](docs/FRONTEND.md) —— 前端目标态架构设计（分层/状态/契约/测试/迁移，**设计稿未实施**）
+- [docs/FRONTEND_V2.md](docs/FRONTEND_V2.md) —— 前端架构 v2 重构方案（不变量/契约生成/口径门控/六波迁移，**设计稿未实施**）
 - [docs/PARAMS_E01.md](docs/PARAMS_E01.md) —— E01 参数取证与落地状态
 - [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) —— P0–P8 判据逐条结论
 - [docs/VERIFICATION.md](docs/VERIFICATION.md) —— 验收原始输出（脚本自动生成）
