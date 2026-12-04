@@ -44,6 +44,9 @@
 
 ## 3. 最近验证基线（改动后必须重新跑并更新本行）
 
+> 2026-12-05 架构补齐：inference **493** OK（skipped=5）/ bench 25 OK（skipped=3）/ audit PASS / check_docs PASS；
+> 提交 `a4d1f13 / 4c6b1a4 / 9971a99`：异步单图 202、sequencer 独立进程、worker 内 outbox relay；
+> 对照表见 `docs/ARCHITECTURE_DELTA.md`（目标 vs 现状，含未做项）。
 > 2026-12-05 后端 P2 收口：inference **489** OK（skipped=5）/ bench 25 OK（skipped=3）/ audit PASS / check_docs PASS；
 > 提交 `5868ab1..5b1e389`：批量检查点 + `log_subtree`、报告投影 + `/v1/reports`、DB 角色、死信/检查点指标；
 > `scripts/demo_proof.py` 演示"离线复验 + 篡改必失败"。
@@ -58,7 +61,7 @@
 
 | 门禁 | 命令 | 期望 |
 |---|---|---|
-| inference 单测 | `python -m unittest discover -s inference/tests -t .` | 489 tests OK（skipped=5） |
+| inference 单测 | `python -m unittest discover -s inference/tests -t .` | 493 tests OK（skipped=5） |
 | bench 单测 | `python -m unittest discover -s bench/tests -t .` | 25 tests OK（skipped=3） |
 | 能力审计 | `python scripts/audit_capabilities.py` | exit 0，PASS |
 | 文档漂移 | `set DG_NODE=<bundled node> & python scripts/check_docs.py` | exit 0，PASS（无 DG_NODE 会 FileNotFoundError，属环境问题） |

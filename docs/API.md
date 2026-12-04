@@ -32,6 +32,7 @@
 | 方法 | 路径 | 鉴权 | 状态 | 说明 |
 |---|---|---|---|---|
 | POST | /v1/detect/image | X-Api-Key 或 Bearer | 已实现 | 单图同步；≤10 MB |
+| POST | /v1/detect/image/async | 同上 | 已实现（架构补齐） | 202 + task_id；校验/落盘/建任务/入队后立即返回，检测由 worker 执行；支持 Idempotency-Key |
 | POST | /v1/detect/batch | 同上 | 已实现 | ≤50 文件、总 ≤500 MB；202 + batch_id/task_ids |
 | POST | /v1/detect/video | 同上 | 已实现（基线） | 1fps 最多 6 帧复用图像通道；X-14 未标定；已落库（task/report/链 3 步） |
 | POST | /v1/detect/audio | 同上 | 已实现（基线） | 仅 WAV PCM；重复段/拼接启发式；未标定；已落库 |

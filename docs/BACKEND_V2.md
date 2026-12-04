@@ -15,12 +15,14 @@
 
 ```text
 体验平面   Web / 报告 / 证据图 / dg-verify CLI
-取证平面   api（鉴权/校验/入队/写库+outbox）      ← 不跑检测
-分析平面   worker（CRAF 引擎 / 多通道 / 仲裁）
-证明平面   sequencer（批量 Merkle + 签名检查点）   ← P1
-数据平面   MySQL（元数据/状态/日志） MinIO（WORM） Redis（队列/租约）
+取证平面   api（鉴权/校验/入队/写库+outbox；同步路径保留兼容，异步路径不跑检测）
+分析平面   worker（CRAF 引擎 / 多通道 / 仲裁 + outbox relay + 看门狗）
+证明平面   sequencer（独立进程：批量 Merkle + 签名检查点）
+数据平面   MySQL（元数据/状态/日志） MinIO（WORM） Redis（队列/租约/事件流）
 治理平面   身份/租户/配额/审计/KMS
 ```
+
+进程：`gateway` / `api` / `worker` / `sequencer` + `dg_verify`（CLI，不常驻）。
 
 三条链：保管链（exhibit→artifact→custody）、判定链（run→finding→rationale）、证明链（leaf→node→checkpoint）。
 
@@ -39,7 +41,7 @@
 | `report_projection`（P2） | 报告列表投影 | `verdict`/`confidence`/`ledger_seq`/`created_at` |
 | `log_leaf` / `log_head` / `log_subtree`（P1/P2） | 证据链 | `seq`/`leaf_hash`；`root_hash`/`signature`；分层节点快照 |
 
-迁移：`inference/store/migrations/V3__p0_queue_outbox_idem.sql`；新库由 `schema.sql` 一次建成。
+迁移：`inference/store/migrations/V3__p0_queue_outbox_idem.sql` 至 `V6__p2_report_projection.sql`；新库由 `schema.sql` 一次建成。
 `schema_migrations` 记账 + checksum 校验由 `scripts/migrate_db.py` 维护。
 
 ## 4. 队列内核（P0 已实现）
@@ -78,6 +80,7 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 | `POST /v1/detect/{batch,video,audio,text,deepfake}` | 已实现 |
 | `GET /v1/task/{id}` / `GET /v1/tasks` / `GET /v1/report/{id}` | 已实现 |
 | `GET /v1/agent/capabilities` / objections / stats / logs / keys | 已实现 |
+| `POST /v1/detect/image/async`（202 + task_id） | 已实现（架构补齐） |
 | `GET /v1/reports`（投影列表） | 已实现（P2） |
 | `GET /v1/bundles/{task_id}` | 已实现（P1） |
 | `POST /v1/bundles/{task_id}/verify` + `scripts/dg_verify.py` | 已实现（P1） |
@@ -128,6 +131,9 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 | `66c0475` | 报告投影 + `GET /v1/reports` | 489 OK；gateway 46/46 |
 | `ea026d2` | `scripts/db_roles.sql`（app/ro/ops 分权） | SQL 交付（需维护窗口执行） |
 | `5b1e389` | 死信/叶数/检查点新鲜度指标 | 33 tests OK |
+| `a4d1f13` | 异步单图 `/v1/detect/image/async`（202 + task_id） | 2 tests OK；gateway 46/46 |
+| `4c6b1a4` | `ledger.append` 只追加叶子，检查点移入独立 sequencer | 27 tests OK |
+| `9971a99` | worker 内 outbox relay → `dg:events`，失败记 attempts | 30 tests OK |
 
 ## 13. 演示
 
