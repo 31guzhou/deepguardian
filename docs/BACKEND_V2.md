@@ -101,3 +101,14 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 
 - 本文件描述的 P0 行为可由代码路径直接验证：`repo.transaction()`、`redis_store` wip/dead、`worker` 心跳/看门狗、`v1.detect_image` 幂等。
 - 未实施部分不得对外表述为"已具备"。
+
+## 12. 提交记录（分支 `feat/lead-fix-p0`）
+
+| 提交 | 内容 | 验证 |
+|---|---|---|
+| `a7fd324` | V3 迁移：task 租约/重试/幂等列 + outbox + idempotency_keys | test_store+migrations 35 OK |
+| `cee83b0` | `repo.transaction()` + outbox + idem 读写 | test_p0_core 10 OK |
+| `32dca04` | RQ 式租约队列（wip/dead/心跳/回收） | 25 tests OK |
+| `1d50941` | worker 心跳/看门狗/重试死信 | test_p0_core 10 OK |
+| `633dfb2` | pipeline 报告/证据/任务/outbox 单事务 | 全量 478 OK |
+| `051f841` | API `Idempotency-Key` + 本文件 + 计数同步 | 全量 478 OK / audit / check_docs |
