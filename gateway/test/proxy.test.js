@@ -45,8 +45,8 @@ test('转发头白名单仍是 5 项且不含配额捷径', () => {
   assert.strictEqual(proxy.FORWARD_HEADERS.indexOf('x-dg-quota-consumed'), -1);
 });
 
-test('/v1/detect/* 仍全部走 internal（Phase B 后路由数 35，新增报告列表/证据包）', () => {
-  assert.strictEqual(routes.routeTable().length, 35);
+test('/v1/detect/* 仍全部走 internal（Phase B 后路由数 36，新增异步单图/报告列表/证据包）', () => {
+  assert.strictEqual(routes.routeTable().length, 36);
   for (const path of ['/v1/detect/image', '/v1/detect/video', '/v1/detect/audio', '/v1/detect/text', '/v1/detect/deepfake']) {
     const hit = routes.resolve('POST', path);
     assert.strictEqual(hit.kind, 'proxy_internal', path);

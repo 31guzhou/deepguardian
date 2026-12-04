@@ -76,6 +76,35 @@ def detect_image():
     return jsonify(body), 200
 
 
+@v1_bp.route("/detect/image/async", methods=["POST"])
+def detect_image_async():
+    """异步单图：202 + task_id，检测由 worker 执行（API 不再等 GPU）。"""
+    ctx = deps.authenticate()
+    idem = (request.headers.get("Idempotency-Key") or "").strip()
+    if idem:
+        row = deps.repo().idem_get(ctx.tenant_id, idem)
+        if row is not None:
+            return jsonify(row.get("response_json") or {}), 200
+    upload = request.files.get("file") or (request.files.getlist("files")[0] if request.files.getlist("files") else None)
+    if upload is None or not upload.filename:
+        raise DGError("invalid_request", "未上传文件（字段 file）")
+    ext = _ext(upload.filename)
+    if ext not in IMAGE_EXT:
+        raise DGError("unsupported_media", "不支持的图片扩展名: %s" % ext, details={"ext": ext})
+    if request.form.get("content_type", "image") != "image":
+        raise not_implemented(request.form.get("content_type"))
+    data = pipeline.run_single_async(
+        upload.read(), upload.filename, ctx.tenant_id, ctx.api_key_id,
+        request.form.get("scene", "free"), deps.repo(), deps.cache(), deps.cfg(),
+        deps.request_id(),
+    )
+    deps.audit(202)
+    body = ok(data, request_id=deps.request_id(), message="accepted")
+    if idem:
+        deps.repo().idem_put(ctx.tenant_id, idem, body)
+    return jsonify(body), 202
+
+
 @v1_bp.route("/detect/aigc", methods=["POST"])
 def detect_aigc():
     """AIGC 判据族诊断端点（M3）：只回判据证据、不给结论，不建任务也不存证。

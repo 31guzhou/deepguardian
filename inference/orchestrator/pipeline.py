@@ -643,6 +643,41 @@ def run_single(
         raise DGError("internal_error", str(exc))
 
 
+def run_single_async(
+    image_bytes: bytes,
+    filename: str,
+    tenant_id: str,
+    api_key_id: Optional[str],
+    scene: str,
+    repo: Any,
+    cache: Any,
+    cfg: Any,
+    request_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """异步单图（架构补齐）：校验/落盘/建任务/入队后立即返回，检测由 worker 执行。"""
+    _validate_image(image_bytes, cfg)
+    task_id = str(uuid.uuid4())
+    created = now_iso()
+    digest = sha256_bytes(image_bytes)
+    upload_dir = os.path.join(cfg.get("app.upload_dir"), task_id)
+    os.makedirs(upload_dir, exist_ok=True)
+    safe_name = _safe_name(filename)
+    file_path = os.path.join(upload_dir, safe_name)
+    with open(file_path, "wb") as fh:
+        fh.write(image_bytes)
+    _object_put(cfg, "dg-upload", "%s/%s" % (task_id, safe_name), image_bytes)
+    repo.create_task({
+        "task_id": task_id, "batch_id": None, "tenant_id": tenant_id,
+        "content_type": "image", "scene": scene, "status": "pending",
+        "sha256": digest, "file_path": file_path, "file_bytes": len(image_bytes),
+        "created_at": created,
+    })
+    cache.enqueue_task(task_id)
+    return {"task_id": task_id, "status": "pending", "sha256": digest,
+            "file_bytes": len(image_bytes), "created_at": created,
+            "poll": {"task": "/v1/task/%s" % task_id, "after_ms": 2000}}
+
+
 def _attach_provenance(data: Dict[str, Any], blob: bytes, filename: str) -> Dict[str, Any]:
     """内容溯源证据：来源线索 + 感知哈希，挂到 data 与 metrics（供 /v1/trace 比对）。"""
     try:

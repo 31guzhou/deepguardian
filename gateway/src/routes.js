@@ -27,6 +27,7 @@ const ROUTES = Object.freeze([
 
   // ---- /v1 检测（方案 4.2 第 1-5 行，2026-11-29 起四模态全部转 internal）----
   route('POST', '/v1/detect/image', '/internal/detect/image', 'proxy_internal'),
+  route('POST', '/v1/detect/image/async', '/v1/detect/image/async', 'proxy'),
   route('POST', '/v1/detect/batch', '/internal/detect/batch', 'proxy_internal'),
   route('POST', '/v1/detect/video', '/internal/detect/video', 'proxy_internal'),
   route('POST', '/v1/detect/audio', '/internal/detect/audio', 'proxy_internal'),

@@ -9,8 +9,8 @@ const routes = require('../src/routes');
 
 const VALID_KINDS = new Set(['proxy', 'proxy_internal', 'static_evidence', 'health', 'ready', 'not_implemented']);
 
-// 35 条期望表：4.2 表格按方法展开 21 条 + deepfake 1 条 + 4.4/4.11 现行兼容路由 5 条 + /readyz 1 条
-// + 异议闭环 3 条（列表/详情/处理）+ 内容溯源 1 条 + 证据包 2 条（P1）+ 报告列表 1 条（P2）
+// 36 条期望表：4.2 表格按方法展开 21 条 + deepfake 1 条 + 4.4/4.11 现行兼容路由 5 条 + /readyz 1 条
+// + 异议闭环 3 条（列表/详情/处理）+ 内容溯源 1 条 + 证据包 2 条（P1）+ 报告列表 1 条（P2）+ 异步单图 1 条
 const EXPECTED = [
   'POST /upload',
   'GET /uploads/:file',
@@ -18,6 +18,7 @@ const EXPECTED = [
   'GET /test',
   'POST /upload_pro',
   'POST /v1/detect/image',
+  'POST /v1/detect/image/async',
   'POST /v1/detect/batch',
   'POST /v1/detect/video',
   'POST /v1/detect/audio',
@@ -49,9 +50,9 @@ const EXPECTED = [
   'GET /readyz'
 ];
 
-test('路由表恰好 35 条且与方案 4.2 期望表逐条一致', () => {
+test('路由表恰好 36 条且与方案 4.2 期望表逐条一致', () => {
   const table = routes.routeTable();
-  assert.equal(table.length, 35);
+  assert.equal(table.length, 36);
   const actual = table.map((item) => item.method + ' ' + item.pattern).sort();
   assert.deepEqual(actual, EXPECTED.slice().sort());
 });
