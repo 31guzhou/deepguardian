@@ -61,8 +61,8 @@ export default [
         },
       ],
       // W0 存量豁免（只减不增，W4 清理）：见 docs/FRONTEND_BUILD.md §1.3。
-      '@typescript-eslint/ban-ts-comment': 'off',
-      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/ban-ts-comment': 'error',
+      '@typescript-eslint/no-explicit-any': 'error',
       'no-irregular-whitespace': 'off',
       'react-hooks/exhaustive-deps': 'off',
 

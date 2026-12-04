@@ -8,13 +8,8 @@ const ROOT = new URL('../', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, 
 const PAGES = join(ROOT, 'src', 'pages');
 const LIMIT = 250;
 
-/** 存量豁免（= W4b 待拆清单，行数为冻结值；只许变小，拆完删条目）。 */
-const GRANDFATHER = {
-  'p-free_detect/index.tsx': 1026,
-  'p-judicial_detect/index.tsx': 873,
-  'p-api_manage/index.tsx': 831,
-  'p-api_doc/index.tsx': 653,
-};
+/** 存量豁免：W4b 已全部拆完（17/17 ≤250），清单为空；再出现超限即新增回归。 */
+const GRANDFATHER = {};
 
 const count = (path) => readFileSync(path, 'utf8').split('\n').length;
 

@@ -1,0 +1,12 @@
+export { default as FreeDetectHero } from './hero';
+export { default as FreeDetectTabBar } from './tab-bar';
+export { default as ImagePanel } from './image-panel';
+export { default as DeepfakePanel } from './deepfake-panel';
+export { default as AudioPanel } from './audio-panel';
+export { default as VideoPanel } from './video-panel';
+export { default as TextPanel } from './text-panel';
+export { default as AlgorithmPanel } from './algorithm-panel';
+export { default as DetectErrorCard } from './error-card';
+export { default as ResultCard } from './result-card';
+export { default as HistoryTable } from './history-table';
+export type { RecentTask, TabType } from './types';

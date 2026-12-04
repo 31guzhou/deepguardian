@@ -37,7 +37,7 @@ npm run budget      # 体积基线报告
 | 首屏 JS gzip（入口） | **100.9 KB**（W0 基线 201.9） | ≤180 KB | 达标（W4a 路由懒加载） |
 | 单 chunk gzip | **42.7 KB**（最大 `p-smart_consult`；20+ 路由 chunk） | ≤60 KB | 达标（W4a） |
 | CSS gzip | 28.4 KB | ≤40 KB | 达标 |
-| 最大页面行数 | **1026**（`p-free_detect`，按换行计） | ≤250 | 未达标（W4b；17/17 页已冻结，只许变小） |
+| 最大页面行数 | **242**（`p-api_manage`） | ≤250 | 达标（W4b 全部拆完） |
 | 前端测试 | 1 用例（ErrorBoundary） | ≥60 | 36（W3c+W5 后） |
 | ESLint | 0 error / 0 warning | 0 | 达标 |
 | tsc strict | 0 error | 0 | 达标 |
@@ -45,14 +45,14 @@ npm run budget      # 体积基线报告
 
 ### 1.3 存量豁免（只减不增）
 
-W0 为了让门禁"先绿再收紧"，显式关闭四条规则；新增代码不得再依赖这些豁免：
+W0 为了让门禁"先绿再收紧"，曾显式关闭四条规则；W4b 收尾时已收回两条：
 
-| 规则 | 原因 | 清理计划 |
-|---|---|---|
-| `@typescript-eslint/ban-ts-comment` | 存量文件有 `@ts-nocheck` | W4 按页面清理，清单见 §3 |
-| `@typescript-eslint/no-explicit-any` | 存量 2 处 any（`ErrorPage`、`p-login`） | W4 |
-| `no-irregular-whitespace` | 中文文案含全角空格/特殊空白 | 长期关闭（会误报中文） |
-| `react-hooks/exhaustive-deps` | 存量 effect 依赖不完整 | W3 随 Query 改造清理 |
+| 规则 | 现状 |
+|---|---|
+| `@typescript-eslint/ban-ts-comment` | **已开启**（全仓 0 处 `@ts-nocheck`） |
+| `@typescript-eslint/no-explicit-any` | **已开启**（`ErrorPage`/`p-login` 已清） |
+| `no-irregular-whitespace` | 仍关闭（中文全角空白会误报） |
+| `react-hooks/exhaustive-deps` | 仍关闭（存量 effect 依赖不完整；W3 未全量清理） |
 
 ### 1.4 与方案的偏差（必须记录）
 
@@ -170,11 +170,11 @@ eslint    → 0 error / 0 warning
 
 `npm run budget` 现为 enforce，构建脚本第 3 步超预算即 throw。
 
-### 2C.3 尚未做（仍是 W4 主体）
+### 2C.3 后续（W4b 已完成，见 §2H–§2L）
 
-1. **页面行数未降**：`p-free_detect` 949 行、`p-judicial_detect` 803、`p-api_manage` 759 未拆 widgets/features（目标 ≤250）。
-2. 未做意图预取（hover/focus preload），首进每页多一次小 chunk 请求（≤8 KB gzip，实测可接受）。
-3. LCP/INP 未测（W5）。
+1. ~~页面行数未降~~：W4b 已完成，17/17 页 ≤250（最大 242）。
+2. 未做意图预取（hover/focus preload），首进每页多一次小 chunk 请求。
+3. LCP/INP 仍未测（W5 未包含 Web Vitals 上报）。
 
 ## 2B-补. W3b（已实施：HTTP 收敛 + 报告页 Query）
 
@@ -186,13 +186,13 @@ eslint    → 0 error / 0 warning
 
 仍未做：异议页/列表页仍是 `useEffect + useState`；异议页未接 `allowedActions`；`services/api.ts` 的 DTO 仍是页面事实类型（生成物类型收窄留到页面重构）。
 
-## 2D. W4b（未开始，门禁先行）
+## 2D. W4b 行数门禁（完成）
 
 | 项 | 文件 | 说明 |
 |---|---|---|
-| 行数门禁 | `web/scripts/check_page_size.mjs`、`npm run check:size`、`build_web.ps1` 第 4 步 | 上限 250 行；17 个存量页逐个冻结当前行数（只许变小，拆完删条目）；新增页面超限即失败 |
+| 行数门禁 | `web/scripts/check_page_size.mjs`、`npm run check:size`、`build_web.ps1` 第 4 步 | 上限 250 行；曾用 17 页冻结基线防恶化，17/17 拆完后清单已清空 |
 
-实测：4/17 页仍超 250（free_detect 1026、judicial 873、api_manage 831、api_doc 653）；其余 13 页已 ≤250。
+实测：0/17 页超 250（最大 `p-api_manage` 242）；W4b 完成，行数门禁清单已清空。
 
 ## 2E. W3c 异议页（已实施，同时完成一个 W4b 拆页）
 
@@ -206,19 +206,26 @@ eslint    → 0 error / 0 warning
 
 页面行数：`p-objection_handle` 668 → **~160**（行数冻结条目已删除）。前端测试 33。
 
-## 2F. W5 质量门禁（部分已实施）
+## 2F. W5 质量门禁（已实施）
+
+| 项 | 文件 | 结果 |
+|---|---|---|
+| 单测/集成 | `vitest`（10 个文件） | **36 passed** |
+| jsdom a11y | `src/test/a11y.ts` + 异议页测试 | critical=0（`color-contrast` 关闭，jsdom 无颜色计算） |
+| Playwright E2E | `web/e2e/flows.spec.ts` | **5/5 passed**（真实 Chromium 1255；后端用 `page.route` stub）：首页、登录校验/口令显隐、异议列表→详情→completed 无动作、异议提交→受理对话框、报告页结论+溯源 |
+| 浏览器 axe | `web/e2e/a11y.spec.ts` | **4 页 0 critical**（首页/登录/异议/报告；`color-contrast` 仍关闭，配色对比度未由机器保证） |
+| 浏览器安装 | 本机 | 官方 CDN 被阻断，改用 npmmirror 下载 chromium 1255 + ffmpeg + headless shell，成功 |
+
+仍未做：LCP/INP/CLS 实测与上报、视觉快照回归。
+
+## 2G. CI（等价方案，未接 GitHub Actions）
 
 | 项 | 文件 | 说明 |
 |---|---|---|
-| a11y 门禁（jsdom） | `src/test/a11y.ts` + `src/pages/p-objection_handle/objection_page.test.tsx` | `axe.run` 断言 critical=0；jsdom 无颜色计算，`color-contrast` 规则显式关闭（这是限制，不是通过） |
-| 页面集成测试 | 同上 | 3 条：列表→选中→详情、completed 无处置动作（I7）、无 critical a11y 违规 |
-| 测试清理 | `src/test/setup.ts` | vitest 未开 globals，手动 `cleanup()`，避免跨用例 DOM 叠加（本轮踩到并修复） |
+| 本地门禁 | `web/scripts/ci_gates.ps1` | 8 步：typecheck→lint→contracts→test→size→build→budget+verify→E2E/a11y，本机全绿 |
+| GitHub Actions 方案 | `docs/CI.md` | 因 OAuth token 缺 `workflow` scope，`.github/workflows/**` 被 GitHub 拒绝入库；YAML 可粘贴到 GitHub UI，含 Playwright 安装步骤 |
 
-仍未做：Playwright 5 条真实浏览器 E2E（浏览器二进制未安装）；4 主页面 axe 全量（现只覆盖异议页）；LCP/INP 实测。
-
-## 2G. CI（已提交，未在本机验证运行）
-
-`.github/workflows/web.yml`：push/PR 跑 `npm ci → typecheck → lint → verify:contracts → test → check:size → build → budget(enforce) → verify_no_fake`。YAML 已用 PyYAML 解析通过；**本机无 CI runner，未观察过 GitHub Actions 实际运行**，不能宣称"CI 已绿"。
+**未验证**：GitHub Actions 实际运行（无 runner、workflow 未入库）；Linux E2E 未测。
 
 ## 2H. W4b 批次 1（4 页已拆，并行执行）
 
@@ -242,15 +249,17 @@ eslint    → 0 error / 0 warning
 
 `p-report_detail` 的 `activeEvidence` 状态下沉到 `report-evidence`；判定色仍由 `presentVerdict` + `toneToPill` 唯一决定。验证：tsc/eslint/vitest 36/check_page_size（8/17 仍超限）/build/budget 全绿。视觉等价性依据逐行搬运 + 旧构建产物比对（user_center），非像素级截图。
 
-## 2J. W6 起步（Radix 原语，部分）
+## 2J. W6（Radix 原语 + 组件文档，部分完成）
 
 | 项 | 文件 | 说明 |
 |---|---|---|
-| Radix 依赖 | `package.json` | `@radix-ui/react-dialog`、`@radix-ui/react-tabs`（运行时 +30 包，预算仍 PASS） |
-| Dialog 原语 | `src/shared/ui/dialog.tsx` | 统一 Overlay/Content/Title/Description/Close；焦点陷阱、ESC、aria 由 Radix 负责 |
-| 首个替换 | `src/pages/p-objection_handle/index.tsx` | 受理成功模态改为 Radix Dialog；页面测试（含 a11y）通过 |
+| Radix 依赖 | `package.json` | `@radix-ui/react-dialog`、`@radix-ui/react-tabs` |
+| Dialog 原语 | `src/shared/ui/dialog.tsx` | 统一 Overlay/Content/Title/Description/Close；焦点陷阱、ESC、aria 由原语负责 |
+| Dialog 替换 | `src/pages/p-objection_handle/index.tsx` | 受理成功模态改 Radix Dialog；页面测试 + 浏览器 axe 通过 |
+| Tabs 替换 | `src/widgets/free-detect/tab-bar.tsx` | 6 个 tab 改 Radix Tabs（键盘左右切换/aria 由原语负责），样式与选中态不变 |
+| 组件文档 | `docs/FRONTEND_COMPONENTS.md` | 原语、通用 widget、页面级 widget 命名与使用约束 |
 
-未做：Tabs 替换（`p-free_detect` 仍是手写 tab）、token 语义化、组件文档页、字体子集化。
+未完成：token 语义化只到"新组件用 `var(--dg-*)` + 表单样式集中"，存量硬编码色值未全量替换；字体/图标未子集化（~1.1 MB）；组件文档是 Markdown 而非应用内页面。
 
 ## 2K. W4b 批次 3（4 页已拆，并行执行）
 
@@ -263,12 +272,23 @@ eslint    → 0 error / 0 warning
 
 子代理给出的等价性证据：home/about 用旧生产 chunk 做规范化元素树/字符多重集比对（equal:true）；solution 做字符串字面量对照。仍非浏览器像素级截图。验证：tsc/eslint/36 tests/build/budget 全绿，页面行数 4/17 仍超限。
 
+## 2L. W4b 完成（批次 4 + 收尾，17/17 已 ≤250）
+
+| 页面 | 前 | 后 | 拆分方式 |
+|---|---|---|---|
+| `p-free_detect` | 1026 | **239** | `widgets/free-detect/` 14 文件（五模态面板/结果卡/历史/格式化/barrel） |
+| `p-judicial_detect` | 873 | **114** | 4 个展示组件 + `helpers.ts` + `use-judicial.ts`（406 行自定义 hook 承接状态/轮询/请求） |
+| `p-api_manage` | 831 | **242** | `widgets/api-manage/` 9 文件（统计/密钥/图表/日志/弹层/抽屉） |
+| `p-api_doc` | 653 | **205** | `widgets/api-doc/` 8 文件（数据/面板/导航/侧栏/右栏） |
+
+行数门禁 `GRANDFATHER` 已清空：17/17 页全部 ≤250，新增超限即失败。验证：tsc/eslint/36 tests/contracts/size/build/budget 全绿。
+
 ## 3. 已知技术债清单（W0 冻结）
 
 | 项 | 位置 | 处理 Wave |
 |---|---|---|
-| `@ts-nocheck` 文件 | 见 `grep -rl "@ts-nocheck" web/src` | W4 逐页清 |
-| 最大页面 1026 行（17/17 超限） | `p-free_detect`、`p-judicial_detect`、`p-api_manage` 等 | W4b 拆 widgets/features；行数已冻结 |
+| ~~`@ts-nocheck` 文件~~ | 已清零（0 处，规则已开启） | ✅ |
+| 最大页面 242 行（17/17 ≤250） | `p-api_manage` 为当前最大 | W4b 完成；`check_page_size` 清单为空 |
 | 页面内自建 loading/缓存 | 多个页面 `useState` | W3b 换 Query |
 | ~~单入口 chunk 无路由拆分~~ | 已由 W4a 路由懒加载解决 | ✅ |
 | 字体/图标 ~1.1 MB | `src/assets/fonts`、fontawesome | W6 子集化/按需 |
@@ -284,21 +304,26 @@ npm run verify:contracts # 契约生成物无漂移
 npm test                 # vitest run（36 用例）
 npm run build            # tsc -b && vite build
 npm run budget           # --enforce：entry≤180/chunk≤60/css≤40 KB gzip
-npm run check:size       # 页面行数：新增≤250，存量只许变小
+npm run check:size       # 页面行数：17/17 ≤250，新增超限即失败
+npm run e2e              # Playwright：5 流 + 4 页 axe（需已装 chromium）
 cd ..
 node web/scripts/verify_dist.mjs web/dist
 node web/scripts/verify_no_fake.mjs
 ```
 
-当前状态：以上全部绿。`npm ci && npm run build` 已在干净 node_modules 上实测通过（610 packages，20s）。
-尚未接入 CI（仓库无 CI 配置），门禁目前是本地脚本，见 §5。
+当前状态：以上全部绿（E2E 5/5、axe 4 页 0 critical、预算 enforce、行数 0 超限）。
+`npm ci && npm run build` 已在干净 node_modules 上实测通过（610 packages）。
+CI 等价脚本 `web/scripts/ci_gates.ps1` 已跑通；GitHub Actions 未接入（token 缺 workflow scope，见 `docs/CI.md`）。
 
 ## 5. 下一步（未做）
 
 | 项 | 说明 |
 |---|---|
-| W3b | 列表/异议/管理页换 Query，删页面内 loading/缓存；`services/api.ts` 退役 |
-| W4b | 拆 `p-free_detect`/`p-judicial_detect`/`p-api_manage` 到 widgets/features（行数门禁） |
+| GitHub Actions | 需要具备 `workflow` scope 的 token（或 GitHub UI 手工建 workflow），YAML 见 `docs/CI.md` |
+| 观测 | Web Vitals（LCP/INP/CLS）采集上报、`/v1/client-error` 后端接口（后端未实现，不能宣称已有） |
+| W6 余项 | token 全量语义化、字体/图标子集化、组件文档搬进应用内页面 |
+| 视觉回归 | Playwright 截图快照（需基线，当前未做） |
+| 真实后端 E2E | 当前 E2E 全用 `page.route` stub；接真实网关的 5 条流尚未跑 |
 | W5 | Playwright 5 条 E2E、axe 4 页、Web Vitals 上报 |
 | W6 | Radix 原语替换手写 Dialog/Tabs、token 语义化、字体子集化 |
 | CI | 把 §4 命令接进流水线（仓库当前无 CI；不能宣称"CI 已强制"） |
