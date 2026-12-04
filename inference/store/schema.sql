@@ -132,4 +132,24 @@ CREATE TABLE IF NOT EXISTS idempotency_keys (
   PRIMARY KEY (tenant_id, idem_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- V4：P1 证据链 —— 只追加叶子 + 签名检查点（单树 tree_id=1）
+CREATE TABLE IF NOT EXISTS log_leaf (
+  tree_id    BIGINT NOT NULL,
+  seq        BIGINT NOT NULL,
+  leaf_hash  CHAR(64) NOT NULL,
+  payload    JSON NOT NULL,
+  created_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (tree_id, seq),
+  KEY idx_log_leaf_hash (leaf_hash)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS log_head (
+  tree_id    BIGINT NOT NULL,
+  tree_size  BIGINT NOT NULL,
+  root_hash  CHAR(64) NOT NULL,
+  signature  VARCHAR(512) NOT NULL,
+  created_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (tree_id, tree_size)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 SET FOREIGN_KEY_CHECKS = 1;

@@ -42,6 +42,8 @@ TABLES: Dict[str, Tuple[str, ...]] = {
     "audit_log": ("tenant_id", "api_key_id", "method", "path", "status_code", "ip", "ms", "request_id", "created_at"),
     "outbox": ("tenant_id", "topic", "payload", "created_at", "published_at", "attempts", "last_error"),
     "idempotency_keys": ("tenant_id", "idem_key", "response_json", "created_at"),
+    "log_leaf": ("tree_id", "seq", "leaf_hash", "payload", "created_at"),
+    "log_head": ("tree_id", "tree_size", "root_hash", "signature", "created_at"),
 }
 PRIMARY_KEYS = {"tenant": "tenant_id", "api_key": "api_key_id", "task": "task_id",
                 "report": "report_id", "objection": "objection_id"}
