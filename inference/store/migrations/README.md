@@ -6,6 +6,18 @@
 |---|---|---|
 | V1__baseline.sql | 基线标记（空操作） | 已有库首次接入迁移机制 |
 | V2__deepfake_enum_and_fk.sql | task.content_type 补 deepfake、evidence_file.kind 放宽为 VARCHAR(32)、5 条外键 | 已有库升级 |
+| V3__p0_queue_outbox_idem.sql | task 租约/重试/幂等列 + outbox + idempotency_keys | P0 可靠性内核 |
+| V4__p1_ledger.sql | log_leaf / log_head | P1 证据链 |
+| V5__p2_log_subtree.sql | log_subtree | P2 批量检查点 |
+| V6__p2_report_projection.sql | report_projection | P2 列表读模型 |
+
+规则见 [docs/MIGRATION_POLICY.md](../../../docs/MIGRATION_POLICY.md)：forward-only、checksum 不可变、
+破坏性 DDL 必须横跨三个版本并带 `-- dg:contract`。合并前跑：
+
+```bash
+python scripts/check_migrations.py
+python -m unittest inference.tests.test_migration_policy
+```
 
 ## 顺序
 

@@ -203,7 +203,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 
 | 项 | 结果 |
 |---|---|
-| unittest | 493 tests, OK (skipped=5) |
+| unittest | 497 tests, OK (skipped=5) |
 | bench unittest | 25 tests, OK (skipped=3) |
 | smoke | 40/40（stub 后端；六件套/仲裁/报告链/四模态落库） |
 | HTTP e2e（经网关） | 35/35（含 readyz/metrics、P0-0 旁路回归、音频落库链、50 文件批量、20 次 /upload、CRAF 三源/evidence_graph 与 legacy 契约） |
@@ -213,6 +213,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 | 真实 GPU 双模型前向 | 预热 1597 ms、单图深度前向 48 ms、warm 端到端 386 ms；8 并发 P50 2383 / P95 2748 ms（单卡串行） |
 | 融合层 v2 A/B（合成金融单据） | 2 源 AUC：noisy-OR 0.5896 / D-S 0.6174（+0.028，**统计不显著**）；n=120（30 clean + 90 fake） |
 | `verify_all.ps1` | 10 段 EXIT 0，原始输出见 [docs/VERIFICATION.md](docs/VERIFICATION.md)；（第 10 段在 8081 未监听时会跳过） |
+| 迁移门禁 | `check_migrations.py` exit 0；`test_migration_policy` 4 tests（forward-only / `-- dg:contract`） |
 
 > 2026-12-05 本轮新增 13 项单测（内容溯源 9 / 异议闭环 4），并全量重跑 inference（468）与 bench（25）；
 > 本机另起 MySQL 8.0.43 / Redis 8.12 / SeaweedFS S3 三件套做了持久化与对象桶实跑验证（第 9 节）。

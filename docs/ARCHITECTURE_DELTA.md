@@ -21,6 +21,7 @@
 | 幂等 | `Idempotency-Key` | ✅ 同步/异步单图均支持 |
 | 版本/只追加 | 证据链只追加 | ✅ leaf-only；head 由 sequencer 出 |
 | 读模型 | 列表读投影 | ✅ `report_projection` + `/v1/reports` |
+| 演进纪律 | 前向迁移、三版本删列、弃用双坐标 | ✅ `docs/MIGRATION_POLICY.md` + `check_migrations.py`（flag 灰度未做） |
 | 数据库角色 | app/ro/ops 分权 | ⚠️ 脚本已交付，未在库上执行 |
 
 ## 3. 还没做的（明确）
@@ -30,6 +31,7 @@
 3. **公钥信任清单**：bundle 自带公钥，生产需要外部发布的信任锚。
 4. **前端复验页**：未做。
 5. **迁移 apply**：V3–V6 未在共享库执行。
+6. **feature flag 灰度**：无按租户稳定分流机制（只有 env 配置），见 v2.1 P4-2。
 
 ## 4. 口径建议
 

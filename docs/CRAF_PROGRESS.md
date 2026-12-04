@@ -41,9 +41,14 @@
 | T21 | 真 GPU 三源端到端（首次） | 已完成 | `bench/RESULTS.md`「真 GPU 三源端到端（首次）」、`var/gpu3/` | `python var/gpu3/run_gpu3.py`（真实 torch/cuda） | 5/5 图 deep.status=ok、sources=dense,sparse,block；VRAM 增量 274.3MB、deep_ms 均值 74.7ms；`dense.enabled=false` 仍会命中 K5-OFF（R7 被覆盖） |
 | T22 | HTTP 端口级 smoke（craf 字段 + legacy 契约） | 已完成 | `scripts/http_e2e.py`（27→35 项）、`var/http_probe_craf.json`、`var/ckpt/http-smoke.md` | 起 8081（真实 torch/cv2）+8080 后 `python scripts/http_e2e.py` → **35/35 PASS** | 真实图经网关：craf_mode=unified、sources=dense,sparse,block、scores dense .418/sparse .801/block .380、**evidence_graph 未被裁剪（10 nodes/7 edges）**、六件套与 trad_ms 完好 → B6 只剩前端视图 |
 | T23 | 阈值敏感性扫描（OFAT，不做标定） | 已完成 | `bench/sensitivity.py`、`bench/results/sensitivity_realB.csv`、`bench/RESULTS.md` | `python -m bench.sensitivity --set-dir var/evalset/realB --out bench/results/sensitivity_realB.csv` → 12 轴点 × 104 张 | 结论：min_pairs_density 12→20/30 用 removal(−0.038/−0.074) 换 clean(+0.015/+0.025)；min_confidence 0.3~0.9 像素上全平（Q-GATE 触发也改不了 mask）；block_weight 0.3~0.5 全平、0.8 跨 τ 后全降 → B9 确认；**阈值仍全部待标定** |
+| T24 | v2.1 演进纪律（forward-only + 弃用双坐标） | 部分完成 | `docs/MIGRATION_POLICY.md`、`scripts/check_migrations.py`、`inference/tests/test_migration_policy.py`、`var/research/{source-analysis/04-evolution-and-worker-semantics.md,backend-iteration-v2.1.md}` | `python scripts/check_migrations.py` → 0；`python -m unittest inference.tests.test_migration_policy` → 4 OK | 已完成 P4-1/P4-3；P4-2 feature flag、P5 默认异步、P6 事件消费者/优雅停机、P7 信任锚与迁移窗口见 v2.1 方案 |
 
 ## 3. 最近验证基线（改动后必须重新跑并更新本行）
 
+> 2026-12-05 v2.1 演进纪律（源码拆解 + 政策落地）：inference **497** OK（skipped=5，新增 4 项迁移门禁自检）/
+> `scripts/check_migrations.py` exit 0 / bench 25 OK（skipped=3）/ audit PASS / check_docs PASS；
+> 新增 `docs/MIGRATION_POLICY.md`（forward-only、三版本删列、弃用双坐标）与 v2.1 迭代方案（`var/research/`，不入库）；
+> 计划：P4-2 flag 灰度 → P5 默认异步（依赖前端）→ P6 事件消费者/优雅停机 → P7 迁移窗口/信任锚。
 > 2026-12-05 架构补齐：inference **493** OK（skipped=5）/ bench 25 OK（skipped=3）/ audit PASS / check_docs PASS；
 > 提交 `a4d1f13 / 4c6b1a4 / 9971a99`：异步单图 202、sequencer 独立进程、worker 内 outbox relay；
 > 对照表见 `docs/ARCHITECTURE_DELTA.md`（目标 vs 现状，含未做项）。
