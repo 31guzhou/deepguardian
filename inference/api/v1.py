@@ -354,6 +354,17 @@ def get_report(report_id: str):
     raise DGError("invalid_request", "format 只支持 json|html|pdf")
 
 
+@v1_bp.route("/reports", methods=["GET"])
+def list_reports():
+    """P2：报告列表（读投影表，不解析 report_json）。"""
+    ctx = deps.authenticate()
+    limit = min(200, max(1, int(request.args.get("limit", 50) or 50)))
+    verdict = (request.args.get("verdict") or "").strip() or None
+    rows = deps.repo().list_report_projection(ctx.tenant_id, limit=limit, verdict=verdict)
+    deps.audit(200)
+    return _json_ok({"items": rows, "count": len(rows)})
+
+
 @v1_bp.route("/bundles/<task_id>", methods=["GET"])
 def get_bundle(task_id: str):
     """P1：证据包（自包含，可离线复验；不含内部路径与密钥）。"""

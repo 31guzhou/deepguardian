@@ -492,6 +492,12 @@ def _persist_result(data: Dict[str, Any], tenant_id: str, api_key_id: Optional[s
                 "task_id": task_id, "tenant_id": tenant_id,
                 "report_sha256": report_sha, "evidence_sha256": _evidence_digest(items),
             })
+            repo.add_report_projection({
+                "report_id": report_id, "tenant_id": tenant_id, "task_id": task_id,
+                "verdict": data["verdict"], "confidence": float(data["confidence"]),
+                "is_tampered": 1 if data["is_tampered"] else 0,
+                "ledger_seq": ledger_meta.get("seq"),
+            })
         data["ledger"] = ledger_meta
         METRICS.inc("dg_detect_total", content_type="image", verdict=str(data.get("verdict")))
         METRICS.inc("dg_task_total", content_type="image", status="done")
@@ -748,6 +754,12 @@ def _persist_multimodal(
             ledger_meta = ledger.append(repo, {
                 "task_id": task_id, "tenant_id": tenant_id,
                 "report_sha256": report_sha, "evidence_sha256": str(data.get("file_sha256") or ""),
+            })
+            repo.add_report_projection({
+                "report_id": report_id, "tenant_id": tenant_id, "task_id": task_id,
+                "verdict": data["verdict"], "confidence": float(data["confidence"]),
+                "is_tampered": 1 if data["is_tampered"] else 0,
+                "ledger_seq": ledger_meta.get("seq"),
             })
         METRICS.inc("dg_detect_total", content_type=content_type or "unknown",
                     verdict=str(data.get("verdict")))

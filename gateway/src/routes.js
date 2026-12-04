@@ -60,6 +60,9 @@ const ROUTES = Object.freeze([
   route('POST', '/v1/auth/login', '/v1/auth/login', 'proxy'),
   route('POST', '/v1/auth/refresh', '/v1/auth/refresh', 'proxy'),
 
+  // ---- 报告列表（P2，读投影表）----
+  route('GET', '/v1/reports', '/v1/reports', 'proxy'),
+
   // ---- 证据包与离线复验（P1）----
   route('GET', '/v1/bundles/:task', '/v1/bundles/:task', 'proxy'),
   route('POST', '/v1/bundles/:task/verify', '/v1/bundles/:task/verify', 'proxy'),

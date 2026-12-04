@@ -108,5 +108,17 @@ class WorkerRetryTest(unittest.TestCase):
         self.assertEqual(repo.get_task(task_id)["attempts"], 1)
 
 
+class ProjectionTest(unittest.TestCase):
+    def test_add_and_list_by_tenant_and_verdict(self):
+        repo = MemoryRepo()
+        repo.add_report_projection({"report_id": "r1", "tenant_id": "t1", "task_id": "x",
+                                    "verdict": "fake", "confidence": 0.9, "is_tampered": 1,
+                                    "ledger_seq": 3})
+        repo.add_report_projection({"report_id": "r2", "tenant_id": "t2", "task_id": "y",
+                                    "verdict": "real", "confidence": 0.1})
+        self.assertEqual([r["report_id"] for r in repo.list_report_projection("t1")], ["r1"])
+        self.assertEqual(repo.list_report_projection("t1", verdict="real"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

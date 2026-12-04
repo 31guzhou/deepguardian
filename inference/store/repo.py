@@ -45,6 +45,8 @@ TABLES: Dict[str, Tuple[str, ...]] = {
     "log_leaf": ("tree_id", "seq", "leaf_hash", "payload", "created_at"),
     "log_head": ("tree_id", "tree_size", "root_hash", "signature", "created_at"),
     "log_subtree": ("tree_id", "subtree_id", "nodes", "revision", "created_at"),
+    "report_projection": ("report_id", "tenant_id", "task_id", "verdict", "confidence",
+                          "is_tampered", "ledger_seq", "created_at"),
 }
 PRIMARY_KEYS = {"tenant": "tenant_id", "api_key": "api_key_id", "task": "task_id",
                 "report": "report_id", "objection": "objection_id"}
@@ -278,6 +280,19 @@ class Repo(ABC):
     def get_report(self, report_id): return self._one("report", {"report_id": str(report_id)})
 
     def get_report_by_task(self, task_id): return self._one("report", {"task_id": str(task_id)})
+
+    def add_report_projection(self, row):
+        """P2：报告投影（列表/统计只读这一张表，不解析 report_json）。"""
+        out = {"report_id": "", "tenant_id": "", "task_id": "", "verdict": "undetermined",
+               "confidence": 0.0, "is_tampered": 0, "ledger_seq": None, "created_at": now_iso()}
+        out.update({k: v for k, v in (row or {}).items() if k in out})
+        return self._insert("report_projection", out)
+
+    def list_report_projection(self, tenant_id, limit=50, verdict=None):
+        where = {"tenant_id": str(tenant_id)}
+        if verdict:
+            where["verdict"] = str(verdict)
+        return self._all("report_projection", where, order="created_at", desc=True, limit=_limit(limit))
 
     def add_evidence_files(self, task_id, items):
         for item in items or []:
