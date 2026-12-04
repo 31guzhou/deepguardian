@@ -118,6 +118,14 @@ class Cache:
     def dead_len(self):
         return int(self.client().llen(self._k("q:dead")))
 
+    def publish_event(self, topic, payload):
+        """outbox relay 的投递端：事件进 dg:events（list），供下游消费者/审计取用。"""
+        body = {"topic": str(topic or ""), "payload": payload or {}, "at": int(time.time())}
+        return self.client().lpush(self._k("events"), json.dumps(body, ensure_ascii=False))
+
+    def events_len(self):
+        return int(self.client().llen(self._k("events")))
+
     def queue_len(self): return int(self.client().llen(self._k("q:task")))
 
     def set_json(self, key, obj, ttl=None):
@@ -193,6 +201,7 @@ class MemoryCache(Cache):
         self._cb = {}
         self._wip = {}
         self._dead = []
+        self._events = []
 
     def health(self):
         return {"driver": "memory", "ok": bool(self.ok), "instances": self.instances,
@@ -261,6 +270,16 @@ class MemoryCache(Cache):
     def dead_len(self):
         with self._lock:
             return len(self._dead)
+
+    def publish_event(self, topic, payload):
+        body = {"topic": str(topic or ""), "payload": payload or {}, "at": int(time.time())}
+        with self._lock:
+            self._events.append(body)
+        return len(self._events)
+
+    def events_len(self):
+        with self._lock:
+            return len(self._events)
 
     def queue_len(self):
         with self._lock:

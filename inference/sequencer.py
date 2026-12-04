@@ -56,7 +56,11 @@ def main(argv=None) -> int:
     if str(getattr(repo, "driver", "")) == "memory":
         _log.warning("sequencer 运行在 memory 仓库：只对本进程有效（联调/测试用）")
     if args.once:
-        head = run_once(repo, args.batch_size)
+        try:
+            head = run_once(repo, args.batch_size)
+        except Exception as exc:  # noqa: BLE001 - 缺表/连不上给出可执行提示
+            print("ERROR: sequencer 失败：%s；若提示缺表，请先执行 scripts/migrate_db.py --apply" % exc)
+            return 2
         print("checkpoint=%s" % (head.get("tree_size") if head else "none"))
         return 0
     run_forever(repo, args.batch_size, args.interval)

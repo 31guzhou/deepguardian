@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import unittest
 
+from inference.relay import relay_once
 from inference.store.redis_store import MemoryCache
 from inference.store.repo import MemoryRepo
 from inference.worker import _reclaim, _retry_or_dead
@@ -119,6 +120,29 @@ class ProjectionTest(unittest.TestCase):
                                     "verdict": "real", "confidence": 0.1})
         self.assertEqual([r["report_id"] for r in repo.list_report_projection("t1")], ["r1"])
         self.assertEqual(repo.list_report_projection("t1", verdict="real"), [])
+
+
+class RelayTest(unittest.TestCase):
+    def test_publishes_and_marks(self):
+        repo, cache = MemoryRepo(), MemoryCache()
+        repo.outbox_add("run.finished", {"task_id": "t1"}, "t1")
+        summary = relay_once(repo, cache)
+        self.assertEqual(summary["published"], 1)
+        self.assertEqual(cache.events_len(), 1)
+        self.assertEqual(repo.outbox_due(), [])
+
+    def test_failure_marks_attempt_and_keeps_due(self):
+        class BadCache(MemoryCache):
+            def publish_event(self, topic, payload):
+                raise RuntimeError("bus down")
+
+        repo, cache = MemoryRepo(), BadCache()
+        repo.outbox_add("run.finished", {"task_id": "t1"}, "t1")
+        summary = relay_once(repo, cache)
+        self.assertEqual(summary["failed"], 1)
+        row = repo.outbox_due()[0]
+        self.assertEqual(row["attempts"], 1)
+        self.assertIn("bus down", row["last_error"])
 
 
 if __name__ == "__main__":

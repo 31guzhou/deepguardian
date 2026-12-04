@@ -205,6 +205,12 @@ class Repo(ABC):
     def outbox_mark_published(self, outbox_id):
         return self._update("outbox", {"id": int(outbox_id)}, {"published_at": now_iso()})
 
+    def outbox_mark_failed(self, outbox_id, error):
+        row = self._one("outbox", {"id": int(outbox_id)})
+        attempts = int((row or {}).get("attempts") or 0) + 1
+        return self._update("outbox", {"id": int(outbox_id)},
+                            {"attempts": attempts, "last_error": str(error)[:250]})
+
     def idem_get(self, tenant_id, idem_key):
         return self._one("idempotency_keys", {"tenant_id": str(tenant_id), "idem_key": str(idem_key)})
 

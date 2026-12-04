@@ -157,8 +157,17 @@ def run_once(cfg: Any, repo: Any, cache: Any, timeout: int = 5) -> bool:
 
 
 def _drain(cfg: Any, repo: Any, cache: Any) -> None:
-    """看门狗回收 + 投递 dg:cb:retry 到期批次（失败不抛出，worker 不退出）。"""
+    """看门狗回收 + outbox relay + 投递 dg:cb:retry 到期批次（失败不抛出，worker 不退出）。"""
     _reclaim(cfg, repo, cache)
+    try:
+        from .relay import relay_once
+
+        summary = relay_once(repo, cache)
+        if summary.get("due"):
+            _log.info("outbox due=%s published=%s failed=%s",
+                      summary["due"], summary["published"], summary["failed"])
+    except Exception as exc:  # noqa: BLE001
+        _log.warning("outbox relay failed: %s", exc)
     try:
         summary = pump_callbacks(cache, repo, cfg)
         if summary.get("drained"):
