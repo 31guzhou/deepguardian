@@ -32,7 +32,7 @@ export default function HomePage() {
   return (
     <PublicShell>
       {/* 首屏 */}
-      <section className={(darkHero ? "dg-desk dg-desk-grid" : "dg-paper-grid") + " border-b"} style={{ borderColor: darkHero ? 'var(--dg-desk-line)' : 'var(--dg-line)' }}>
+      <section className={(darkHero ? 'dg-desk dg-desk-grid' : 'dg-paper-grid') + ' border-b'} style={{ borderColor: darkHero ? 'var(--dg-desk-line)' : 'var(--dg-line)' }}>
         <div className="dg-wrap grid items-center gap-16 py-16 lg:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)] lg:py-20">
           <div className="dg-rise relative">
             <span className="dg-kicker" style={darkHero ? { color: 'var(--dg-desk-text-2)' } : undefined}>数字材料鉴伪引擎　DEEPGUARDIAN</span>

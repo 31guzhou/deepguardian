@@ -1,5 +1,5 @@
 // src/pages/ErrorPage.tsx
-import { useRouteError, useNavigate } from "react-router-dom";
+import { useRouteError, useNavigate } from 'react-router-dom';
 import { useEffect } from 'react';
 
 export default function ErrorPage() {

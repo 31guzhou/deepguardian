@@ -74,7 +74,7 @@ inference/channels/      深度/传统(K1-K4)/稠密(K5)/块级(K6+Q)/生成判�
 inference/orchestrator/  pipeline + CRAF 装配(craf.py) + 路由(routing.py) + 多模态路由 + 回调
 gateway/       32 条路由的网关（index.js 自动选择真 Express 或零依赖实现）
 bench/         通道评测 / 内核评测 / 消融 / 合成集 / 决策表 / 结果（append-only CSV）
-web/           前端目标文件副本（src/ + 已构建 dist/ + 假数据校验脚本；自身不含构建配置）
+web/           前端（package.json + vite/tsconfig + ESLint 边界 + Vitest + 体积预算；dist 为构建产物，不再入库）
 scripts/       smoke / http_e2e / env_check / init_db / migrate_db / measure_trad_baseline / verify_all / start_all
 var/           运行时数据（upload/evidence/objects），已 gitignore
 ```
@@ -117,8 +117,9 @@ $env:DG_LEGACY_ROOT="D:/all/2-DG/ImageTampering/ImageTampering"
 ### 4.4 启动（两个进程即可；前端同源）
 
 ```powershell
-# 0) 建 venv 并装依赖（含真实 torch cu128 wheel + cv2），前端 dist 已随仓库提供
+# 0) 建 venv 并装依赖（含真实 torch cu128 wheel + cv2）；前端先构建（dist 不再入库）
 python -m venv .venv; .venv\Scripts\pip install -r inference/requirements.txt
+cd web; npm ci; npm run build; cd ..
 
 # 1) 推理服务 :8081（DG/.env 里 DG_DEEP_BACKEND=torch、DG_DEVICE=cuda）
 .venv\Scripts\python -m inference.app
@@ -268,7 +269,8 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 - [inference/store/migrations/README.md](inference/store/migrations/README.md) —— schema 迁移顺序与回滚
 - [docs/MULTIMODAL.md](docs/MULTIMODAL.md) —— 四模态方法与边界
 - [docs/FRONTEND.md](docs/FRONTEND.md) —— 前端目标态架构设计（分层/状态/契约/测试/迁移，**设计稿未实施**）
-- [docs/FRONTEND_V2.md](docs/FRONTEND_V2.md) —— 前端架构 v2 重构方案（不变量/契约生成/口径门控/六波迁移，**设计稿未实施**）
+- [docs/FRONTEND_V2.md](docs/FRONTEND_V2.md) —— 前端架构 v2 重构方案（不变量/契约生成/口径门控/六波迁移，**设计稿，W0 已实施**）
+- [docs/FRONTEND_BUILD.md](docs/FRONTEND_BUILD.md) —— 前端实施设计文档（W0 基线/实测数字/偏差/门禁，**随代码同步**）
 - [docs/PARAMS_E01.md](docs/PARAMS_E01.md) —— E01 参数取证与落地状态
 - [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) —— P0–P8 判据逐条结论
 - [docs/VERIFICATION.md](docs/VERIFICATION.md) —— 验收原始输出（脚本自动生成）
@@ -318,7 +320,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 | 24 | `spectral` 是**单向判据**：真图 q95≈0，任何阈值都会把真图判阳；只能作排序证据 | `inference/channels/generated/spectral.py:11-16, 69-70` |
 | 25 | `recon_error` 在文档域方向反了（池化 AUC 0.300）；仅在自然图域可用 | `AIGC_PREDICATES.md §8`；`recon_error.py:1-14` |
 | 26 | deepfake 每个脸 `_forensics()` 跑两遍（选 best 一次、出 boxes 一次） | `inference/agents/deepfake.py:159-164, 173-175` |
-| 27 | `D:\DG\web` 无 package.json/vite 配置，构建靠外部工作区脚本 `robocopy /MIR` 单向覆盖，换机即不可用 | `web/scripts/build_web.ps1:4-11` |
+| 27 | ~~`D:\DG\web` 无 package.json/vite 配置，构建靠外部工作区脚本 `robocopy /MIR` 单向覆盖，换机即不可用~~ **已修复（W0）**：`web/package.json` + lock，构建在仓库内 `tsc -b && vite build` | `web/scripts/build_web.ps1` |
 | 28 | 网关指标实现两套口径：零依赖版只统计转发/静态命中，Express 版统计除 `/metrics` 外全部响应 | `gateway/src/server.js:198`；`express_app.js:245-249` |
 | 29 | 内容溯源只做元数据线索与感知哈希：C2PA 仅探测存在、**未验签**；EXIF/XMP 可被剥离或伪造，不得据此判真伪 | `inference/evidence/provenance.py:1-16` |
 | 30 | 异议列表按租户逐行 join（先取异议再查 report/task），上限 500；量大时需 SQL JOIN + 索引 | `inference/store/repo.py:252-268` |

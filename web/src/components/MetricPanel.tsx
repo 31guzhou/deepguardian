@@ -1,5 +1,5 @@
-import React from "react";
-import { Metrics, RationaleItem } from "../services/api";
+import React from 'react';
+import { Metrics, RationaleItem } from '../services/api';
 
 export interface MetricPanelProps {
   metrics?: Metrics | null;
@@ -8,17 +8,17 @@ export interface MetricPanelProps {
 
 /** 后端 stage 枚举 -> 中文（dgcommon/types.py STAGE_ZH 同源）。 */
 export const STAGE_ZH: Record<string, string> = {
-  consistent: "一致",
-  weighted_disagreement: "加权分歧",
-  conflict: "冲突",
-  insufficient_traditional: "传统通道不可用",
-  insufficient_deep: "深度通道不可用",
+  consistent: '一致',
+  weighted_disagreement: '加权分歧',
+  conflict: '冲突',
+  insufficient_traditional: '传统通道不可用',
+  insufficient_deep: '深度通道不可用',
 };
 
-const DASH = "—";
+const DASH = '—';
 
 const num = (value: unknown, digits = 2): string => {
-  const parsed = typeof value === "number" ? value : Number(value);
+  const parsed = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(parsed) ? parsed.toFixed(digits) : DASH;
 };
 
@@ -32,11 +32,11 @@ const MetricPanel: React.FC<MetricPanelProps> = ({ metrics, rationale }) => {
   const calibrated = metrics ? metrics.calibrated === true : false;
   const stage = metrics && metrics.stage ? STAGE_ZH[metrics.stage] || metrics.stage : DASH;
   const badges: Badge[] = [
-    { label: "s1 深度", value: metrics ? num(metrics.s1) : DASH },
-    { label: "s2 传统", value: metrics ? num(metrics.s2) : DASH },
-    { label: "w 权重", value: metrics ? num(metrics.w) : DASH },
-    { label: "分歧度", value: metrics ? num(metrics.divergence) : DASH },
-    { label: "阶段", value: stage },
+    { label: 's1 深度', value: metrics ? num(metrics.s1) : DASH },
+    { label: 's2 传统', value: metrics ? num(metrics.s2) : DASH },
+    { label: 'w 权重', value: metrics ? num(metrics.w) : DASH },
+    { label: '分歧度', value: metrics ? num(metrics.divergence) : DASH },
+    { label: '阶段', value: stage },
   ];
   const items = Array.isArray(rationale) ? rationale : [];
 
@@ -68,8 +68,8 @@ const MetricPanel: React.FC<MetricPanelProps> = ({ metrics, rationale }) => {
       {items.length > 0 ? (
         <ul className="space-y-2">
           {items.map((item, index) => (
-            <li key={`${item.code || "R"}-${index}`} className="text-sm text-text-secondary">
-              <code className="text-xs text-primary mr-2">{item.code || "-"}</code>
+            <li key={`${item.code || 'R'}-${index}`} className="text-sm text-text-secondary">
+              <code className="text-xs text-primary mr-2">{item.code || '-'}</code>
               {item.text || DASH}
             </li>
           ))}

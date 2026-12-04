@@ -47,166 +47,166 @@ const router = createBrowserRouter([
     element: <Listener />,
     children: [
       {
-    path: '/',
-    element: <Navigate to='/home' replace={true} />,
-  },
+        path: '/',
+        element: <Navigate to='/home' replace={true} />,
+      },
       {
-    path: '/home',
-    element: (
-      <ErrorBoundary>
-        <P_home />
-      </ErrorBoundary>
-    ),
-    errorElement: <ErrorPage />,
-  },
+        path: '/home',
+        element: (
+          <ErrorBoundary>
+            <P_home />
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorPage />,
+      },
       {
-    path: '/solution',
-    element: (
-      <ErrorBoundary>
-        <P_solution />
-      </ErrorBoundary>
-    ),
-    errorElement: <ErrorPage />,
-  },
+        path: '/solution',
+        element: (
+          <ErrorBoundary>
+            <P_solution />
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorPage />,
+      },
       {
-    path: '/tech-adv',
-    element: (
-      <ErrorBoundary>
-        <P_tech_adv />
-      </ErrorBoundary>
-    ),
-    errorElement: <ErrorPage />,
-  },
+        path: '/tech-adv',
+        element: (
+          <ErrorBoundary>
+            <P_tech_adv />
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorPage />,
+      },
       {
-    path: '/pricing',
-    element: (
-      <ErrorBoundary>
-        <P_pricing />
-      </ErrorBoundary>
-    ),
-    errorElement: <ErrorPage />,
-  },
+        path: '/pricing',
+        element: (
+          <ErrorBoundary>
+            <P_pricing />
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorPage />,
+      },
       {
-    path: '/free-detect',
-    element: (
-      <ErrorBoundary>
-        <P_free_detect />
-      </ErrorBoundary>
-    ),
-    errorElement: <ErrorPage />,
-  },
+        path: '/free-detect',
+        element: (
+          <ErrorBoundary>
+            <P_free_detect />
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorPage />,
+      },
       {
-    path: '/smart-consult',
-    element: (
-      <ErrorBoundary>
-        <P_smart_consult />
-      </ErrorBoundary>
-    ),
-    errorElement: <ErrorPage />,
-  },
+        path: '/smart-consult',
+        element: (
+          <ErrorBoundary>
+            <P_smart_consult />
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorPage />,
+      },
       {
-    path: '/api-doc',
-    element: (
-      <ErrorBoundary>
-        <P_api_doc />
-      </ErrorBoundary>
-    ),
-    errorElement: <ErrorPage />,
-  },
+        path: '/api-doc',
+        element: (
+          <ErrorBoundary>
+            <P_api_doc />
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorPage />,
+      },
       {
-    path: '/enterprise-consult',
-    element: (
-      <ErrorBoundary>
-        <P_enterprise_consult />
-      </ErrorBoundary>
-    ),
-    errorElement: <ErrorPage />,
-  },
+        path: '/enterprise-consult',
+        element: (
+          <ErrorBoundary>
+            <P_enterprise_consult />
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorPage />,
+      },
       {
-    path: '/about-us',
-    element: (
-      <ErrorBoundary>
-        <P_about_us />
-      </ErrorBoundary>
-    ),
-    errorElement: <ErrorPage />,
-  },
+        path: '/about-us',
+        element: (
+          <ErrorBoundary>
+            <P_about_us />
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorPage />,
+      },
       {
-    path: '/login',
-    element: (
-      <ErrorBoundary>
-        <P_login />
-      </ErrorBoundary>
-    ),
-    errorElement: <ErrorPage />,
-  },
+        path: '/login',
+        element: (
+          <ErrorBoundary>
+            <P_login />
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorPage />,
+      },
       {
-    path: '/register',
-    element: (
-      <ErrorBoundary>
-        <P_register />
-      </ErrorBoundary>
-    ),
-    errorElement: <ErrorPage />,
-  },
+        path: '/register',
+        element: (
+          <ErrorBoundary>
+            <P_register />
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorPage />,
+      },
       {
-    path: '/forgot-password',
-    element: (
-      <ErrorBoundary>
-        <P_forgot_password />
-      </ErrorBoundary>
-    ),
-    errorElement: <ErrorPage />,
-  },
+        path: '/forgot-password',
+        element: (
+          <ErrorBoundary>
+            <P_forgot_password />
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorPage />,
+      },
       {
-    path: '/user-center',
-    element: (
-      <ErrorBoundary>
-        <P_user_center />
-      </ErrorBoundary>
-    ),
-    errorElement: <ErrorPage />,
-  },
+        path: '/user-center',
+        element: (
+          <ErrorBoundary>
+            <P_user_center />
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorPage />,
+      },
       {
-    path: '/api-manage',
-    element: (
-      <ErrorBoundary>
-        <P_api_manage />
-      </ErrorBoundary>
-    ),
-    errorElement: <ErrorPage />,
-  },
+        path: '/api-manage',
+        element: (
+          <ErrorBoundary>
+            <P_api_manage />
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorPage />,
+      },
       {
-    path: '/judicial-detect',
-    element: (
-      <ErrorBoundary>
-        <P_judicial_detect />
-      </ErrorBoundary>
-    ),
-    errorElement: <ErrorPage />,
-  },
+        path: '/judicial-detect',
+        element: (
+          <ErrorBoundary>
+            <P_judicial_detect />
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorPage />,
+      },
       {
-    path: '/report-detail',
-    element: (
-      <ErrorBoundary>
-        <P_report_detail />
-      </ErrorBoundary>
-    ),
-    errorElement: <ErrorPage />,
-  },
+        path: '/report-detail',
+        element: (
+          <ErrorBoundary>
+            <P_report_detail />
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorPage />,
+      },
       {
-    path: '/objection-handle',
-    element: (
-      <ErrorBoundary>
-        <P_objection_handle />
-      </ErrorBoundary>
-    ),
-    errorElement: <ErrorPage />,
-  },
+        path: '/objection-handle',
+        element: (
+          <ErrorBoundary>
+            <P_objection_handle />
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorPage />,
+      },
       {
-    path: '*',
-    element: <NotFoundPage />,
-  },
+        path: '*',
+        element: <NotFoundPage />,
+      },
     ]
   }
 ]);

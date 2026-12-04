@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { apiUrl, EvidenceImage } from "../services/api";
+import React, { useState } from 'react';
+import { apiUrl, EvidenceImage } from '../services/api';
 
 export type EvidenceImages = Record<string, EvidenceImage>;
 
@@ -11,21 +11,21 @@ export interface EvidenceGridProps {
 }
 
 export const EVIDENCE_KEYS = [
-  "original",
-  "deep_mask",
-  "deep_heatmap",
-  "deep_overlay",
-  "trad_mask",
-  "trad_lines",
+  'original',
+  'deep_mask',
+  'deep_heatmap',
+  'deep_overlay',
+  'trad_mask',
+  'trad_lines',
 ] as const;
 
 export const EVIDENCE_LABELS: Record<string, string> = {
-  original: "原图",
-  deep_mask: "深度掩膜",
-  deep_heatmap: "深度热力图",
-  deep_overlay: "深度叠加",
-  trad_mask: "传统簇掩膜",
-  trad_lines: "匹配线图",
+  original: '原图',
+  deep_mask: '深度掩膜',
+  deep_heatmap: '深度热力图',
+  deep_overlay: '深度叠加',
+  trad_mask: '传统簇掩膜',
+  trad_lines: '匹配线图',
 };
 
 const ZOOM_LEVELS = [1, 2, 4];
@@ -75,7 +75,7 @@ const EvidenceGrid: React.FC<EvidenceGridProps> = ({ images, keys }) => {
                     src={apiUrl(image.url)}
                     alt={label}
                     className="rounded-lg cursor-zoom-in"
-                    style={{ width: `${level * 100}%`, maxWidth: "none" }}
+                    style={{ width: `${level * 100}%`, maxWidth: 'none' }}
                     onClick={() => cycleZoom(key)}
                   />
                 </div>

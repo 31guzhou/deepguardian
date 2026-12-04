@@ -148,10 +148,10 @@ const ObjectionHandlePage: React.FC = () => {
 
   const filteredObjections = searchTerm
     ? objections.filter((obj) => {
-        const q = searchTerm.trim().toLowerCase();
-        return [obj.id, obj.reportId, obj.statusText, obj.reason]
-          .some((value) => value.toLowerCase().includes(q));
-      })
+      const q = searchTerm.trim().toLowerCase();
+      return [obj.id, obj.reportId, obj.statusText, obj.reason]
+        .some((value) => value.toLowerCase().includes(q));
+    })
     : objections;
 
   const totalPages = Math.max(1, Math.ceil(filteredObjections.length / PAGE_SIZE));

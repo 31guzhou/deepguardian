@@ -1,6 +1,6 @@
-import React from "react";
-import BoxOverlay, { Box } from "./BoxOverlay";
-import { apiUrl } from "../services/api";
+import React from 'react';
+import BoxOverlay, { Box } from './BoxOverlay';
+import { apiUrl } from '../services/api';
 
 export interface ImageLayerProps {
   /** 底层原图（evidence.images.original.url）。 */
@@ -10,7 +10,7 @@ export interface ImageLayerProps {
   /** 叠层透明度 0-1；热力图默认 0.65，掩膜默认 0.45。 */
   opacity?: number;
   /** 叠层混合模式；热力图为 screen。 */
-  blendMode?: "screen" | "normal" | "multiply" | "overlay" | "lighten";
+  blendMode?: 'screen' | 'normal' | 'multiply' | 'overlay' | 'lighten';
   /** evidence.boxes（归一化 0-1）。 */
   boxes?: Box[];
   showBoxes?: boolean;
@@ -24,17 +24,17 @@ const ImageLayer: React.FC<ImageLayerProps> = ({
   original,
   overlay,
   opacity = 0.65,
-  blendMode = "screen",
+  blendMode = 'screen',
   boxes,
   showBoxes = true,
   onSelectBox,
-  alt = "原图",
-  className = "",
+  alt = '原图',
+  className = '',
 }) => {
   return (
     <div
       className={`relative overflow-hidden rounded-lg bg-black ${className}`}
-      style={{ position: "relative" }}
+      style={{ position: 'relative' }}
     >
       <img src={apiUrl(original)} alt={alt} className="block w-full h-auto" />
       {overlay ? (
@@ -42,7 +42,7 @@ const ImageLayer: React.FC<ImageLayerProps> = ({
           src={apiUrl(overlay)}
           alt="证据叠层"
           className="absolute inset-0 w-full h-full pointer-events-none"
-          style={{ position: "absolute", opacity, mixBlendMode: blendMode }}
+          style={{ position: 'absolute', opacity, mixBlendMode: blendMode }}
         />
       ) : null}
       {showBoxes && boxes && boxes.length > 0 ? (

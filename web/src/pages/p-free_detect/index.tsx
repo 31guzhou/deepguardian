@@ -267,8 +267,8 @@ const FreeDetectorPage: React.FC = () => {
           error.code === 415
             ? `文件格式不支持：${error.message}（音频仅 WAV PCM；图片/视频格式以接口说明为准）`
             : error.code === 501
-            ? '该检测能力暂不支持（后端 501 not_implemented）'
-            : `检测失败：${error.message}（${error.code}）`
+              ? '该检测能力暂不支持（后端 501 not_implemented）'
+              : `检测失败：${error.message}（${error.code}）`
         );
       } else {
         setDetectError('网络错误：无法连接后端，请确认 VITE_API_BASE_URL 与网关状态');
@@ -403,7 +403,7 @@ const FreeDetectorPage: React.FC = () => {
                       </div>
                       <button 
                         onClick={() => imageInputRef.current?.click()}
-                        className={`dg-btn dg-btn--primary`}
+                        className={'dg-btn dg-btn--primary'}
                       >
                         选择图片文件
                       </button>
@@ -461,7 +461,7 @@ const FreeDetectorPage: React.FC = () => {
                   {!deepfakeFile ? (
                     <div className="space-y-4">
                       <div className="w-16 h-16 bg-[#14181d]/10 rounded-full flex items-center justify-center mx-auto">
-                        </div>
+                      </div>
                       <div>
                         <p className="text-lg font-medium text-[#14181d] mb-2">拖拽人脸图片到此处或点击上传</p>
                         <p className="text-sm text-[#6d757e]">支持 JPG、PNG、WEBP，最大 10MB</p>
@@ -522,14 +522,14 @@ const FreeDetectorPage: React.FC = () => {
                   {!audioFile ? (
                     <div className="space-y-4">
                       <div className="w-16 h-16 bg-[#14181d]/10 rounded-full flex items-center justify-center mx-auto">
-                        </div>
+                      </div>
                       <div>
                         <p className="text-lg font-medium text-[#14181d] mb-2">拖拽音频到此处或点击上传</p>
                         <p className="text-sm text-[#6d757e]">仅 WAV PCM，最大 50MB</p>
                       </div>
                       <button 
                         onClick={() => audioInputRef.current?.click()}
-                        className={`dg-btn dg-btn--ghost`}
+                        className={'dg-btn dg-btn--ghost'}
                       >
                         选择音频文件
                       </button>
@@ -539,7 +539,7 @@ const FreeDetectorPage: React.FC = () => {
                       <div className="bg-[#ece8e1] rounded-lg p-4 max-w-md mx-auto">
                         <div className="flex items-center space-x-4">
                           <div className="w-12 h-12 bg-[#14181d]/10 rounded-lg flex items-center justify-center">
-                            </div>
+                          </div>
                           <div className="flex-1 text-left">
                             <p className="font-medium text-[#14181d]">{audioFile.name}</p>
                             <p className="text-sm text-[#6d757e]">{formatFileSize(audioFile.size)}</p>
@@ -719,7 +719,7 @@ const FreeDetectorPage: React.FC = () => {
                       <div className="bg-[#ece8e1] rounded-lg p-4 max-w-md mx-auto">
                         <div className="flex items-center space-x-4">
                           <div className="w-12 h-12 bg-[#14181d]/[0.06] rounded-lg flex items-center justify-center">
-                            </div>
+                          </div>
                           <div className="flex-1 text-left">
                             <p className="font-medium text-[#14181d]">{algorithmFile.name}</p>
                             <p className="text-sm text-[#6d757e]">{formatFileSize(algorithmFile.size)}</p>
@@ -833,7 +833,7 @@ const FreeDetectorPage: React.FC = () => {
                     onClick={() => setShowDetectionResult(false)}
                     className="text-[#6d757e] text-[#14181d]:text-[#ad3529] transition-colors"
                   >
-                    </button>
+                  </button>
                 </div>
                 
                 <div className={`${styles.resultCard} rounded-[2px] p-6 mb-6`}>
@@ -846,10 +846,10 @@ const FreeDetectorPage: React.FC = () => {
                         {result === 'real'
                           ? '真实可能性高'
                           : result === 'suspicious'
-                          ? '可疑内容'
-                          : result === 'undetermined'
-                          ? '无法判定'
-                          : '伪造可能性高'}
+                            ? '可疑内容'
+                            : result === 'undetermined'
+                              ? '无法判定'
+                              : '伪造可能性高'}
                       </h4>
                       <p className="text-[#6d757e]">
                         {detectionData.metrics?.method
@@ -971,15 +971,15 @@ const FreeDetectorPage: React.FC = () => {
                               task.status === 'done'
                                 ? 'bg-[#1d6152]/10 text-[#1d6152]'
                                 : task.status === 'failed'
-                                ? 'bg-[#ad3529]/10 text-[#ad3529]'
-                                : 'bg-[#ece8e1] text-[#6d757e]'
+                                  ? 'bg-[#ad3529]/10 text-[#ad3529]'
+                                  : 'bg-[#ece8e1] text-[#6d757e]'
                             }`}
                           >
                             {task.status === 'done'
                               ? '已完成'
                               : task.status === 'failed'
-                              ? `失败（${task.errorCode || 'error'}）`
-                              : '处理中'}
+                                ? `失败（${task.errorCode || 'error'}）`
+                                : '处理中'}
                           </span>
                         </td>
                         <td className="py-3 px-4">
