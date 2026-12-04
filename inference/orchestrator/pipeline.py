@@ -444,11 +444,6 @@ def _persist_result(data: Dict[str, Any], tenant_id: str, api_key_id: Optional[s
         "chain_json": chain,
         "created_at": now_iso(),
     }
-    try:
-        repo.create_report(row)
-    except Exception as exc:  # noqa: BLE001
-        _log.exception("create_report failed: %s", exc)
-
     items = []
     for kind, meta in (data.get("evidence", {}).get("images") or {}).items():
         path = os.path.join(cfg.get("app.evidence_dir"), task_id, kind + ".png")
@@ -464,23 +459,29 @@ def _persist_result(data: Dict[str, Any], tenant_id: str, api_key_id: Optional[s
         with contextlib.suppress(OSError):
             with open(path, "rb") as fh:
                 _object_put(cfg, "dg-evidence", "%s/%s.png" % (task_id, kind), fh.read())
-    try:
-        repo.add_evidence_files(task_id, items)
-    except Exception as exc:  # noqa: BLE001
-        _log.exception("add_evidence_files failed: %s", exc)
 
+    # P0：报告 + 证据文件 + 任务状态 + outbox 同事务提交，异常整体回滚，不留半成品。
     try:
-        repo.update_task(
-            task_id,
-            status="done",
-            metrics_json=data["metrics"],
-            evidence_json=data["evidence"],
-            finished_at=now_iso(),
-        )
+        with repo.transaction():
+            repo.create_report(row)
+            repo.add_evidence_files(task_id, items)
+            repo.update_task(
+                task_id,
+                status="done",
+                metrics_json=data["metrics"],
+                evidence_json=data["evidence"],
+                finished_at=now_iso(),
+            )
+            repo.outbox_add(
+                "run.finished",
+                {"task_id": task_id, "report_id": report_id,
+                 "report_sha256": report_sha, "verdict": data.get("verdict")},
+                tenant_id=tenant_id,
+            )
         METRICS.inc("dg_detect_total", content_type="image", verdict=str(data.get("verdict")))
         METRICS.inc("dg_task_total", content_type="image", status="done")
     except Exception as exc:  # noqa: BLE001
-        _log.exception("update_task failed: %s", exc)
+        _log.exception("persist result failed: %s", exc)
 
     data["report_id"] = report_id
     data["chain_json"] = chain
@@ -693,43 +694,44 @@ def _persist_multimodal(
     chain.append({"step": "report", "at": now_iso(), "report_sha256": report_sha, "request_id": request_id})
 
     try:
-        repo.create_report(
-            {
-                "report_id": report_id,
-                "task_id": task_id,
-                "verdict": data["verdict"],
-                "confidence": float(data["confidence"]),
-                "is_tampered": 1 if data["is_tampered"] else 0,
-                "tampered_ratio": float(data["tampered_ratio"]),
-                "report_json": report_json,
-                "report_sha256": report_sha,
-                "chain_json": chain,
-                "created_at": now_iso(),
-            }
-        )
-    except Exception as exc:  # noqa: BLE001
-        _log.exception("multimodal create_report failed: %s", exc)
-    try:
-        repo.add_evidence_files(
-            task_id,
-            [{"kind": "upload", "path": file_path,
-              "bytes": int(data.get("file_bytes") or 0), "sha256": data.get("file_sha256", "")}],
-        )
-    except Exception as exc:  # noqa: BLE001
-        _log.exception("multimodal add_evidence_files failed: %s", exc)
-    try:
-        repo.update_task(
-            task_id,
-            status="done",
-            metrics_json=data["metrics"],
-            evidence_json=data["evidence"],
-            finished_at=now_iso(),
-        )
+        with repo.transaction():
+            repo.create_report(
+                {
+                    "report_id": report_id,
+                    "task_id": task_id,
+                    "verdict": data["verdict"],
+                    "confidence": float(data["confidence"]),
+                    "is_tampered": 1 if data["is_tampered"] else 0,
+                    "tampered_ratio": float(data["tampered_ratio"]),
+                    "report_json": report_json,
+                    "report_sha256": report_sha,
+                    "chain_json": chain,
+                    "created_at": now_iso(),
+                }
+            )
+            repo.add_evidence_files(
+                task_id,
+                [{"kind": "upload", "path": file_path,
+                  "bytes": int(data.get("file_bytes") or 0), "sha256": data.get("file_sha256", "")}],
+            )
+            repo.update_task(
+                task_id,
+                status="done",
+                metrics_json=data["metrics"],
+                evidence_json=data["evidence"],
+                finished_at=now_iso(),
+            )
+            repo.outbox_add(
+                "run.finished",
+                {"task_id": task_id, "report_id": report_id,
+                 "report_sha256": report_sha, "verdict": data.get("verdict")},
+                tenant_id=tenant_id,
+            )
         METRICS.inc("dg_detect_total", content_type=content_type or "unknown",
                     verdict=str(data.get("verdict")))
         METRICS.inc("dg_task_total", content_type=content_type or "unknown", status="done")
     except Exception as exc:  # noqa: BLE001
-        _log.exception("multimodal update_task failed: %s", exc)
+        _log.exception("multimodal persist failed: %s", exc)
 
     return {
         "report_id": report_id,
