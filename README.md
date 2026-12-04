@@ -7,7 +7,7 @@ CRAF 统一取证引擎（稀疏 K1–K4 / 稠密 K5 / 块级 K6+条件项 Q / �
 REST 与内网接口、Express 网关（含零依赖等价实现）、MySQL/Redis/S3 兼容对象存储（本机已实跑）、报告哈希存证链、内容溯源证据（来源线索+感知哈希）、异议处置闭环，
 以及接真后的前端页面。可本机验证的链路均已跑通；未标定项与未验证项见第 7、9 节。
 
-> **2026-12-05 复核**：单测计数已按实跑更新（487 + 25）；复核发现的**代码缺陷与文档漂移**逐条登记在第 11 节，
+> **2026-12-05 复核**：单测计数已按实跑更新（489 + 25）；复核发现的**代码缺陷与文档漂移**逐条登记在第 11 节，
 > 本轮**只改文档、未改代码**，登记项在修复前不得对外宣称为正常。
 
 > **仓库定位（重要）**
@@ -32,7 +32,7 @@ REST 与内网接口、Express 网关（含零依赖等价实现）、MySQL/Redi
 | 文本 `POST /v1/detect/text` | 基线 | 字符 n-gram 远端重复段（复制粘贴型） |
 | AIGC 判据族 `POST /v1/detect/aigc` | 实验（只产证据） | G1–G5 五判据，按材料类型（natural/document）筛选；全部 `fuse_weight=null`，**只上报、不进融合、不给结论** |
 | 任务/报告/异议/统计/密钥 | 已实现 | `/v1/task(s)`、`/v1/report`（json/html）、`/v1/objection`（受理/列表/详情/处置）、`/v1/trace`、`/v1/stats`、`/v1/keys`、`/v1/logs` |
-| 网关 | 已实现 | 34 条路由 + 零依赖 `server.js` 等价运行器；限流/体积/路径穿越/身份头白名单；未装 express 时自动回落 |
+| 网关 | 已实现 | 35 条路由 + 零依赖 `server.js` 等价运行器；限流/体积/路径穿越/身份头白名单；未装 express 时自动回落 |
 | 存储 | 双实现 | MySQL 7 表 / Redis 6 键 + Memory 兜底；本机已用 MySQL 8.0.43 + Redis 8.12 实跑（Windows 原生二进制）；对象桶经 S3 兼容网关（SeaweedFS）双写，MinIO 客户端按 S3 协议工作 |
 | 前端 | 已构建 dist + 同源托管 | 17 条路由 / 5 个证据可视化组件；检测、报告、API 管理页已接真；**营销与表单页仍有本地伪造流程，见第 11 节** |
 
@@ -72,7 +72,7 @@ deploy/        docker-compose.yml（MySQL 8 / Redis 7 / MinIO + 建桶；本机�
 inference/     Flask 推理服务、仲裁、证据、存储、鉴权、指标、单测
 inference/channels/      深度/传统(K1-K4)/稠密(K5)/块级(K6+Q)/生成判据(G1-G5) 五个通道
 inference/orchestrator/  pipeline + CRAF 装配(craf.py) + 路由(routing.py) + 多模态路由 + 回调
-gateway/       34 条路由的网关（index.js 自动选择真 Express 或零依赖实现）
+gateway/       35 条路由的网关（index.js 自动选择真 Express 或零依赖实现）
 bench/         通道评测 / 内核评测 / 消融 / 合成集 / 决策表 / 结果（append-only CSV）
 web/           前端目标文件副本（src/ + 已构建 dist/ + 假数据校验脚本；自身不含构建配置）
 scripts/       smoke / http_e2e / env_check / init_db / migrate_db / measure_trad_baseline / verify_all / start_all
@@ -137,7 +137,7 @@ node gateway/src/index.js
 
 ```bash
 python -m compileall -q inference scripts bench
-python -m unittest discover -s inference/tests -t .   # 487 tests, OK (skipped=5)
+python -m unittest discover -s inference/tests -t .   # 489 tests, OK (skipped=5)
 python -m unittest discover -s bench/tests -t .       # 25 tests, OK (skipped=3)
 python scripts/smoke.py                               # 40/40（Flask test client，stub 后端）
 python scripts/http_e2e.py                            # 35/35（需先起 8081/8080；含 CRAF 字段/evidence_graph/legacy 契约）
@@ -203,11 +203,11 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 
 | 项 | 结果 |
 |---|---|
-| unittest | 487 tests, OK (skipped=5) |
+| unittest | 489 tests, OK (skipped=5) |
 | bench unittest | 25 tests, OK (skipped=3) |
 | smoke | 40/40（stub 后端；六件套/仲裁/报告链/四模态落库） |
 | HTTP e2e（经网关） | 35/35（含 readyz/metrics、P0-0 旁路回归、音频落库链、50 文件批量、20 次 /upload、CRAF 三源/evidence_graph 与 legacy 契约） |
-| gateway `node --test` | 46/46（34 条路由）；含同源托管静态层 8 项 |
+| gateway `node --test` | 46/46（35 条路由）；含同源托管静态层 8 项 |
 | 前端 no-fake | 9/9 计数为 0；仅覆盖 9 个固定模式（见第 11 节盲区） |
 | 真实 cv2 传统通道 | 4 图跑通（E01 参数族），trad_only macro F1=0.0981，**未标定、无统计效力** |
 | 真实 GPU 双模型前向 | 预热 1597 ms、单图深度前向 48 ms、warm 端到端 386 ms；8 并发 P50 2383 / P95 2748 ms（单卡串行） |

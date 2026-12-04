@@ -25,7 +25,7 @@
 | # | 命令（DG 根目录） | 结果 |
 |---|---|---|
 | 1 | python -m compileall -q inference scripts bench | exit 0 |
-| 2 | python -m unittest discover -s inference/tests -t . | **487 tests, OK (skipped=5)** |
+| 2 | python -m unittest discover -s inference/tests -t . | **489 tests, OK (skipped=5)** |
 | 3 | python scripts/smoke.py | **40/40 PASS**（stub 后端 + 多模态合成输入，含四模态落库） |
 | 4 | node --test gateway/test/ | **46 tests, 46 pass, 0 fail**（38 原有 + 8 同源托管） |
 | 5 | node web/scripts/verify_no_fake.mjs | **9/9 PASS**（9 类假数据/过时口径计数均为 0） |
@@ -189,7 +189,7 @@ video/audio/text/deepfake 四个接口从 501 改为基线实现（代码 `infer
   `GET /v1/task/{id}`、`GET /v1/report/{id}?format=json|html` 可取回；直接调 `agents.analyze` 不落库（无 persisted 字段）；
 - 全部阈值/帧抽样参数未标定（X-14），输出仅为证据强度，**不得写成准确率**；
 - smoke 40/40 覆盖四模态接口链路 + 落库/报告取回；http_e2e 35/35 覆盖 audio 经网关落库链 + CRAF 响应字段/legacy 契约；
-  网关 34 条路由（audio/text/deepfake 改 proxy_internal，deepfake 新增，readyz 新增；异议闭环 3 条与溯源 1 条于 2026-12-05 补齐；证据包 2 条于 P1 补齐）；
+  网关 35 条路由（audio/text/deepfake 改 proxy_internal，deepfake 新增，readyz 新增；异议闭环 3 条与溯源 1 条于 2026-12-05 补齐；证据包 2 条与报告列表 1 条于 P1/P2 补齐）；
 - 前端四页已接线（no-fake 9/9、esbuild 语法 0 失败），但未 tsc/vite build、未浏览器点击验证；
 - 未做：报告证据图模板（非图像无六件套）、外部数据集标定；MinIO 两桶已于 2026-12-05 接线（S3 协议实跑，服务端本机为 SeaweedFS，见 docs/DEPLOY.md §1.1）。
 

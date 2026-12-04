@@ -36,6 +36,8 @@
 | `audit_log` | 访问审计 | `request_id`、`ms` |
 | `outbox` | 事务性事件 | `topic`、`payload`、`published_at` |
 | `idempotency_keys` | 幂等响应 | `(tenant_id, idem_key)` 唯一 |
+| `report_projection`（P2） | 报告列表投影 | `verdict`/`confidence`/`ledger_seq`/`created_at` |
+| `log_leaf` / `log_head` / `log_subtree`（P1/P2） | 证据链 | `seq`/`leaf_hash`；`root_hash`/`signature`；分层节点快照 |
 
 迁移：`inference/store/migrations/V3__p0_queue_outbox_idem.sql`；新库由 `schema.sql` 一次建成。
 `schema_migrations` 记账 + checksum 校验由 `scripts/migrate_db.py` 维护。
@@ -76,6 +78,7 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 | `POST /v1/detect/{batch,video,audio,text,deepfake}` | 已实现 |
 | `GET /v1/task/{id}` / `GET /v1/tasks` / `GET /v1/report/{id}` | 已实现 |
 | `GET /v1/agent/capabilities` / objections / stats / logs / keys | 已实现 |
+| `GET /v1/reports`（投影列表） | 已实现（P2） |
 | `GET /v1/bundles/{task_id}` | 已实现（P1） |
 | `POST /v1/bundles/{task_id}/verify` + `scripts/dg_verify.py` | 已实现（P1） |
 
@@ -83,8 +86,8 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 
 ## 8. 可观测与门禁
 
-- 指标沿用 `observe/metrics`（RED + 队列长度 + 后端可用性）。
-- P1 增：`dg_chain_append_latency`、`dg_checkpoint_age`、`dg_proof_verify_total{result}`、`dg_dead_letter_depth`。
+- 指标沿用 `observe/metrics`（RED + 队列长度 + 后端可用性）；P2 已增 `dg_dead_letter_depth`、`dg_log_leaves`、`dg_checkpoint_age_seconds`。
+- 后续可增：`dg_proof_verify_total{result}`、`dg_run_replay_match_total`。
 - 每次合并门禁：compileall 0；`unittest discover -s inference/tests` 全绿；`scripts/audit_capabilities.py`；`scripts/check_docs.py`。
 - 混沌验证（P1）：`kill -9` worker、Redis 只读、MySQL 断连、检查点回滚 → 不丢证据、不重复入链。
 
@@ -94,7 +97,7 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 |---|---|---|
 | P0 | 事务/outbox/幂等 + 租约队列 + worker 看门狗 | **已完成** |
 | P1 | Merkle 日志 → 签名检查点 → bundle → `dg-verify` | **已完成** |
-| P2 | 读模型投影 + DB 角色 + schema_migrations 治理 | 未开始 |
+| P2 | 批量检查点/`log_subtree`、报告投影、DB 角色、指标 | **已完成** |
 | P3 | 报告/复验页 + 比赛 Demo + 开源包装 | 未开始 |
 
 ## 10. 明确不做
@@ -121,3 +124,12 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 | `126f9ba` | Merkle + Ed25519 + append/checkpoint | 15 tests OK |
 | `dbfa7eb` | bundle + verify + `dg_verify.py` | 9 tests OK；CLI 篡改 FAILED |
 | `c20f4c6` | pipeline 写链 + `/v1/bundles` API + 网关 34 路由 | 487 OK(skipped=5)；gateway 46/46 |
+| `5868ab1` | 批量检查点（默认 32）+ `log_subtree` | 21 tests OK |
+| `66c0475` | 报告投影 + `GET /v1/reports` | 489 OK；gateway 46/46 |
+| `ea026d2` | `scripts/db_roles.sql`（app/ro/ops 分权） | SQL 交付（需维护窗口执行） |
+| `5b1e389` | 死信/叶数/检查点新鲜度指标 | 33 tests OK |
+
+## 13. 演示
+
+`python scripts/demo_proof.py`：封存 → 分析结果 → 写链 → 出 bundle → 离线复验（VERIFIED）→ 篡改 1 字段（FAILED），退出码 0/2 自校验。
+`python scripts/dg_verify.py var/demo/bundle.json` 可脱离进程复验。

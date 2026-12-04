@@ -41,6 +41,7 @@
 | GET | /v1/task/{task_id} | 同上 | 已实现 | 状态/耗时/metrics/evidence/report_id |
 | GET | /v1/tasks | 同上 | 已实现 | 司法页任务列表（submitTime/completeTime 字段） |
 | GET | /v1/report/{report_id}?format=json|html|pdf | 同上 | JSON/HTML 已实现，PDF 501 | 报告 + 存证链 |
+| GET | /v1/reports?limit=&verdict= | 同上 | 已实现（P2） | 报告投影列表（不解析 report_json）；limit≤200 |
 | GET | /v1/bundles/{task_id} | 同上 | 已实现（P1） | 证据包：manifest + leaf + Merkle 路径 + Ed25519 检查点 + 公钥（自包含，可离线复验） |
 | POST | /v1/bundles/{task_id}/verify | 同上 | 已实现（P1） | 在线复验 → {status: VERIFIED\|VERIFIED_WITH_WARNINGS\|FAILED, reasons[]}；离线用 `scripts/dg_verify.py` |
 | GET | /v1/agent/capabilities | 同上 | 已实现 | 五模态均 implemented + maturity=baseline_uncalibrated；跨模态融合权重未给定 |
