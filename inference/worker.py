@@ -1,5 +1,11 @@
 """队列 worker（4.1 节 worker 进程）：消费 Redis 列表 dg:q:task，执行批任务。
 
+P0 可靠性：
+- 出队即登记租约（dg:wip zset，score=到期时间）；
+- 执行期间后台心跳续租（默认 20s），避免长任务被误回收；
+- 失败按 attempts/max_attempts 重试，超预算进 dead + 死信队列；
+- _drain 里的看门狗回收过期租约（worker 崩溃后任务自动回队）。
+
 用法：
     python -m inference.worker --once        # 处理 1 个任务后退出（联调/测试）
     python -m inference.worker --concurrency 1
@@ -8,8 +14,10 @@ GPU 并发固定为 1（8 GB 显存约束，B03 3.5）。
 from __future__ import annotations
 
 import argparse
+import threading
 import time
-from typing import Any
+from datetime import datetime, timedelta, timezone
+from typing import Any, Optional
 
 from .dgcommon.config import load_config
 from .dgcommon.errors import DGError
@@ -19,20 +27,93 @@ from .orchestrator.pipeline import execute_task, maybe_notify_batch, now_iso, pu
 __all__ = ["main", "run_once", "run_forever"]
 
 _log = get_logger("worker")
+TZ = timezone(timedelta(hours=8))
 
 
-def _failed(repo: Any, task_id: str, code: str) -> None:
+def _iso_after(seconds: int) -> str:
+    return (datetime.now(TZ) + timedelta(seconds=max(1, int(seconds)))).isoformat(timespec="milliseconds")
+
+
+class _Heartbeat:
+    """执行期间续租：DB lease_until + Redis wip 同步续期。"""
+
+    def __init__(self, repo: Any, cache: Any, task_id: str, lease: int) -> None:
+        self.repo, self.cache = repo, cache
+        self.task_id, self.lease = str(task_id), max(15, int(lease or 60))
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="dg-heartbeat", daemon=True)
+
+    def _run(self) -> None:
+        while not self._stop.wait(max(5, self.lease // 3)):
+            try:
+                self.repo.update_task(self.task_id, lease_until=_iso_after(self.lease))
+                self.cache.heartbeat_task(self.task_id, self.lease)
+            except Exception as exc:  # noqa: BLE001 - 心跳失败不中断任务
+                _log.warning("heartbeat %s failed: %s", self.task_id, exc)
+
+    def start(self) -> "_Heartbeat":
+        self._thread.start()
+        return self
+
+    def stop(self) -> None:
+        self._stop.set()
+
+
+def _claim(repo: Any, task_id: str, lease: int) -> None:
     try:
-        repo.update_task(task_id, status="failed", error_code=code, finished_at=now_iso())
+        repo.update_task(task_id, status="running", lease_until=_iso_after(lease))
     except Exception as exc:  # noqa: BLE001
-        _log.warning("update failed task %s: %s", task_id, exc)
+        _log.warning("claim %s failed: %s", task_id, exc)
+
+
+def _attempts_left(task_row: Any) -> tuple:
+    attempts = int((task_row or {}).get("attempts") or 0) + 1
+    budget = int((task_row or {}).get("max_attempts") or 3)
+    return attempts, budget
+
+
+def _retry_or_dead(repo: Any, cache: Any, task_row: Any, task_id: str, code: str) -> None:
+    """失败：未超预算回队重试；超预算置 dead 并写死信。"""
+    attempts, budget = _attempts_left(task_row)
+    try:
+        if attempts >= budget:
+            repo.update_task(task_id, status="dead", error_code=code, attempts=attempts,
+                             lease_until=None, finished_at=now_iso())
+            cache.dead_letter(task_id, code, {"attempts": attempts})
+            _log.warning("task dead %s code=%s attempts=%s", task_id, code, attempts)
+        else:
+            repo.update_task(task_id, status="pending", error_code=code, attempts=attempts, lease_until=None)
+            cache.enqueue_task(task_id)
+            _log.warning("task retry %s code=%s attempts=%s/%s", task_id, code, attempts, budget)
+    except Exception as exc:  # noqa: BLE001
+        _log.warning("retry bookkeeping failed %s: %s", task_id, exc)
+    finally:
+        cache.ack_task(task_id)
+
+
+def _reclaim(cfg: Any, repo: Any, cache: Any) -> None:
+    """看门狗：回收租约过期任务（worker 崩溃/被 kill），按重试预算决定回队或死信。"""
+    try:
+        expired = cache.reclaim_due()
+    except Exception as exc:  # noqa: BLE001
+        _log.warning("reclaim_due failed: %s", exc)
+        return
+    for task_id in expired or []:
+        row = repo.get_task(task_id)
+        if not row:
+            continue
+        if str(row.get("status")) not in ("running", "pending"):
+            continue
+        _log.warning("reclaim abandoned task %s status=%s", task_id, row.get("status"))
+        _retry_or_dead(repo, cache, row, task_id, "lease_expired")
 
 
 def run_once(cfg: Any, repo: Any, cache: Any, timeout: int = 5) -> bool:
     """取一个任务并执行；无任务返回 False。"""
+    lease = int(cfg.get("app.lease_seconds", 60) or 60)
     task_id = None
     try:
-        task_id = cache.dequeue_task(timeout=timeout)
+        task_id = cache.dequeue_task(timeout=timeout, lease=lease)
     except Exception as exc:  # noqa: BLE001
         _log.warning("dequeue failed: %s", exc)
         return False
@@ -41,16 +122,28 @@ def run_once(cfg: Any, repo: Any, cache: Any, timeout: int = 5) -> bool:
     row = repo.get_task(task_id)
     if not row:
         _log.warning("task %s not found, skipped", task_id)
+        cache.ack_task(task_id)
         return True
+    if str(row.get("status")) in ("done", "dead"):
+        _log.info("task %s already %s, skipped", task_id, row.get("status"))
+        cache.ack_task(task_id)
+        return True
+
+    _claim(repo, task_id, lease)
+    beat = _Heartbeat(repo, cache, task_id, lease).start()
     try:
         data = execute_task(row, cfg, repo, cache)
         _log.info("task done %s verdict=%s", task_id, data.get("verdict"))
+        cache.ack_task(task_id)
     except DGError as exc:
         _log.warning("task failed %s: %s", task_id, exc)
-        _failed(repo, task_id, exc.code)
+        _retry_or_dead(repo, cache, row, task_id, exc.code)
     except Exception as exc:  # noqa: BLE001
         _log.exception("task crashed %s: %s", task_id, exc)
-        _failed(repo, task_id, "internal_error")
+        _retry_or_dead(repo, cache, row, task_id, "internal_error")
+    finally:
+        beat.stop()
+
     batch_id = row.get("batch_id")
     if batch_id:
         try:
@@ -64,7 +157,8 @@ def run_once(cfg: Any, repo: Any, cache: Any, timeout: int = 5) -> bool:
 
 
 def _drain(cfg: Any, repo: Any, cache: Any) -> None:
-    """投递 dg:cb:retry 到期批次（失败不抛出，worker 不退出）。"""
+    """看门狗回收 + 投递 dg:cb:retry 到期批次（失败不抛出，worker 不退出）。"""
+    _reclaim(cfg, repo, cache)
     try:
         summary = pump_callbacks(cache, repo, cfg)
         if summary.get("drained"):

@@ -5,6 +5,7 @@ import unittest
 
 from inference.store.redis_store import MemoryCache
 from inference.store.repo import MemoryRepo
+from inference.worker import _reclaim, _retry_or_dead
 
 _D = "a" * 64
 
@@ -78,6 +79,33 @@ class QueueLeaseTest(unittest.TestCase):
         cache.dead_letter("t1", "boom", {"attempts": 3})
         self.assertEqual(cache._dead[-1]["task_id"], "t1")
         self.assertEqual(cache._dead[-1]["reason"], "boom")
+
+
+class WorkerRetryTest(unittest.TestCase):
+    def test_failure_retries_then_dead(self):
+        repo, cache = MemoryRepo(), MemoryCache()
+        row = repo.create_task({"tenant_id": "t1", "max_attempts": 1, "sha256": _D,
+                                "file_path": "/x.png", "file_bytes": 1})
+        task_id = row["task_id"]
+        cache.enqueue_task(task_id)
+        cache.dequeue_task(lease=60)
+        _retry_or_dead(repo, cache, row, task_id, "invalid_image")
+        self.assertEqual(repo.get_task(task_id)["status"], "dead")
+        self.assertEqual(len(cache._dead), 1)
+        self.assertEqual(cache._dead[-1]["reason"], "invalid_image")
+
+    def test_reclaim_expired_lease(self):
+        import time
+
+        repo, cache = MemoryRepo(), MemoryCache()
+        row = repo.create_task(_task())
+        task_id = row["task_id"]
+        cache.enqueue_task(task_id)
+        cache.dequeue_task(lease=60)
+        cache._wip[task_id] = time.time() - 1  # 人为过期
+        _reclaim({}, repo, cache)
+        self.assertEqual(repo.get_task(task_id)["status"], "pending")
+        self.assertEqual(repo.get_task(task_id)["attempts"], 1)
 
 
 if __name__ == "__main__":
