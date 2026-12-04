@@ -44,11 +44,12 @@ TABLES: Dict[str, Tuple[str, ...]] = {
     "idempotency_keys": ("tenant_id", "idem_key", "response_json", "created_at"),
     "log_leaf": ("tree_id", "seq", "leaf_hash", "payload", "created_at"),
     "log_head": ("tree_id", "tree_size", "root_hash", "signature", "created_at"),
+    "log_subtree": ("tree_id", "subtree_id", "nodes", "revision", "created_at"),
 }
 PRIMARY_KEYS = {"tenant": "tenant_id", "api_key": "api_key_id", "task": "task_id",
                 "report": "report_id", "objection": "objection_id"}
 DT_COLS = {"created_at", "started_at", "finished_at", "handled_at", "lease_until", "published_at"}
-JSON_COLS = {"metrics_json", "evidence_json", "report_json", "chain_json", "payload", "response_json"}
+JSON_COLS = {"metrics_json", "evidence_json", "report_json", "chain_json", "payload", "response_json", "nodes"}
 FLOAT_COLS = {"confidence", "tampered_ratio"}
 
 

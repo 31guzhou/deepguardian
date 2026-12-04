@@ -27,11 +27,14 @@ def build(repo: Any, task_id: str) -> Optional[Dict[str, Any]]:
             break
     if index is None or payload is None:
         return None
-    hashes = [str(r["leaf_hash"]) for r in rows[: index + 1]]
-    proof = merkle.inclusion_path(hashes, index)
-    head = ledger.get_head(repo, index + 1)
+    head = ledger.latest_head(repo)
+    if head is None or int(head.get("tree_size") or 0) < index + 1:
+        head = ledger.checkpoint(repo)
     if head is None:
         return None
+    size = int(head["tree_size"])
+    hashes = [str(r["leaf_hash"]) for r in ledger.rows(repo)[:size]]
+    proof = merkle.inclusion_path(hashes, index)
     report = repo.get_report_by_task(task_id) or {}
     evidence = repo.list_evidence(task_id) or []
     return {

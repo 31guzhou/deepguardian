@@ -39,7 +39,7 @@ def verify_bundle(bundle: Dict[str, Any], pubkey_pem: bytes = b"") -> Tuple[str,
     index = bundle["leaf"].get("index")
     if index is None:
         index = -1
-    if int(head.get("tree_size") or 0) != int(index) + 1:
+    if int(head.get("tree_size") or 0) < int(index) + 1:
         reasons.append("checkpoint_size_mismatch")
 
     pem = pubkey_pem or str(bundle.get("pubkey") or "").encode("utf-8")

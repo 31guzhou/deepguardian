@@ -35,7 +35,7 @@ class MerkleTest(unittest.TestCase):
 
 
 class LedgerAppendTest(unittest.TestCase):
-    def test_append_and_head(self):
+    def test_append_then_checkpoint(self):
         from inference.ledger import ledger
 
         repo = MemoryRepo()
@@ -43,10 +43,25 @@ class LedgerAppendTest(unittest.TestCase):
         second = ledger.append(repo, {"task_id": "t2", "report_sha256": _D})
         self.assertEqual(first["seq"], 1)
         self.assertEqual(second["seq"], 2)
-        head = ledger.get_head(repo, second["tree_size"])
+        self.assertIsNone(ledger.latest_head(repo))  # 默认批量 32，未到阈值不出检查点
+        head = ledger.checkpoint(repo)
         self.assertEqual(head["tree_size"], 2)
+        self.assertIsNotNone(ledger.get_head(repo, 2))
         leaves = ledger.leaf_hashes(repo, head["tree_size"])
         self.assertEqual(leaves, [first["leaf_hash"], second["leaf_hash"]])
+        subtree = repo._one("log_subtree", {"tree_id": 1, "subtree_id": "2"})
+        self.assertIsNotNone(subtree)
+        self.assertEqual(len(subtree["nodes"]["levels"]), 2)
+
+    def test_batch_checkpoint_at_threshold(self):
+        from inference.ledger import ledger
+
+        repo = MemoryRepo()
+        ledger.append(repo, {"i": 1}, batch_size=2)
+        self.assertIsNone(ledger.latest_head(repo))
+        out = ledger.append(repo, {"i": 2}, batch_size=2)
+        self.assertIsNotNone(out["checkpoint"])
+        self.assertEqual(out["checkpoint"]["tree_size"], 2)
 
 
 if __name__ == "__main__":
