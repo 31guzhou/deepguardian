@@ -21,8 +21,8 @@ try {
 
 Push-Location $root
 try {
-  Write-Host '[3/4] 体积预算（report）'
-  & $node 'web\scripts\check_bundle_budget.mjs' --report
+  Write-Host '[3/4] 体积预算（enforce；目标 entry≤180/chunk≤60/css≤40 KB gzip）'
+  & $node 'web\scripts\check_bundle_budget.mjs' --enforce
   if ($LASTEXITCODE -ne 0) { throw "budget 失败 ($LASTEXITCODE)" }
 
   Write-Host '[4/4] 产物与假数据校验'

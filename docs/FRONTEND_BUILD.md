@@ -34,8 +34,8 @@ npm run budget      # 体积基线报告
 
 | 指标 | 实测 | v2 目标 | 状态 |
 |---|---|---|---|
-| 首屏 JS gzip（入口） | **201.9 KB** | ≤180 KB | 未达标（W4 拆路由/懒加载） |
-| 单 chunk gzip | 201.9 KB（当前只有入口） | ≤60 KB | 未达标（W4） |
+| 首屏 JS gzip（入口） | **100.9 KB**（W0 基线 201.9） | ≤180 KB | 达标（W4a 路由懒加载） |
+| 单 chunk gzip | **42.7 KB**（最大 `p-smart_consult`；20+ 路由 chunk） | ≤60 KB | 达标（W4a） |
 | CSS gzip | 28.4 KB | ≤40 KB | 达标 |
 | 最大页面行数 | 949（`p-free_detect/index.tsx`） | ≤250 | 未达标（W4） |
 | 前端测试 | 1 用例（ErrorBoundary） | ≥60 | 29（W2 后） |
@@ -148,14 +148,42 @@ eslint    → 0 error / 0 warning
 2. **`crossModalApplied` 读 `metrics.cross_modal_applied`**：后端若未输出该字段则恒为 false → `presentVerdict` 不阻断（宁可少断言，不可多断言）。
 3. **`@ts-nocheck` 的 `main.tsx` 未清理**，只在其中加了 Provider 包裹；清理留 W4。
 
+## 2C. W4a 路由懒加载（已实施）
+
+### 2C.1 落地内容
+
+| 项 | 文件 | 说明 |
+|---|---|---|
+| 路由级懒加载 | `src/router/index.tsx` | 17 个页面改 `React.lazy`，`Suspense` 兜底"页面加载中"；`ErrorBoundary` 保留在 Suspense 内 |
+| 预算强制 | `web/scripts/check_bundle_budget.mjs`、`package.json`、`build_web.ps1` | 预算达标后 `--enforce` 打开：entry≤180 / chunk≤60 / css≤40 KB gzip，超了构建立即失败 |
+| 清理 | `src/router/index.tsx` | 删除每次路由变化都打印的 `console.log`（并移除对父窗口的重复 postMessage 调试输出） |
+
+### 2C.2 实测（本机，`vite build` + gzip level 9）
+
+| 指标 | W3 | W4a | 目标 |
+|---|---|---|---|
+| 入口 JS gzip | 210.0 KB | **100.9 KB** | ≤180 ✅ |
+| 最大路由 chunk gzip | —（单 chunk） | **42.7 KB**（`p-smart_consult`） | ≤60 ✅ |
+| CSS gzip | 28.5 KB | 29.3 KB | ≤40 ✅ |
+| 产物体积校验 | PASS | PASS（38 个 assets） | — |
+| 假数据校验 | PASS | PASS（全 0） | — |
+
+`npm run budget` 现为 enforce，构建脚本第 3 步超预算即 throw。
+
+### 2C.3 尚未做（仍是 W4 主体）
+
+1. **页面行数未降**：`p-free_detect` 949 行、`p-judicial_detect` 803、`p-api_manage` 759 未拆 widgets/features（目标 ≤250）。
+2. 未做意图预取（hover/focus preload），首进每页多一次小 chunk 请求（≤8 KB gzip，实测可接受）。
+3. LCP/INP 未测（W5）。
+
 ## 3. 已知技术债清单（W0 冻结）
 
 | 项 | 位置 | 处理 Wave |
 |---|---|---|
 | `@ts-nocheck` 文件 | 见 `grep -rl "@ts-nocheck" web/src` | W4 逐页清 |
 | 最大页面 949 行 | `p-free_detect`、`p-judicial_detect`、`p-api_manage` | W4 拆 widgets/features |
-| 页面内自建 loading/缓存 | 多个页面 `useState` | W3 换 Query |
-| 单入口 chunk 无路由拆分 | `router/index.tsx` 全静态 import | W4 `React.lazy` |
+| 页面内自建 loading/缓存 | 多个页面 `useState` | W3b 换 Query |
+| ~~单入口 chunk 无路由拆分~~ | 已由 W4a 路由懒加载解决 | ✅ |
 | 字体/图标 ~1.1 MB | `src/assets/fonts`、fontawesome | W6 子集化/按需 |
 | CSP 需 `unsafe-inline` | 大量 inline style | W6 token 化 |
 
@@ -163,13 +191,26 @@ eslint    → 0 error / 0 warning
 
 ```powershell
 cd web
-npm run typecheck
-npm run lint
-npm test
-npm run build
-npm run budget
+npm run typecheck        # tsc -b
+npm run lint             # eslint src --max-warnings 0（I1 边界 + I5 反模式）
+npm run verify:contracts # 契约生成物无漂移
+npm test                 # vitest run（29 用例）
+npm run build            # tsc -b && vite build
+npm run budget           # --enforce：entry≤180/chunk≤60/css≤40 KB gzip
 cd ..
+node web/scripts/verify_dist.mjs web/dist
 node web/scripts/verify_no_fake.mjs
 ```
 
-W0 状态：以上全部可跑；typecheck/lint/test/build/verify 绿，budget 为 report（超目标但不阻断）。
+当前状态：以上全部绿。`npm ci && npm run build` 已在干净 node_modules 上实测通过（610 packages，20s）。
+尚未接入 CI（仓库无 CI 配置），门禁目前是本地脚本，见 §5。
+
+## 5. 下一步（未做）
+
+| 项 | 说明 |
+|---|---|
+| W3b | 列表/异议/管理页换 Query，删页面内 loading/缓存；`services/api.ts` 退役 |
+| W4b | 拆 `p-free_detect`/`p-judicial_detect`/`p-api_manage` 到 widgets/features（行数门禁） |
+| W5 | Playwright 5 条 E2E、axe 4 页、Web Vitals 上报 |
+| W6 | Radix 原语替换手写 Dialog/Tabs、token 语义化、字体子集化 |
+| CI | 把 §4 命令接进流水线（仓库当前无 CI；不能宣称"CI 已强制"） |

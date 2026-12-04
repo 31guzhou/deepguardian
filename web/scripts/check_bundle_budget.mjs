@@ -59,4 +59,4 @@ if (fails.length) {
   console.log('\n[budget] 全部在预算内');
 }
 if (enforce && fails.length) process.exit(1);
-console.log(`[budget] mode=${enforce ? 'enforce' : 'report'}（W0 基线为 report，不阻断）`);
+console.log(`[budget] mode=${enforce ? 'enforce' : 'report'}（目标 entry≤180 / chunk≤60 / css≤40 KB gzip）`);
