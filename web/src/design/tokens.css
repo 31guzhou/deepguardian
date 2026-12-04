@@ -8,13 +8,13 @@
   --dg-sand: #ece8e1;
   --dg-ink: #14181d;
   --dg-ink-2: #3c444c;
-  --dg-ink-3: #6d757e;
+  --dg-ink-3: #5f6670;
   --dg-line: #ddd8d0;
   --dg-line-2: #c3bcb1;
 
-  /* 判词色：只在结论/风险出现 */
-  --dg-forged: #ad3529;
-  --dg-suspect: #9a6a16;
+  /* 判词色：只在结论/风险出现（对比度按 10.5px 正文 ≥4.5:1 校） */
+  --dg-forged: #a02f24;
+  --dg-suspect: #8a5d10;
   --dg-clear: #1d6152;
   --dg-forged-soft: #f8ebe8;
   --dg-suspect-soft: #f8f0df;

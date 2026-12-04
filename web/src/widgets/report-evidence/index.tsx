@@ -48,7 +48,7 @@ export default function ReportEvidence({ images, boxes }: Props) {
                 ) : null}
               </div>
             ) : (
-              <div className="flex h-[320px] items-center justify-center"><span className="dg-small">本报告没有返回证据图</span></div>
+              <div className="flex h-[320px] items-center justify-center"><span className="dg-small" style={{ color: 'var(--dg-desk-text-2)' }}>本报告没有返回证据图</span></div>
             )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-2.5" style={{ borderColor: 'var(--dg-line)' }}>

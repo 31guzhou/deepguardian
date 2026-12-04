@@ -42,6 +42,10 @@ npm run budget      # 体积基线报告
 | ESLint | 0 error / 0 warning | 0 | 达标 |
 | tsc strict | 0 error | 0 | 达标 |
 | verify_no_fake | 全 0 | 0 | 达标 |
+| E2E（5 流） | 0 | 5/5 | 达标 |
+| axe 4 页 | 未测 | critical 0 / serious 0 | 达标（含对比度） |
+| LCP（实验室） | 未测 | 4 页 < 2.0 s | 达标（非 field） |
+| INP / CLS | 未测 | ≤200 ms / 稳定 | **未测** |
 
 ### 1.3 存量豁免（只减不增）
 
@@ -213,10 +217,12 @@ eslint    → 0 error / 0 warning
 | 单测/集成 | `vitest`（10 个文件） | **36 passed** |
 | jsdom a11y | `src/test/a11y.ts` + 异议页测试 | critical=0（`color-contrast` 关闭，jsdom 无颜色计算） |
 | Playwright E2E | `web/e2e/flows.spec.ts` | **5/5 passed**（真实 Chromium 1255；后端用 `page.route` stub）：首页、登录校验/口令显隐、异议列表→详情→completed 无动作、异议提交→受理对话框、报告页结论+溯源 |
-| 浏览器 axe | `web/e2e/a11y.spec.ts` | **4 页 0 critical**（首页/登录/异议/报告；`color-contrast` 仍关闭，配色对比度未由机器保证） |
+| 浏览器 axe | `web/e2e/a11y.spec.ts` | **4 页 critical=0**（首页/登录/异议/报告） |
+| 颜色对比度 | `web/e2e/perf.spec.ts` | axe `color-contrast` 开启后重新测：4 页 **serious=0**（初测 home 31 / login 6 / report 17，通过调深 `--dg-ink-3`/`--dg-forged`/`--dg-suspect` 与深底占位文案修复） |
+| LCP（实验室） | `web/e2e/perf.spec.ts` | 4 页 **< 2.0s**（本机 headless Chromium，非 field 数据） |
 | 浏览器安装 | 本机 | 官方 CDN 被阻断，改用 npmmirror 下载 chromium 1255 + ffmpeg + headless shell，成功 |
 
-仍未做：LCP/INP/CLS 实测与上报、视觉快照回归。
+仍未做：INP/CLS 实测与上报（INP 需真实交互与 field 数据，未测）；视觉快照回归。
 
 ## 2G. CI（等价方案，未接 GitHub Actions）
 
@@ -259,7 +265,7 @@ eslint    → 0 error / 0 warning
 | Tabs 替换 | `src/widgets/free-detect/tab-bar.tsx` | 6 个 tab 改 Radix Tabs（键盘左右切换/aria 由原语负责），样式与选中态不变 |
 | 组件文档 | `docs/FRONTEND_COMPONENTS.md` | 原语、通用 widget、页面级 widget 命名与使用约束 |
 
-未完成：token 语义化只到"新组件用 `var(--dg-*)` + 表单样式集中"，存量硬编码色值未全量替换；字体/图标未子集化（~1.1 MB）；组件文档是 Markdown 而非应用内页面。
+未完成：token 语义化做到"判词/次级文字 token 按对比度校正 + 新组件用 token"，存量页面仍有硬编码色值（如 `#14181d`）未全量替换；字体/图标未子集化（~1.1 MB）；组件文档是 Markdown 而非应用内页面；`@ts-nocheck` 已清零、`no-explicit-any` 已开启（见 §1.3）。
 
 ## 2K. W4b 批次 3（4 页已拆，并行执行）
 

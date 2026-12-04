@@ -8,8 +8,8 @@
 pwsh -File D:\DG\web\scripts\ci_gates.ps1
 ```
 
-顺序：`tsc -b → eslint src --max-warnings 0 → gen_contracts --check → vitest → check_page_size → vite build → budget --enforce + verify_no_fake → Playwright E2E + axe`。
-本机结果：全绿（vitest 36；E2E 5/5；axe 4 页 0 critical；entry 98.6 KB gzip；17/17 页 ≤250）。
+顺序：`tsc -b → eslint src --max-warnings 0 → gen_contracts --check → vitest → check_page_size → vite build → budget --enforce + verify_no_fake → Playwright E2E + axe + perf`。
+本机结果：全绿（vitest 36；Playwright 11 tests＝5 流 + 4 页 axe + LCP/对比度；对比度 serious=0；entry 98.6 KB gzip；17/17 页 ≤250）。
 
 ## 2. 可直接粘贴到 GitHub UI 的 workflow
 
