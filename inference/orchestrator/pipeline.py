@@ -60,6 +60,12 @@ def _json_sha256(obj: Dict[str, Any]) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def _evidence_digest(items) -> str:
+    """证据文件 sha256 集合的规范化哈希（写入证据链叶子）。"""
+    digests = sorted(str(i.get("sha256") or "") for i in (items or []))
+    return hashlib.sha256(json.dumps(digests, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
 def _ext(filename: str) -> str:
     return filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
 
@@ -461,6 +467,10 @@ def _persist_result(data: Dict[str, Any], tenant_id: str, api_key_id: Optional[s
                 _object_put(cfg, "dg-evidence", "%s/%s.png" % (task_id, kind), fh.read())
 
     # P0：报告 + 证据文件 + 任务状态 + outbox 同事务提交，异常整体回滚，不留半成品。
+    # P1：证据链叶子与检查点同事务写入。
+    from ..ledger import ledger
+
+    ledger_meta = {}
     try:
         with repo.transaction():
             repo.create_report(row)
@@ -478,6 +488,11 @@ def _persist_result(data: Dict[str, Any], tenant_id: str, api_key_id: Optional[s
                  "report_sha256": report_sha, "verdict": data.get("verdict")},
                 tenant_id=tenant_id,
             )
+            ledger_meta = ledger.append(repo, {
+                "task_id": task_id, "tenant_id": tenant_id,
+                "report_sha256": report_sha, "evidence_sha256": _evidence_digest(items),
+            })
+        data["ledger"] = ledger_meta
         METRICS.inc("dg_detect_total", content_type="image", verdict=str(data.get("verdict")))
         METRICS.inc("dg_task_total", content_type="image", status="done")
     except Exception as exc:  # noqa: BLE001
@@ -693,6 +708,9 @@ def _persist_multimodal(
     report_sha = _json_sha256(report_json)
     chain.append({"step": "report", "at": now_iso(), "report_sha256": report_sha, "request_id": request_id})
 
+    from ..ledger import ledger
+
+    ledger_meta = {}
     try:
         with repo.transaction():
             repo.create_report(
@@ -727,6 +745,10 @@ def _persist_multimodal(
                  "report_sha256": report_sha, "verdict": data.get("verdict")},
                 tenant_id=tenant_id,
             )
+            ledger_meta = ledger.append(repo, {
+                "task_id": task_id, "tenant_id": tenant_id,
+                "report_sha256": report_sha, "evidence_sha256": str(data.get("file_sha256") or ""),
+            })
         METRICS.inc("dg_detect_total", content_type=content_type or "unknown",
                     verdict=str(data.get("verdict")))
         METRICS.inc("dg_task_total", content_type=content_type or "unknown", status="done")
@@ -741,6 +763,7 @@ def _persist_multimodal(
         "tenant_id": tenant_id,
         "api_key_id": api_key_id,
         "timings": data["evidence"]["timings"],
+        "ledger": ledger_meta,
     }
 
 

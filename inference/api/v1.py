@@ -10,6 +10,8 @@ from flask import Blueprint, Response, jsonify, request
 from ..dgcommon.errors import DGError
 from ..dgcommon.logging import get_logger
 from ..dgcommon.response import ok
+from ..evidence import bundle as bundle_mod
+from ..evidence.verify import verify_bundle
 from ..orchestrator import pipeline
 from ..orchestrator.router import capabilities, not_implemented
 from . import deps
@@ -350,6 +352,29 @@ def get_report(report_id: str):
     if fmt == "pdf":
         raise DGError("not_implemented", "PDF 导出未启用（X-16：首版只做 JSON/HTML）")
     raise DGError("invalid_request", "format 只支持 json|html|pdf")
+
+
+@v1_bp.route("/bundles/<task_id>", methods=["GET"])
+def get_bundle(task_id: str):
+    """P1：证据包（自包含，可离线复验；不含内部路径与密钥）。"""
+    deps.authenticate()
+    bundle = bundle_mod.build(deps.repo(), task_id)
+    if bundle is None:
+        raise DGError("not_found", "证据包不存在: %s" % task_id)
+    deps.audit(200)
+    return jsonify(bundle)
+
+
+@v1_bp.route("/bundles/<task_id>/verify", methods=["POST"])
+def verify_bundle_endpoint(task_id: str):
+    """P1：在线复验（离线请用 scripts/dg_verify.py）。"""
+    deps.authenticate()
+    bundle = bundle_mod.build(deps.repo(), task_id)
+    if bundle is None:
+        raise DGError("not_found", "证据包不存在: %s" % task_id)
+    status, reasons = verify_bundle(bundle)
+    deps.audit(200)
+    return jsonify({"task_id": str(task_id), "status": status, "reasons": reasons})
 
 
 @v1_bp.route("/agent/capabilities", methods=["GET"])

@@ -60,6 +60,10 @@ const ROUTES = Object.freeze([
   route('POST', '/v1/auth/login', '/v1/auth/login', 'proxy'),
   route('POST', '/v1/auth/refresh', '/v1/auth/refresh', 'proxy'),
 
+  // ---- 证据包与离线复验（P1）----
+  route('GET', '/v1/bundles/:task', '/v1/bundles/:task', 'proxy'),
+  route('POST', '/v1/bundles/:task/verify', '/v1/bundles/:task/verify', 'proxy'),
+
   // ---- 证据图（方案 4.2 第 15 行）：方案目标是对象存储/本地卷，当前统一代理到 Flask /evidence ----
   route('GET', '/evidence/:task/:file', '/evidence/:task/:file', 'static_evidence'),
 
