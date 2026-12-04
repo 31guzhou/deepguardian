@@ -311,7 +311,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 | 15 | `/v1/tasks` 无服务端分页，“共 N 条”取首 50 行 → >50 条静默截断 | `inference/api/v1.py:250, 268`；`p-user_center/index.tsx:75, 366` |
 | 16 | 前端无 `not_applicable` 的 stage 中文映射（四模态页面显示英文）；`CapabilityEntry` 缺 `maturity` | `web/src/components/MetricPanel.tsx:10-16`；`api.ts:259-266` |
 | 17 | `uploadXHR` 无 `timeout`、无 abort；进度回调只在司法页 batch 分支传入 | `api.ts:460-489`；`p-judicial_detect/index.tsx:278` |
-| 18 | 判定色语义：`isReal = result !== 'fake'` → `suspicious/undetermined` 也套绿色对勾 | `p-free_detect/index.tsx:311, 841-864` |
+| 18 | ~~判定色语义：`isReal = result !== 'fake'` → `suspicious/undetermined` 也套绿色对勾~~ **已修复（W3）**：自由检测页改走 `presentVerdict`，suspicious 琥珀、undetermined 灰 | `p-free_detect/index.tsx`；`entities/report/model.ts` |
 | 19 | 注册/忘记密码**本地假成功**（不请求接口），忘记密码页还宣称“重新签发会话令牌”；两页均在页内自述未接入 | `p-register/index.tsx:267-273, 526`；`p-forgot_password/index.tsx:39, 224, 449` |
 | 20 | 登录/注册/忘记密码三套口令规则互不一致，且各页 RULES 又各写一版 | `p-login:100-102`；`p-register:128-133, 42-43`；`p-forgot:92, 119-121` |
 | 21 | 任务状态命名错位：后端 `pending/running/done/failed`，司法页自定义 `processing/completed` 并本地映射 | `p-judicial_detect/index.tsx:23, 92-97` |

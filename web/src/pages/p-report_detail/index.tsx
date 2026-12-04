@@ -4,8 +4,8 @@ import { PublicShell } from '../../components/AppShell';
 import { Btn, Honesty, Pill } from '../../design/ui';
 import EvidenceGraphView from '../../components/EvidenceGraph';
 import { getReport, ApiError, ReportPayload, ChainStep, EvidenceImage, Box, CrafPayload } from '../../services/api';
+import { presentVerdict, type Tone } from '../../entities/report/model';
 
-const VERDICT_ZH: Record<string, string> = { real: '未发现篡改', fake: '检测到篡改痕迹', suspicious: '疑似篡改 · 建议人工复核', undetermined: '无法判定' };
 const CONTENT_ZH: Record<string, string> = { image: '图片文件', deepfake: '深度伪造图片', video: '视频文件', audio: '音频文件', text: '文本文件' };
 const EVIDENCE_ZH: Record<string, string> = {
   original: '原始材料',
@@ -17,12 +17,8 @@ const EVIDENCE_ZH: Record<string, string> = {
 };
 const EVIDENCE_ORDER = ['original', 'deep_overlay', 'deep_heatmap', 'trad_lines', 'deep_mask', 'trad_mask'];
 
-const tone = (verdict?: string): 'forged' | 'suspect' | 'clear' | 'muted' => {
-  if (verdict === 'fake') return 'forged';
-  if (verdict === 'suspicious') return 'suspect';
-  if (verdict === 'real') return 'clear';
-  return 'muted';
-};
+const toneToPill = (t: Tone): 'forged' | 'suspect' | 'clear' | 'muted' =>
+  t === 'red' ? 'forged' : t === 'amber' ? 'suspect' : t === 'green' ? 'clear' : 'muted';
 
 const fmtBytes = (n?: number): string => {
   if (!Number.isFinite(n) || !n) return '';
@@ -123,7 +119,16 @@ export default function ReportDetailPage() {
   const graph = craf?.evidence_graph ?? null;
   const graphSummary = graph ? graph.nodes.length + ' 节点 / ' + (graph.edges || []).length + ' 边' : '未返回图谱';
   const activeImg = images[activeEvidence] || images.original;
-  const verdictTone = tone(payload?.verdict);
+  // 结论呈现单一出口（v2 §4.3）：页面不再自己决定颜色/文案。
+  const presentation = payload
+    ? presentVerdict({
+      verdict: payload.verdict,
+      confidence: typeof payload.confidence === 'number' ? payload.confidence : 0,
+      calibrated: metrics?.calibrated === true,
+      crossModalApplied: metrics?.cross_modal_applied === true,
+    })
+    : null;
+  const verdictTone = presentation ? toneToPill(presentation.tone) : 'muted';
   const available = EVIDENCE_ORDER.filter((k) => images[k]);
 
   return (
@@ -167,8 +172,11 @@ export default function ReportDetailPage() {
                   <span className="dg-label">{CONTENT_ZH[String(report?.content_type || '')] || '未知内容'} · {report?.filename || '—'}</span>
                 </div>
                 <h1 className="mt-4 text-[34px] font-semibold leading-tight tracking-[-0.03em]" style={{ color: verdictTone === 'forged' ? 'var(--dg-forged)' : verdictTone === 'suspect' ? 'var(--dg-suspect)' : verdictTone === 'clear' ? 'var(--dg-clear)' : 'var(--dg-ink)' }}>
-                  {VERDICT_ZH[String(payload.verdict)] || String(payload.verdict)}
+                  {presentation?.label || '—'}
                 </h1>
+                {presentation?.caveat ? (
+                  <p className="dg-small mt-2" style={{ color: 'var(--dg-ink-3)' }}>{presentation.caveat}</p>
+                ) : null}
                 <p className="dg-body mt-3 max-w-[640px]">
                   {rationale.length > 0 ? rationale.map((r) => r.text).join('；') : isTampered ? '判定为篡改内容，仲裁指标见下。' : '未发现篡改特征，仲裁指标见下。'}
                 </p>
@@ -440,7 +448,7 @@ export default function ReportDetailPage() {
                 <Btn size="sm" variant="ghost" onClick={handleExpertReview}>申请专家复核</Btn>
                 <Btn size="sm" variant="ghost" onClick={handleDownloadHtml}>下载 HTML 报告</Btn>
               </div>
-              <span className="dg-small">文件大小 {fmtBytes((report as unknown as { file_bytes?: number })?.file_bytes) || '—'} · 材料仅存于本地</span>
+              <span className="dg-small">文件大小 {fmtBytes((report as unknown as { file_bytes?: number })?.file_bytes) || '—'}</span>
             </div>
             <div className="dg-wrap pb-12">
               <Honesty>

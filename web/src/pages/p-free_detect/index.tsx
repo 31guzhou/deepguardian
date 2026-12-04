@@ -19,6 +19,7 @@ import {
 import EvidenceGrid from '../../components/EvidenceGrid';
 import ImageLayer from '../../components/ImageLayer';
 import MetricPanel from '../../components/MetricPanel';
+import { presentVerdict } from '../../entities/report/model';
 
 const TABS: Array<{ id: TabType; label: string }> = [
   { id: 'image', label: '图片检测' },
@@ -307,8 +308,6 @@ const FreeDetectorPage: React.FC = () => {
     'fa-file';
 
   // 展示字段派生：缺失一律显示 —
-  const result = detectionData ? detectionData.result : null;
-  const isReal = result !== null ? result !== 'fake' : null;
   const confidenceText =
     detectionData && typeof detectionData.confidence === 'number' ? `${detectionData.confidence}%` : '—';
   const totalMs = detectionData?.evidence?.timings?.total_ms;
@@ -318,6 +317,19 @@ const FreeDetectorPage: React.FC = () => {
     ? detectionData.rationale?.map((item) => item.text).join('；') || '无'
     : '';
   const calibrated = detectionData ? detectionData.metrics?.calibrated === true : false;
+  // 结论呈现单一出口：suspicious/undetermined 不再套绿色对勾（README 已知问题 #18）。
+  const presentation = detectionData
+    ? presentVerdict({
+      verdict: detectionData.result,
+      confidence: typeof detectionData.confidence === 'number' ? detectionData.confidence / 100 : 0,
+      calibrated,
+      crossModalApplied: detectionData.metrics?.cross_modal_applied === true,
+    })
+    : null;
+  const tone = presentation?.tone ?? 'gray';
+  const toneBg = tone === 'green' ? 'bg-[#e9f2ef]' : tone === 'amber' ? 'bg-[#fbf3e3]' : tone === 'red' ? 'bg-[#f8ebe8]' : 'bg-[#f1f2f4]';
+  const toneIcon = tone === 'green' ? 'fa-check text-[#1d6152]' : tone === 'amber' ? 'fa-exclamation-circle text-[#b07d1a]' : tone === 'red' ? 'fa-exclamation-triangle text-[#ad3529]' : 'fa-minus text-[#6d757e]';
+  const toneText = tone === 'green' ? 'text-[#1d6152]' : tone === 'amber' ? 'text-[#b07d1a]' : tone === 'red' ? 'text-[#ad3529]' : 'text-[#6d757e]';
   const evidenceImages: Record<string, EvidenceImage> = detectionData?.evidence?.images || {};
   const evidenceBoxes: Box[] = detectionData?.evidence?.boxes || [];
   const overlayImage = evidenceImages.deep_heatmap?.url || evidenceImages.deep_overlay?.url;
@@ -838,19 +850,14 @@ const FreeDetectorPage: React.FC = () => {
                 
                 <div className={`${styles.resultCard} rounded-[2px] p-6 mb-6`}>
                   <div className="flex items-center space-x-4 mb-4">
-                    <div className={`w-16 h-16 ${isReal ? 'bg-[#e9f2ef]' : 'bg-[#f8ebe8]'} rounded-full flex items-center justify-center`}>
-                      <i className={`fas ${isReal ? 'fa-check text-[#1d6152]' : 'fa-exclamation-triangle text-[#ad3529]'} text-2xl`}></i>
+                    <div className={`w-16 h-16 ${toneBg} rounded-full flex items-center justify-center`}>
+                      <i className={`fas ${toneIcon} text-2xl`}></i>
                     </div>
                     <div>
-                      <h4 className="text-xl font-bold text-[#14181d]">
-                        {result === 'real'
-                          ? '真实可能性高'
-                          : result === 'suspicious'
-                            ? '可疑内容'
-                            : result === 'undetermined'
-                              ? '无法判定'
-                              : '伪造可能性高'}
-                      </h4>
+                      <h4 className="text-xl font-bold text-[#14181d]">{presentation?.label || '—'}</h4>
+                      {presentation?.caveat ? (
+                        <p className="text-[12px] text-[#6d757e]">{presentation.caveat}</p>
+                      ) : null}
                       <p className="text-[#6d757e]">
                         {detectionData.metrics?.method
                           ? `方法：${String(detectionData.metrics.method)}${calibrated ? '' : '（阈值未校准）'}`
@@ -861,7 +868,7 @@ const FreeDetectorPage: React.FC = () => {
                   
                   <div className="grid md:grid-cols-3 gap-6 mb-6">
                     <div className="text-center">
-                      <div className={`text-3xl font-bold ${isReal ? 'text-[#1d6152]' : 'text-[#ad3529]'} mb-1`}>
+                      <div className={`text-3xl font-bold ${toneText} mb-1`}>
                         {confidenceText}
                       </div>
                       <div className="text-sm text-[#6d757e]">置信度{calibrated ? '' : '（未校准）'}</div>

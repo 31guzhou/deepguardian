@@ -122,6 +122,32 @@ tsc -b    → 0 error
 eslint    → 0 error / 0 warning
 ```
 
+## 2B. W3 状态层（部分已实施）
+
+### 2B.1 落地内容
+
+| 项 | 文件 | 说明 |
+|---|---|---|
+| Query Provider | `src/app/providers/QueryProvider.tsx` | 全局唯一 QueryClient：staleTime 30s、gcTime 5min、retry 1、关闭窗口聚焦重取；`main.tsx` 包裹 App（I2） |
+| 报告查询 | `src/entities/report/queries.ts` | `queryOptions` + `ReportPayloadSchema.parse`，页面拿到的即契约类型 |
+| 能力查询 | `src/entities/capability/queries.ts` | `['capability']` 预热用，供 Claim Gate 条件（W3b 接线） |
+| 报告页结论 | `src/pages/p-report_detail/index.tsx` | 弃用页内 `tone()/VERDICT_ZH`，改 `presentVerdict`；未标定附加 caveat |
+| 自由检测页结论 | `src/pages/p-free_detect/index.tsx` | 图标/底色/文案/置信度颜色全部由 `presentVerdict` 派生；**修掉 README #18**（suspicious/undetermined 不再套绿色对勾） |
+| 删不实文案 | 报告页 | 移除写死的"材料仅存于本地"（无能力依据） |
+
+### 2B.2 尚未做（W3b）
+
+1. 列表/异议/管理页仍用 `useEffect + useState` 自建缓存，未换 Query。
+2. `services/api.ts` 仍是旧 HTTP 实现，页面未迁到 `shared/api/http.ts`。
+3. 异议页未接 `entities/objection/model.ts` 的 `allowedActions`（页面仍自行判断可提交动作）。
+4. 页面级测试（MSW + 四态）未补；E2E 在 W5。
+
+### 2B.3 与方案的偏差 / 代价
+
+1. **首屏 gzip 201.9 → 210.0 KB**（+8.1 KB，引入 `@tanstack/react-query` 运行时）。W4 路由懒加载是抵消项；当前仍 report 模式不阻断。
+2. **`crossModalApplied` 读 `metrics.cross_modal_applied`**：后端若未输出该字段则恒为 false → `presentVerdict` 不阻断（宁可少断言，不可多断言）。
+3. **`@ts-nocheck` 的 `main.tsx` 未清理**，只在其中加了 Provider 包裹；清理留 W4。
+
 ## 3. 已知技术债清单（W0 冻结）
 
 | 项 | 位置 | 处理 Wave |

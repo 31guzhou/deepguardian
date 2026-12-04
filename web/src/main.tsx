@@ -4,6 +4,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fortawesome/fontawesome-free/css/all.min.css';
 import App from './App';
+import { QueryProvider } from './app/providers/QueryProvider';
 import './index.css';
 
 window.onerror = function(message, source, lineno, colno, error) {
@@ -52,6 +53,8 @@ window.addEventListener('unhandledrejection', function(event) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <QueryProvider>
+      <App />
+    </QueryProvider>
   </StrictMode>,
 );
