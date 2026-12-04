@@ -38,7 +38,7 @@ npm run budget      # 体积基线报告
 | 单 chunk gzip | **42.7 KB**（最大 `p-smart_consult`；20+ 路由 chunk） | ≤60 KB | 达标（W4a） |
 | CSS gzip | 28.4 KB | ≤40 KB | 达标 |
 | 最大页面行数 | **1026**（`p-free_detect`，按换行计） | ≤250 | 未达标（W4b；17/17 页已冻结，只许变小） |
-| 前端测试 | 1 用例（ErrorBoundary） | ≥60 | 31（W3b 后） |
+| 前端测试 | 1 用例（ErrorBoundary） | ≥60 | 33（W3c 后） |
 | ESLint | 0 error / 0 warning | 0 | 达标 |
 | tsc strict | 0 error | 0 | 达标 |
 | verify_no_fake | 全 0 | 0 | 达标 |
@@ -192,7 +192,19 @@ eslint    → 0 error / 0 warning
 |---|---|---|
 | 行数门禁 | `web/scripts/check_page_size.mjs`、`npm run check:size`、`build_web.ps1` 第 4 步 | 上限 250 行；17 个存量页逐个冻结当前行数（只许变小，拆完删条目）；新增页面超限即失败 |
 
-实测：17/17 页超 250（最大 `p-free_detect` 1026）。门禁只能"防恶化"，真正拆 `widgets/`+`features/` 尚未开始，按"报告/异议优先"排。
+实测：16/17 页仍超 250（最大 `p-free_detect` 1026）；`p-objection_handle` 已拆完（~160）。门禁只能"防恶化"，其余页面拆 `widgets/`+`features/` 尚未开始。
+
+## 2E. W3c 异议页（已实施，同时完成一个 W4b 拆页）
+
+| 项 | 文件 | 说明 |
+|---|---|---|
+| 实体查询 | `src/entities/objection/queries.ts` | `objectionsQuery`（列表 Zod 校验）；`useSubmitObjection`/`useHandleObjection` 成功后只 `invalidate(['objections'])`，不在前端改状态 |
+| 状态机接线 | `src/widgets/objection-detail/index.tsx` | 动作选项由 `allowedActions(toObjectionStatus(row))` 推导；completed 无动作时显示"无可用动作"，不再手写 status 判断 |
+| 拆页 | `src/widgets/{objection-list,objection-detail,objection-form}/` | 原 669 行页面拆为 3 个 widget + 薄页面（~160 行）；列表搜索/分页收敛进 widget |
+| 共享小件 | `src/shared/lib/format.ts`、`src/shared/ui/field.ts`、`src/entities/objection/view.ts` | 时间格式化、表单样式、状态文案/配色映射集中 |
+| 测试 | `src/entities/objection/queries.test.ts` | 2 条：列表解包；非法 status 在边界被拒 |
+
+页面行数：`p-objection_handle` 668 → **~160**（行数冻结条目已删除）。前端测试 33。
 
 ## 3. 已知技术债清单（W0 冻结）
 
@@ -212,7 +224,7 @@ cd web
 npm run typecheck        # tsc -b
 npm run lint             # eslint src --max-warnings 0（I1 边界 + I5 反模式）
 npm run verify:contracts # 契约生成物无漂移
-npm test                 # vitest run（31 用例）
+npm test                 # vitest run（33 用例）
 npm run build            # tsc -b && vite build
 npm run budget           # --enforce：entry≤180/chunk≤60/css≤40 KB gzip
 npm run check:size       # 页面行数：新增≤250，存量只许变小

@@ -13,7 +13,6 @@ const GRANDFATHER = {
   'p-free_detect/index.tsx': 1026,
   'p-judicial_detect/index.tsx': 873,
   'p-api_manage/index.tsx': 831,
-  'p-objection_handle/index.tsx': 669,
   'p-api_doc/index.tsx': 653,
   'p-enterprise_consult/index.tsx': 602,
   'p-smart_consult/index.tsx': 580,
