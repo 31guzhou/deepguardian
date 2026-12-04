@@ -16,12 +16,7 @@ declare global {
   }
 }
 
-const RAW_API_BASE: string = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-// "same-origin"：同源托管（网关 :8080 直接出页面），请求走 /v1 相对路径
-export const API_BASE: string = RAW_API_BASE === 'same-origin' ? '' : (RAW_API_BASE || 'http://127.0.0.1:8080');
 
-export const TOKEN_STORAGE_KEY = 'dg_token';
-export const API_KEY_STORAGE_KEY = 'dg_api_key';
 
 /* ---------------------------------------------------------------- 类型 */
 
@@ -273,220 +268,26 @@ export interface Capabilities {
   version: string;
 }
 
-/* ------------------------------------------------------------ 错误类型 */
-
-export interface ApiErrorOptions {
-  code: number;
-  details?: Record<string, unknown> | null;
-  requestId?: string;
-  status?: number;
-}
-
-/** 后端失败包裹：code = HTTP 状态，message = 15 个符号名之一。 */
-export class ApiError extends Error {
-  readonly code: number;
-  readonly details?: Record<string, unknown> | null;
-  readonly requestId?: string;
-  readonly status: number;
-
-  constructor(message: string, options: ApiErrorOptions) {
-    super(message);
-    this.name = 'ApiError';
-    this.code = options.code;
-    this.details = options.details ?? null;
-    this.requestId = options.requestId;
-    this.status = options.status ?? options.code;
-  }
-
-  get isNotImplemented(): boolean {
-    return this.code === 501;
-  }
-}
-
-/* -------------------------------------------------------- 会话存储 */
-
-export function getToken(): string | null {
-  try {
-    return window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function setToken(token: string): void {
-  window.sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
-}
-
-export function clearToken(): void {
-  try {
-    window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-  } catch {
-    /* 隐私模式下 sessionStorage 不可用：忽略 */
-  }
-}
-
-export function getApiKey(): string | null {
-  try {
-    return window.sessionStorage.getItem(API_KEY_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function setApiKey(apiKey: string): void {
-  window.sessionStorage.setItem(API_KEY_STORAGE_KEY, apiKey);
-}
-
-export function clearApiKey(): void {
-  try {
-    window.sessionStorage.removeItem(API_KEY_STORAGE_KEY);
-  } catch {
-    /* 同上 */
-  }
-}
-
-/* ---------------------------------------------------------- 请求基建 */
-
-let requestSeq = 0;
-
-/** X-Request-Id：UUID 优先；无 crypto.randomUUID 时用时间戳+自增序号（不引入随机数）。 */
-export function newRequestId(): string {
-  const maybeCrypto = globalThis.crypto as Crypto | undefined;
-  if (maybeCrypto && typeof maybeCrypto.randomUUID === 'function') {
-    return maybeCrypto.randomUUID();
-  }
-  requestSeq += 1;
-  return `web-${Date.now().toString(36)}-${requestSeq.toString(36)}`;
-}
-
-function authHeaders(): Record<string, string> {
-  const headers: Record<string, string> = { 'X-Request-Id': newRequestId() };
-  const apiKey = getApiKey();
-  if (apiKey) headers['X-Api-Key'] = apiKey;
-  const token = getToken();
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-  return headers;
-}
-
-/** 绝对 URL：/evidence/... 这类站内相对路径补 API_BASE。 */
-export function apiUrl(pathOrUrl: string): string {
-  if (!pathOrUrl) return '';
-  if (/^https?:\/\//i.test(pathOrUrl) || pathOrUrl.startsWith('data:')) return pathOrUrl;
-  if (!API_BASE) return pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`;
-  return `${API_BASE}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
-}
-
-export interface RequestOptions extends Omit<RequestInit, 'body'> {
-  json?: unknown;
-  body?: BodyInit | null;
-}
-
-interface Envelope<T> {
-  code: number;
-  message: string;
-  request_id?: string;
-  data?: T | null;
-  details?: Record<string, unknown> | null;
-}
-
-function parseEnvelope<T>(text: string, httpStatus: number): Envelope<T> {
-  try {
-    const parsed = JSON.parse(text) as Envelope<T>;
-    if (parsed && typeof parsed === 'object') return parsed;
-  } catch {
-    /* 非 JSON：按 HTTP 失败处理 */
-  }
-  throw new ApiError(`后端返回非 JSON（HTTP ${httpStatus}）`, {
-    code: httpStatus,
-    status: httpStatus,
-  });
-}
-
-function throwIfFailed<T>(envelope: Envelope<T>, httpStatus: number): T {
-  if (envelope.code !== 0) {
-    throw new ApiError(envelope.message || 'request_failed', {
-      code: envelope.code,
-      details: envelope.details ?? null,
-      requestId: envelope.request_id,
-      status: httpStatus,
-    });
-  }
-  if (httpStatus >= 400) {
-    throw new ApiError(envelope.message || 'request_failed', {
-      code: envelope.code || httpStatus,
-      details: envelope.details ?? null,
-      requestId: envelope.request_id,
-      status: httpStatus,
-    });
-  }
-  return envelope.data as T;
-}
-
-/** 统一请求：JSON 收发 + 错误包裹解析。 */
-export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { json, headers: extraHeaders, body: rawBody, ...rest } = options;
-  const headers = { ...authHeaders(), ...(extraHeaders as Record<string, string> | undefined) };
-  let body = rawBody ?? null;
-  if (json !== undefined) {
-    headers['Content-Type'] = 'application/json';
-    body = JSON.stringify(json);
-  }
-  const response = await fetch(apiUrl(path), { ...rest, headers, body });
-  const text = await response.text();
-  return throwIfFailed(parseEnvelope<T>(text, response.status), response.status);
-}
-
-/** 取 HTML/纯文本响应（报告 html 导出用）。 */
-export async function requestText(path: string, options: RequestOptions = {}): Promise<string> {
-  const headers = { ...authHeaders(), ...(options.headers as Record<string, string> | undefined) };
-  const response = await fetch(apiUrl(path), { ...options, headers });
-  const text = await response.text();
-  if (!response.ok) {
-    let message = `HTTP ${response.status}`;
-    try {
-      const envelope = JSON.parse(text) as Envelope<unknown>;
-      if (envelope && envelope.message) message = envelope.message;
-    } catch {
-      /* 保持 HTTP 状态文案 */
-    }
-    throw new ApiError(message, { code: response.status, status: response.status });
-  }
-  return text;
-}
-
-export type ProgressHandler = (percent: number, loaded: number, total: number) => void;
-
-/** XMLHttpRequest 上传：upload.onprogress 报真实进度。 */
-export function uploadXHR<T>(
-  path: string,
-  form: FormData,
-  onProgress?: ProgressHandler,
-): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', apiUrl(path), true);
-    const headers = authHeaders();
-    Object.keys(headers).forEach((key) => xhr.setRequestHeader(key, headers[key]));
-    if (onProgress) {
-      xhr.upload.onprogress = (event: ProgressEvent) => {
-        const total = event.lengthComputable ? event.total : 0;
-        const percent = total > 0 ? Math.min(100, Math.round((event.loaded / total) * 100)) : 0;
-        onProgress(percent, event.loaded, total);
-      };
-    }
-    xhr.onload = () => {
-      try {
-        const envelope = parseEnvelope<T>(xhr.responseText, xhr.status);
-        resolve(throwIfFailed(envelope, xhr.status));
-      } catch (error) {
-        reject(error);
-      }
-    };
-    xhr.onerror = () => reject(new ApiError('网络错误：无法连接后端', { code: 0, status: 0 }));
-    xhr.ontimeout = () => reject(new ApiError('请求超时', { code: 0, status: 0 }));
-    xhr.send(form);
-  });
-}
+/* ------------------------------------------------------------ 错误类型与请求基建 */
+// W3b：唯一 HTTP 实现收敛到 shared/api/http；本文件只保留接口函数与 DTO。
+export {
+  ApiError,
+  API_BASE,
+  TOKEN_STORAGE_KEY,
+  API_KEY_STORAGE_KEY,
+  apiUrl,
+  authHeaders,
+  newRequestId,
+  getToken,
+  setToken,
+  clearToken,
+  getApiKey,
+  setApiKey,
+} from '../shared/api/http';
+import { request, requestText, uploadXHR, type ProgressHandler } from '../shared/api/http';
+export { request, requestText, uploadXHR };
+export type { RequestOptions } from '../shared/api/http';
+export type { ProgressHandler };
 
 /* -------------------------------------------------------------- 接口 */
 

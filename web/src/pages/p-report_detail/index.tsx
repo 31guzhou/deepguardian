@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { PublicShell } from '../../components/AppShell';
 import { Btn, Honesty, Pill } from '../../design/ui';
 import EvidenceGraphView from '../../components/EvidenceGraph';
 import { getReport, ApiError, ReportPayload, ChainStep, EvidenceImage, Box, CrafPayload } from '../../services/api';
 import { presentVerdict, type Tone } from '../../entities/report/model';
+import { reportQuery } from '../../entities/report/queries';
 
 const CONTENT_ZH: Record<string, string> = { image: '图片文件', deepfake: '深度伪造图片', video: '视频文件', audio: '音频文件', text: '文本文件' };
 const EVIDENCE_ZH: Record<string, string> = {
@@ -35,48 +37,28 @@ export default function ReportDetailPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const reportId = searchParams.get('report_id');
-  const [payload, setPayload] = useState<ReportPayload | null>(null);
-  const [chain, setChain] = useState<ChainStep[]>([]);
-  const [loadError, setLoadError] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
   const [activeEvidence, setActiveEvidence] = useState<string>('original');
+
+  // W3b：服务端状态唯一副本进 Query；页面不再自建 payload/chain/loading/error 四份 state。
+  const reportQueryResult = useQuery({ ...reportQuery(reportId ?? ''), enabled: Boolean(reportId) });
+  const payload = (reportQueryResult.data ?? null) as ReportPayload | null;
+  const chain: ChainStep[] = payload && Array.isArray(payload.chain_json) ? payload.chain_json : [];
+  const isLoading = reportQueryResult.isLoading;
+  const loadError = !reportId
+    ? '未指定报告编号（缺少 report_id 查询参数）'
+    : reportQueryResult.error
+      ? reportQueryResult.error instanceof ApiError
+        ? reportQueryResult.error.code === 404
+          ? '报告不存在'
+          : '报告加载失败：' + reportQueryResult.error.message
+        : '报告加载失败：网络错误，请确认网关与接口基址'
+      : '';
 
   useEffect(() => {
     const original = document.title;
     document.title = '鉴定报告 - DeepGuardian';
     return () => { document.title = original; };
   }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      if (!reportId) {
-        setLoadError('未指定报告编号（缺少 report_id 查询参数）');
-        setIsLoading(false);
-        return;
-      }
-      setIsLoading(true);
-      setLoadError('');
-      try {
-        const result = await getReport(reportId, 'json');
-        if (typeof result === 'string') throw new ApiError('报告格式不支持', { code: 500 });
-        if (cancelled) return;
-        setPayload(result);
-        setChain(Array.isArray(result.chain_json) ? result.chain_json : []);
-      } catch (error) {
-        if (cancelled) return;
-        setPayload(null);
-        setChain([]);
-        setLoadError(error instanceof ApiError
-          ? (error.code === 404 ? '报告不存在' : '报告加载失败：' + (error.message.includes('（') ? error.message : error.message + '（' + error.code + '）'))
-          : '报告加载失败：网络错误，请确认网关与接口基址');
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    };
-    load();
-    return () => { cancelled = true; };
-  }, [reportId]);
 
   const handleDownloadHtml = async () => {
     if (!reportId) return;
@@ -158,6 +140,9 @@ export default function ReportDetailPage() {
             <div className="mt-6 flex gap-3">
               <Btn to="/free-detect">去检测</Btn>
               <Btn to="/user-center" variant="ghost">检测记录</Btn>
+              {reportQueryResult.error ? (
+                <Btn variant="ghost" onClick={() => reportQueryResult.refetch()}>重试</Btn>
+              ) : null}
             </div>
           </div>
         </div>

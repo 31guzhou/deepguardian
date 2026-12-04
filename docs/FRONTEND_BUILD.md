@@ -38,7 +38,7 @@ npm run budget      # 体积基线报告
 | 单 chunk gzip | **42.7 KB**（最大 `p-smart_consult`；20+ 路由 chunk） | ≤60 KB | 达标（W4a） |
 | CSS gzip | 28.4 KB | ≤40 KB | 达标 |
 | 最大页面行数 | 949（`p-free_detect/index.tsx`） | ≤250 | 未达标（W4） |
-| 前端测试 | 1 用例（ErrorBoundary） | ≥60 | 29（W2 后） |
+| 前端测试 | 1 用例（ErrorBoundary） | ≥60 | 31（W3b 后） |
 | ESLint | 0 error / 0 warning | 0 | 达标 |
 | tsc strict | 0 error | 0 | 达标 |
 | verify_no_fake | 全 0 | 0 | 达标 |
@@ -176,6 +176,20 @@ eslint    → 0 error / 0 warning
 2. 未做意图预取（hover/focus preload），首进每页多一次小 chunk 请求（≤8 KB gzip，实测可接受）。
 3. LCP/INP 未测（W5）。
 
+## 2B-补. W3b（已实施：HTTP 收敛 + 报告页 Query）
+
+| 项 | 文件 | 说明 |
+|---|---|---|
+| 单一 HTTP 实现 | `src/services/api.ts` | 600→402 行：删除重复的 ApiError/存储/request/requestText/uploadXHR，全部由 `shared/api/http.ts` 提供并原样导出；页面 import 路径不变 |
+| 报告页 Query 化 | `src/pages/p-report_detail/index.tsx` | 删 `payload/chain/loadError/isLoading` 四份 useState 与整段 `useEffect` 请求；改 `useQuery(reportQuery)`；loading/error/空/成功四态保留，错误卡新增"重试"（`refetch`） |
+| 查询测试 | `src/entities/report/queries.test.ts` | 2 条：契约内解包成功；不符合契约在边界抛错（不污染缓存） |
+
+仍未做：异议页/列表页仍是 `useEffect + useState`；异议页未接 `allowedActions`；`services/api.ts` 的 DTO 仍是页面事实类型（生成物类型收窄留到页面重构）。
+
+## 2D. W4b（未开始）
+
+页面行数未动：`p-free_detect` 949 / `p-judicial_detect` 803 / `p-api_manage` 759。拆 `widgets/` 与 `features/` 是下一批工作的主体，按"报告/异议优先"排序；行数门禁尚未加进 ESLint（先拆完再加，避免长期红灯）。
+
 ## 3. 已知技术债清单（W0 冻结）
 
 | 项 | 位置 | 处理 Wave |
@@ -194,7 +208,7 @@ cd web
 npm run typecheck        # tsc -b
 npm run lint             # eslint src --max-warnings 0（I1 边界 + I5 反模式）
 npm run verify:contracts # 契约生成物无漂移
-npm test                 # vitest run（29 用例）
+npm test                 # vitest run（31 用例）
 npm run build            # tsc -b && vite build
 npm run budget           # --enforce：entry≤180/chunk≤60/css≤40 KB gzip
 cd ..
