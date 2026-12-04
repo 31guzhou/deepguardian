@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional
 from . import merkle, signing
 from ..store.repo import now_iso
 
-__all__ = ["TREE_ID", "append", "get_head", "leaf_hashes", "head_bytes", "verify_head"]
+__all__ = ["TREE_ID", "append", "get_head", "leaf_hashes", "rows", "head_bytes", "verify_head"]
 
 TREE_ID = 1
 
@@ -32,6 +32,10 @@ def leaf_hashes(repo: Any, size: Optional[int] = None) -> List[str]:
     if size is not None:
         rows = rows[:max(0, int(size))]
     return [str(r["leaf_hash"]) for r in rows]
+
+
+def rows(repo: Any) -> List[Dict[str, Any]]:
+    return _rows(repo)
 
 
 def append(repo: Any, payload: Dict[str, Any]) -> Dict[str, Any]:
