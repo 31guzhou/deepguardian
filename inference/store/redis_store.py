@@ -3,6 +3,8 @@
 键空间（前缀取 store.redis.prefix，默认 dg:）：
     dg:quota:{tenant}:{YYYYMM}  月度配额计数（TTL 35 天）
     dg:q:task                   待处理任务队列（LPUSH 入队 / BRPOP 出队，FIFO）
+    dg:wip                      运行中任务 zset（score = 租约到期时间戳；P0）
+    dg:q:dead                   死信队列（JSON：task_id/reason/at；P0）
     dg:res:{sha256}:{model_ver} 结果缓存（TTL 由调用方给，方案 7 天）
     dg:cb:retry                 回调重试 zset（score = 下次投递时间戳）
     dg:lock:gpu                 GPU 互斥锁（SET NX PX 30s）
@@ -85,9 +87,33 @@ class Cache:
 
     def enqueue_task(self, task_id): return self.client().lpush(self._k("q:task"), str(task_id))
 
-    def dequeue_task(self, timeout=5):
+    def dequeue_task(self, timeout=5, lease=60):
+        """出队并登记租约（wip zset，score = 到期时间）；崩溃由 reclaim_due 回收。"""
         item = self.client().brpop(self._k("q:task"), timeout=max(1, int(timeout or 1)))
-        return None if not item else str(item[1])
+        if not item:
+            return None
+        task_id = str(item[1])
+        self.client().zadd(self._k("wip"), {task_id: time.time() + int(lease or 60)})
+        return task_id
+
+    def heartbeat_task(self, task_id, lease=60):
+        return self.client().zadd(self._k("wip"), {str(task_id): time.time() + int(lease or 60)})
+
+    def ack_task(self, task_id):
+        return self.client().zrem(self._k("wip"), str(task_id))
+
+    def reclaim_due(self, now_ts=None):
+        """取回租约到期任务（返回 task_id 列表并移出 wip）。"""
+        cutoff = float(now_ts if now_ts is not None else time.time())
+        due = self.client().zrangebyscore(self._k("wip"), "-inf", cutoff)
+        if due:
+            self.client().zrem(self._k("wip"), *due)
+        return [str(item) for item in due or []]
+
+    def dead_letter(self, task_id, reason, payload=None):
+        body = dict(payload or {})
+        body.update({"task_id": str(task_id), "reason": str(reason or ""), "at": int(time.time())})
+        return self.client().lpush(self._k("q:dead"), json.dumps(body, ensure_ascii=False))
 
     def queue_len(self): return int(self.client().llen(self._k("q:task")))
 
@@ -162,6 +188,8 @@ class MemoryCache(Cache):
         self._cond = threading.Condition(self._lock)
         self._gpu = None
         self._cb = {}
+        self._wip = {}
+        self._dead = []
 
     def health(self):
         return {"driver": "memory", "ok": bool(self.ok), "instances": self.instances,
@@ -190,7 +218,7 @@ class MemoryCache(Cache):
             self._queue.append(str(task_id))
             self._cond.notify()
 
-    def dequeue_task(self, timeout=5):
+    def dequeue_task(self, timeout=5, lease=60):
         """阻塞最多 timeout 秒；与 Redis BRPOP 语义一致（超时返回 None）。"""
         deadline = time.time() + max(0.0, float(timeout or 0))
         with self._cond:
@@ -199,7 +227,33 @@ class MemoryCache(Cache):
                 if remain <= 0:
                     return None
                 self._cond.wait(min(remain, 1.0))
-            return self._queue.popleft()
+            task_id = str(self._queue.popleft())
+            self._wip[task_id] = time.time() + int(lease or 60)
+            return task_id
+
+    def heartbeat_task(self, task_id, lease=60):
+        with self._lock:
+            if str(task_id) in self._wip:
+                self._wip[str(task_id)] = time.time() + int(lease or 60)
+
+    def ack_task(self, task_id):
+        with self._lock:
+            self._wip.pop(str(task_id), None)
+
+    def reclaim_due(self, now_ts=None):
+        cutoff = float(now_ts if now_ts is not None else time.time())
+        with self._lock:
+            due = [key for key, deadline in self._wip.items() if deadline <= cutoff]
+            for key in due:
+                self._wip.pop(key, None)
+        return due
+
+    def dead_letter(self, task_id, reason, payload=None):
+        body = dict(payload or {})
+        body.update({"task_id": str(task_id), "reason": str(reason or ""), "at": int(time.time())})
+        with self._lock:
+            self._dead.append(body)
+        return len(self._dead)
 
     def queue_len(self):
         with self._lock:

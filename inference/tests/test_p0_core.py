@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import unittest
 
+from inference.store.redis_store import MemoryCache
 from inference.store.repo import MemoryRepo
 
 _D = "a" * 64
@@ -54,6 +55,29 @@ class IdempotencyTest(unittest.TestCase):
         repo.idem_put("t1", "k1", {"n": 1})
         got = repo.idem_put("t1", "k1", {"n": 2})
         self.assertEqual(got["response_json"], {"n": 1})
+
+
+class QueueLeaseTest(unittest.TestCase):
+    def test_dequeue_sets_lease_then_reclaim(self):
+        import time
+
+        cache = MemoryCache()
+        cache.enqueue_task("t1")
+        self.assertEqual(cache.dequeue_task(timeout=1, lease=1), "t1")
+        self.assertEqual(cache.reclaim_due(time.time() + 5), ["t1"])
+
+    def test_ack_prevents_reclaim(self):
+        cache = MemoryCache()
+        cache.enqueue_task("t1")
+        cache.dequeue_task(timeout=1, lease=60)
+        cache.ack_task("t1")
+        self.assertEqual(cache.reclaim_due(now_ts=10**12), [])
+
+    def test_dead_letter_records_reason(self):
+        cache = MemoryCache()
+        cache.dead_letter("t1", "boom", {"attempts": 3})
+        self.assertEqual(cache._dead[-1]["task_id"], "t1")
+        self.assertEqual(cache._dead[-1]["reason"], "boom")
 
 
 if __name__ == "__main__":
