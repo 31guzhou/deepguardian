@@ -32,18 +32,21 @@ TABLES: Dict[str, Tuple[str, ...]] = {
     "tenant": ("tenant_id", "name", "plan", "created_at"),
     "api_key": ("api_key_id", "tenant_id", "key_prefix", "key_hash", "role", "quota_month", "status", "created_at"),
     "task": ("task_id", "batch_id", "tenant_id", "content_type", "scene", "status", "sha256", "file_path",
-             "file_bytes", "error_code", "metrics_json", "evidence_json", "created_at", "started_at", "finished_at"),
+             "file_bytes", "error_code", "metrics_json", "evidence_json", "created_at", "started_at", "finished_at",
+             "lease_until", "attempts", "max_attempts", "idempotency_key"),
     "report": ("report_id", "task_id", "verdict", "confidence", "is_tampered", "tampered_ratio",
                "report_json", "report_sha256", "chain_json", "created_at"),
     "evidence_file": ("task_id", "kind", "path", "bytes", "sha256"),
     "objection": ("objection_id", "report_id", "contact_method", "contact_info", "reason", "status",
                   "reply", "created_at", "handled_at"),
     "audit_log": ("tenant_id", "api_key_id", "method", "path", "status_code", "ip", "ms", "request_id", "created_at"),
+    "outbox": ("tenant_id", "topic", "payload", "created_at", "published_at", "attempts", "last_error"),
+    "idempotency_keys": ("tenant_id", "idem_key", "response_json", "created_at"),
 }
 PRIMARY_KEYS = {"tenant": "tenant_id", "api_key": "api_key_id", "task": "task_id",
                 "report": "report_id", "objection": "objection_id"}
-DT_COLS = {"created_at", "started_at", "finished_at", "handled_at"}
-JSON_COLS = {"metrics_json", "evidence_json", "report_json", "chain_json"}
+DT_COLS = {"created_at", "started_at", "finished_at", "handled_at", "lease_until", "published_at"}
+JSON_COLS = {"metrics_json", "evidence_json", "report_json", "chain_json", "payload", "response_json"}
 FLOAT_COLS = {"confidence", "tampered_ratio"}
 
 
@@ -208,7 +211,8 @@ class Repo(ABC):
         out = {"task_id": str(uuid.uuid4()), "batch_id": None, "tenant_id": "", "content_type": "image",
                "scene": "free", "status": "pending", "sha256": "", "file_path": "", "file_bytes": 0,
                "error_code": None, "metrics_json": None, "evidence_json": None, "created_at": now_iso(),
-               "started_at": None, "finished_at": None}
+               "started_at": None, "finished_at": None, "lease_until": None,
+               "attempts": 0, "max_attempts": 3, "idempotency_key": None}
         out.update({k: v for k, v in (row or {}).items() if k in out})
         return self._insert("task", out)
 

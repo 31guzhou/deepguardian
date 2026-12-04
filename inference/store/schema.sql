@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS task (
   tenant_id    CHAR(36) NOT NULL,
   content_type ENUM('image','video','audio','text','deepfake') NOT NULL,   -- V2 补 deepfake
   scene        VARCHAR(32) NOT NULL DEFAULT 'free',
-  status       ENUM('pending','running','done','failed') NOT NULL,
+  status       ENUM('pending','running','done','failed','dead') NOT NULL,
   sha256       CHAR(64) NOT NULL,
   file_path    VARCHAR(512) NOT NULL,
   file_bytes   BIGINT NOT NULL,
@@ -41,7 +41,13 @@ CREATE TABLE IF NOT EXISTS task (
   created_at   DATETIME(3) NOT NULL,
   started_at   DATETIME(3) NULL,
   finished_at  DATETIME(3) NULL,
+  lease_until  DATETIME(3) NULL,          -- V3：任务租约到期（worker 心跳续租）
+  attempts     INT NOT NULL DEFAULT 0,    -- V3：已尝试次数
+  max_attempts INT NOT NULL DEFAULT 3,    -- V3：重试预算
+  idempotency_key CHAR(64) NULL,          -- V3：幂等键
   KEY idx_status (status),
+  KEY idx_lease (status, lease_until),
+  UNIQUE KEY uk_idem (tenant_id, idempotency_key),
   KEY idx_batch (batch_id),
   KEY idx_sha256 (sha256),
   KEY idx_tenant_time (tenant_id, created_at),
@@ -102,6 +108,28 @@ CREATE TABLE IF NOT EXISTS audit_log (
   created_at  DATETIME(3) NOT NULL,
   KEY idx_tenant_time (tenant_id, created_at),
   KEY idx_request (request_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- V3：事务性 outbox（业务写与事件写同事务；relay 至少一次投递）
+CREATE TABLE IF NOT EXISTS outbox (
+  id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+  tenant_id   CHAR(36) NOT NULL,
+  topic       VARCHAR(64) NOT NULL,
+  payload     JSON NOT NULL,
+  created_at  DATETIME(3) NOT NULL,
+  published_at DATETIME(3) NULL,
+  attempts    INT NOT NULL DEFAULT 0,
+  last_error  VARCHAR(256) NULL,
+  KEY idx_outbox_pending (published_at, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- V3：幂等响应表（重复请求直接返回首次结果，不重复入库/计费）
+CREATE TABLE IF NOT EXISTS idempotency_keys (
+  tenant_id     CHAR(36) NOT NULL,
+  idem_key      CHAR(64) NOT NULL,
+  response_json JSON NOT NULL,
+  created_at    DATETIME(3) NOT NULL,
+  PRIMARY KEY (tenant_id, idem_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 SET FOREIGN_KEY_CHECKS = 1;
