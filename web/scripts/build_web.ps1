@@ -7,11 +7,11 @@ $root = 'D:\DG'
 
 Push-Location $web
 try {
-  Write-Host '[1/4] tsc -b'
+  Write-Host '[1/5] tsc -b'
   & $node 'node_modules\typescript\bin\tsc' -b
   if ($LASTEXITCODE -ne 0) { throw "tsc 失败 ($LASTEXITCODE)" }
 
-  Write-Host '[2/4] vite build'
+  Write-Host '[2/5] vite build'
   $env:VITE_API_BASE_URL = 'same-origin'
   & $node 'node_modules\vite\bin\vite.js' build
   if ($LASTEXITCODE -ne 0) { throw "vite build 失败 ($LASTEXITCODE)" }
@@ -21,11 +21,15 @@ try {
 
 Push-Location $root
 try {
-  Write-Host '[3/4] 体积预算（enforce；目标 entry≤180/chunk≤60/css≤40 KB gzip）'
+  Write-Host '[3/5] 体积预算（enforce；目标 entry≤180/chunk≤60/css≤40 KB gzip）'
   & $node 'web\scripts\check_bundle_budget.mjs' --enforce
   if ($LASTEXITCODE -ne 0) { throw "budget 失败 ($LASTEXITCODE)" }
 
-  Write-Host '[4/4] 产物与假数据校验'
+  Write-Host '[4/5] 页面行数门禁（W4b 只许拆小）'
+  & $node 'web\scripts\check_page_size.mjs'
+  if ($LASTEXITCODE -ne 0) { throw "page size 失败 ($LASTEXITCODE)" }
+
+  Write-Host '[5/5] 产物与假数据校验'
   & $node 'web\scripts\verify_dist.mjs' 'web\dist'
   if ($LASTEXITCODE -ne 0) { throw "verify_dist 失败 ($LASTEXITCODE)" }
   & $node 'web\scripts\verify_no_fake.mjs'

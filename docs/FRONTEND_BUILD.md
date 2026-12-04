@@ -37,7 +37,7 @@ npm run budget      # 体积基线报告
 | 首屏 JS gzip（入口） | **100.9 KB**（W0 基线 201.9） | ≤180 KB | 达标（W4a 路由懒加载） |
 | 单 chunk gzip | **42.7 KB**（最大 `p-smart_consult`；20+ 路由 chunk） | ≤60 KB | 达标（W4a） |
 | CSS gzip | 28.4 KB | ≤40 KB | 达标 |
-| 最大页面行数 | 949（`p-free_detect/index.tsx`） | ≤250 | 未达标（W4） |
+| 最大页面行数 | **1026**（`p-free_detect`，按换行计） | ≤250 | 未达标（W4b；17/17 页已冻结，只许变小） |
 | 前端测试 | 1 用例（ErrorBoundary） | ≥60 | 31（W3b 后） |
 | ESLint | 0 error / 0 warning | 0 | 达标 |
 | tsc strict | 0 error | 0 | 达标 |
@@ -186,16 +186,20 @@ eslint    → 0 error / 0 warning
 
 仍未做：异议页/列表页仍是 `useEffect + useState`；异议页未接 `allowedActions`；`services/api.ts` 的 DTO 仍是页面事实类型（生成物类型收窄留到页面重构）。
 
-## 2D. W4b（未开始）
+## 2D. W4b（未开始，门禁先行）
 
-页面行数未动：`p-free_detect` 949 / `p-judicial_detect` 803 / `p-api_manage` 759。拆 `widgets/` 与 `features/` 是下一批工作的主体，按"报告/异议优先"排序；行数门禁尚未加进 ESLint（先拆完再加，避免长期红灯）。
+| 项 | 文件 | 说明 |
+|---|---|---|
+| 行数门禁 | `web/scripts/check_page_size.mjs`、`npm run check:size`、`build_web.ps1` 第 4 步 | 上限 250 行；17 个存量页逐个冻结当前行数（只许变小，拆完删条目）；新增页面超限即失败 |
+
+实测：17/17 页超 250（最大 `p-free_detect` 1026）。门禁只能"防恶化"，真正拆 `widgets/`+`features/` 尚未开始，按"报告/异议优先"排。
 
 ## 3. 已知技术债清单（W0 冻结）
 
 | 项 | 位置 | 处理 Wave |
 |---|---|---|
 | `@ts-nocheck` 文件 | 见 `grep -rl "@ts-nocheck" web/src` | W4 逐页清 |
-| 最大页面 949 行 | `p-free_detect`、`p-judicial_detect`、`p-api_manage` | W4 拆 widgets/features |
+| 最大页面 1026 行（17/17 超限） | `p-free_detect`、`p-judicial_detect`、`p-api_manage` 等 | W4b 拆 widgets/features；行数已冻结 |
 | 页面内自建 loading/缓存 | 多个页面 `useState` | W3b 换 Query |
 | ~~单入口 chunk 无路由拆分~~ | 已由 W4a 路由懒加载解决 | ✅ |
 | 字体/图标 ~1.1 MB | `src/assets/fonts`、fontawesome | W6 子集化/按需 |
@@ -211,6 +215,7 @@ npm run verify:contracts # 契约生成物无漂移
 npm test                 # vitest run（31 用例）
 npm run build            # tsc -b && vite build
 npm run budget           # --enforce：entry≤180/chunk≤60/css≤40 KB gzip
+npm run check:size       # 页面行数：新增≤250，存量只许变小
 cd ..
 node web/scripts/verify_dist.mjs web/dist
 node web/scripts/verify_no_fake.mjs
