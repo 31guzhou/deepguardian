@@ -58,12 +58,15 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 - `_persist_result` / `_persist_multimodal`：报告 + 证据文件 + 任务状态 + `run.finished` outbox **一次提交**。
 - `Idempotency-Key` 请求头：`/v1/detect/image` 先查 `idempotency_keys`，命中直接返回首次响应；成功后写入。
 
-## 6. 证据链与复验（P1 设计）
+## 6. 证据链与复验（P1 已实现）
 
-- 日志表：`log_tree / log_subtree / log_leaf / log_head`（照 Trillian MySQL 7 表简化）。
-- 批量建树：每 64 leaf 或 2s 出一次 `TreeHead(TreeSize, RootHash, RootSignature)`；Ed25519 签名。
-- `dg-verify bundle/ --pubkey`：12 项校验（结构/规范化/摘要/叶子/路径/根/签名/序号单调/run manifest/判定链/等级自洽/时间戳）。
-- 输出三态：`VERIFIED / VERIFIED_WITH_WARNINGS / FAILED`。
+- 日志表（V4）：`log_leaf(tree_id, seq, leaf_hash, payload, created_at)` + `log_head(tree_id, tree_size, root_hash, signature, created_at)`。
+- 叶子：`sha256("dg:leaf:v1\0" + canonical(payload))`；节点：`sha256("dg:node:v1\0" + left + right)`。
+- 追加：事务内取 seq → 写 leaf → 重算根 → Ed25519 签名检查点（``DG_SIGNING_KEY_PATH``，默认 `var/keys/dg_ed25519.pem`）。
+- 粒度：每个 run 一个 leaf、一个检查点（`tree_size = seq`）；批量建树/`log_subtree` 留 P2。
+- 复验：`inference/evidence/verify.py` 校验 leaf 哈希、Merkle 路径、checkpoint 大小、签名、manifest 与 leaf 的一致性；
+  `scripts/dg_verify.py bundle.json` 离线执行，`0=VERIFIED`、`2=FAILED`。
+- 证据包：`GET /v1/bundles/{task_id}` 自包含 manifest + leaf + proof + checkpoint + 公钥；不暴露内部路径与私钥。
 
 ## 7. API 面
 
@@ -73,7 +76,8 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 | `POST /v1/detect/{batch,video,audio,text,deepfake}` | 已实现 |
 | `GET /v1/task/{id}` / `GET /v1/tasks` / `GET /v1/report/{id}` | 已实现 |
 | `GET /v1/agent/capabilities` / objections / stats / logs / keys | 已实现 |
-| `POST /v1/bundles/{id}/verify`（离线复验） | P1 |
+| `GET /v1/bundles/{task_id}` | 已实现（P1） |
+| `POST /v1/bundles/{task_id}/verify` + `scripts/dg_verify.py` | 已实现（P1） |
 
 约定：`Idempotency-Key`、`X-Request-Id`、`X-DG-Ms`、15 个错误码。
 
@@ -89,7 +93,7 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 | 阶段 | 内容 | 状态 |
 |---|---|---|
 | P0 | 事务/outbox/幂等 + 租约队列 + worker 看门狗 | **已完成** |
-| P1 | prev_hash → Merkle 日志 → 签名检查点 → `dg-verify` | 未开始 |
+| P1 | Merkle 日志 → 签名检查点 → bundle → `dg-verify` | **已完成** |
 | P2 | 读模型投影 + DB 角色 + schema_migrations 治理 | 未开始 |
 | P3 | 报告/复验页 + 比赛 Demo + 开源包装 | 未开始 |
 
@@ -99,7 +103,8 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 
 ## 11. 可信度
 
-- 本文件描述的 P0 行为可由代码路径直接验证：`repo.transaction()`、`redis_store` wip/dead、`worker` 心跳/看门狗、`v1.detect_image` 幂等。
+- 本文件描述的 P0/P1 行为可由代码路径直接验证：`repo.transaction()`、`redis_store` wip/dead、`worker` 心跳/看门狗、
+  `v1.detect_image` 幂等、`ledger.append/verify_bundle`、`scripts/dg_verify.py`。
 - 未实施部分不得对外表述为"已具备"。
 
 ## 12. 提交记录（分支 `feat/lead-fix-p0`）
@@ -112,3 +117,7 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 | `1d50941` | worker 心跳/看门狗/重试死信 | test_p0_core 10 OK |
 | `633dfb2` | pipeline 报告/证据/任务/outbox 单事务 | 全量 478 OK |
 | `051f841` | API `Idempotency-Key` + 本文件 + 计数同步 | 全量 478 OK / audit / check_docs |
+| `aacd398` | P0 收口基线（CRAF_PROGRESS + 提交记录） | 478 OK |
+| `126f9ba` | Merkle + Ed25519 + append/checkpoint | 15 tests OK |
+| `dbfa7eb` | bundle + verify + `dg_verify.py` | 9 tests OK；CLI 篡改 FAILED |
+| `c20f4c6` | pipeline 写链 + `/v1/bundles` API + 网关 34 路由 | 487 OK(skipped=5)；gateway 46/46 |

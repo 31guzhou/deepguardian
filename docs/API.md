@@ -41,6 +41,8 @@
 | GET | /v1/task/{task_id} | 同上 | 已实现 | 状态/耗时/metrics/evidence/report_id |
 | GET | /v1/tasks | 同上 | 已实现 | 司法页任务列表（submitTime/completeTime 字段） |
 | GET | /v1/report/{report_id}?format=json|html|pdf | 同上 | JSON/HTML 已实现，PDF 501 | 报告 + 存证链 |
+| GET | /v1/bundles/{task_id} | 同上 | 已实现（P1） | 证据包：manifest + leaf + Merkle 路径 + Ed25519 检查点 + 公钥（自包含，可离线复验） |
+| POST | /v1/bundles/{task_id}/verify | 同上 | 已实现（P1） | 在线复验 → {status: VERIFIED\|VERIFIED_WITH_WARNINGS\|FAILED, reasons[]}；离线用 `scripts/dg_verify.py` |
 | GET | /v1/agent/capabilities | 同上 | 已实现 | 五模态均 implemented + maturity=baseline_uncalibrated；跨模态融合权重未给定 |
 | POST | /v1/objection | 同上 | 已实现 | {report_id, contact_method, contact_info, reason} → 201 |
 | GET | /v1/objections?report_id=&status=&limit= | 同上 | 已实现（2026-12-05） | 按租户异议列表（经 report→task 归属过滤）；参数均可选 |
@@ -59,6 +61,10 @@
 | GET | /readyz | 无 | 已实现（Phase B） | 就绪：store/cache/channels/资产/生产门禁；未就绪 503 |
 | GET | /metrics | 无 | 已实现（Phase D，内网 8081） | 零依赖 Prometheus 文本；标签无 tenant/key，路径用模板 |
 | GET | /evidence/{task_id}/{file} | 开发态公开/生产签名 | 已实现 | 六件套 PNG |
+
+> **证据包与复验（P1）**：`bundle` 自包含，第三方只凭该 JSON 与公钥即可复验，不依赖库；
+> 校验 leaf 哈希、Merkle 路径、checkpoint 大小、Ed25519 签名与 manifest 一致性。
+> 离线命令：`python scripts/dg_verify.py bundle.json`（0=VERIFIED，2=FAILED）。
 
 ## 4. 内网接口（网关 → Flask，X-Internal-Token）
 

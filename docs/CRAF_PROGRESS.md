@@ -44,8 +44,9 @@
 
 ## 3. 最近验证基线（改动后必须重新跑并更新本行）
 
-> 2026-12-05 后端 P0 收口：inference **478** OK（skipped=5）/ bench 25 OK（skipped=3）/ audit PASS / check_docs PASS；
-> 提交 `a7fd324..051f841`（6 步）：V3 迁移、事务/outbox/幂等、租约队列、worker 看门狗、pipeline 单事务、API 幂等 + `docs/BACKEND_V2.md`。
+> 2026-12-05 后端 P1 收口：inference **487** OK（skipped=5）/ bench 25 OK（skipped=3）/ audit PASS / check_docs PASS；
+> 提交 `a7fd324..c20f4c6`（11 步）：V3 迁移、事务/outbox/幂等、租约队列、worker 看门狗、pipeline 单事务、API 幂等、
+> V4 证据链（Merkle + Ed25519 + bundle + `dg_verify.py`）。
 > 2026-12-01 收口复核：inference **409** OK（skipped=5）/ bench **25** OK（skipped=3）/ audit PASS；
 > check_docs 在 README、ACCEPTANCE、API.md 同步计数与 `/v1/detect/aigc` 后 PASS（本轮只改文档）。
 > 2026-11-29 收口（提交 `588e2d4`）：inference 325 OK / bench 22 OK / audit PASS / check_docs PASS
@@ -54,7 +55,7 @@
 
 | 门禁 | 命令 | 期望 |
 |---|---|---|
-| inference 单测 | `python -m unittest discover -s inference/tests -t .` | 478 tests OK（skipped=5） |
+| inference 单测 | `python -m unittest discover -s inference/tests -t .` | 487 tests OK（skipped=5） |
 | bench 单测 | `python -m unittest discover -s bench/tests -t .` | 25 tests OK（skipped=3） |
 | 能力审计 | `python scripts/audit_capabilities.py` | exit 0，PASS |
 | 文档漂移 | `set DG_NODE=<bundled node> & python scripts/check_docs.py` | exit 0，PASS（无 DG_NODE 会 FileNotFoundError，属环境问题） |
