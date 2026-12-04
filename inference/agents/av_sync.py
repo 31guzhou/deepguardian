@@ -16,6 +16,7 @@ model（可选）：
 from __future__ import annotations
 
 import math
+import os
 import shutil
 import subprocess
 import tempfile
@@ -299,6 +300,7 @@ def extract_wav(video: str, cfg: Any = None, sr: int = 16000) -> Tuple[Optional[
     if not ff:
         return None, "ffmpeg 不可用（av.ffmpeg 未配置且 PATH 无 ffmpeg）"
     fd, tmp = tempfile.mkstemp(suffix=".wav")
+    os.close(fd)
     Path(tmp).unlink(missing_ok=True)
     try:
         cmd = [ff, "-y", "-loglevel", "error", "-i", video, "-vn", "-ac", "1", "-ar", str(sr), tmp]
@@ -328,6 +330,7 @@ def analyze_video_bytes(blob: bytes, cfg: Any = None) -> Dict[str, Any]:
     if not blob:
         return {"status": "undetermined", "score": 0.0, "notes": ["空视频"]}
     fd, tmp = tempfile.mkstemp(suffix=".mp4")
+    os.close(fd)  # Windows：mkdir/写文件前必须关句柄，否则 cv2/ffmpeg 打开会 32 冲突
     Path(tmp).write_bytes(blob)
     try:
         cap = cv2.VideoCapture(tmp)

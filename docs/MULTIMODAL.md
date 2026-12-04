@@ -49,7 +49,8 @@
 verdict / is_tampered / confidence / tampered_ratio / metrics{method,backend,calibrated=false,...} /
 evidence{images:{},boxes,timings} / rationale / filename / file_sha256 / file_bytes`；
 经调度中枢（§7）时额外带 `orchestration{plan_sha256,budget_ms,elapsed_ms,cooperative_timeout,steps[...]}`；
-视频另带 `cross_modal{status,mode,families,calibrated,fused_p,conflict,human_review,notes}`（§8）。
+视频另带 `cross_modal{status,mode,families,calibrated,fused_p,conflict,human_review,notes}`（§8）；
+deepfake/audio 另带 `independent{kind,status,score,metrics,notes}`（§10，模型不可用时 status=unavailable，不静默降级）。
 之后可 `GET /v1/task/{task_id}`、`GET /v1/report/{report_id}?format=json|html`，与图像报告同一套接口。
 
 网关与内网：`/v1/detect/{video,audio,text,deepfake}` 全部 `proxy_internal` 到
@@ -145,11 +146,68 @@ evidence{images:{},boxes,timings} / rationale / filename / file_sha256 / file_by
 `status` 取值：`single_source`（只有一个族）/ `report_only`（标定族不足）/ `undetermined`（无分数）/
 `agree` / `conflict`。`fused_p = 1 - Π(1-p_i)`，只对已标定族计算。
 
-**现状（必须照实说）**：仓库没有真实跨模态标定集 → 生产恒为 `report_only`；建表门槛
-（样本数 ≥ 50、必须带标定集指纹）已实现并拒绝手写表冒充标定；测试用合成分数建表，只验证机制。
+**现状（必须照实说）**：已入库两张标定表（`av_sync`、`video_temporal`，都是**合成协议**，见 §10.4），
+所以带音轨视频可以算出 `fused_p` 并给出 agree/conflict；但人脸/音频的真实数据表还没落（下载未完成），
+`image_channel` 无标注集；建表门槛（每类 ≥50、必须带标定集指纹）已实现并拒绝手写表冒充标定。
 
 ## 9. 已知未做（跨模态相关的部分）
 
-- 真实跨模态标定集（带音轨、含换脸/换声音频的视频）未采集 → 无法把 `av_sync` 从 report_only 提升为证据；
-- 音频/文本/人脸三类没有独立模型，族独立但能力仍是启发式，标定也只是把启发式分归一，不是换成模型；
-- `crossmodal.mode=adjudicate` 未在真实材料上跑过，只在单测里验证行为（分歧转人工 / 一致给建议）。
+- 真实跨模态标定集（带音轨、含换脸/换声音频的视频）未采集 → 目前只有合成协议标定（§10.4），
+  真实分布上的 EER/AUC 未评估；
+- `crossmodal.mode=adjudicate` 未在真实材料上跑过，只在单测与合成 A/V 冒烟里验证行为（分歧转人工 / 一致给建议）；
+- 人脸/音频两路用公开数据集标定的流程已写好（`scripts/calibrate_independent.py`），但本次会话里
+  公开数据分片下载未完成（镜像连接被拒），表里暂时只有合成协议的两张（av_sync / video_temporal）。
+
+## 10. 独立证据族（真跨模态交叉验证的模型层）
+
+入口 `inference/channels/independent/`；权重**不入库**（`D:\data\models`），下载脚本
+`scripts/fetch_independent_models.py`（`--check` 只看状态）。
+
+### 10.1 人脸伪造（`face_vit`，family=face）
+
+| 项 | 值 |
+|---|---|
+| 模型 | agasta/virtus（ViT-base-patch16-224 二分类，MIT 许可）；id2label 0=Real, 1=Fake |
+| 输入 | 人脸裁剪（肤色候选**只用于裁剪**，不取图像通道任何分数）；无人脸 → `undetermined`（不跑模型、不猜） |
+| 输出 | `p_fake`（softmax class 1）；`metrics.face/box_norm` |
+| 边界 | 图像级二分类：不做时序、不做身份一致性；对低分辨率/侧脸/遮挡会退化 |
+
+### 10.2 音频伪造（`audio_ssl`，family=audio）
+
+| 项 | 值 |
+|---|---|
+| 模型 | WWWxp/wav2vec2_spoof_dection1（wav2vec2-base 序列分类，Apache-2.0）；id2label 0=bonafide, 1=spoof |
+| 输入 | WAV PCM（8/16/32 位，多声道取均值）→ 重采样 16 kHz，默认截断 20 s；短于 1 s → `undetermined` |
+| 输出 | `p_spoof`；`metrics.seconds/sr` |
+| 边界 | 只判合成语音；不判断环境音/音乐；非 WAV 一律 415 |
+
+### 10.3 视频时序一致性（`video_temporal`，family=temporal）
+
+| 项 | 值 |
+|---|---|
+| 模型 | torchvision RAFT-large（C_T_SKHT_V2，BSD-3 系），权重 21 MB |
+| 做法 | 连续帧 → 前向/后向光流 → 反向采样残差 + 前后向一致误差；`score = 0.5·clip(res/τr)+0.5·clip(cons/τc)` |
+| 输出 | `metrics.residual_mean/consistency_mean/pairs` |
+| 边界 | **不是伪造检测模型**；只覆盖帧间时序异常（换帧/插帧/抖动/拼接），不覆盖帧内抠改；阈值自定、由合成协议标定 |
+
+### 10.4 标定（Platt：p = P(篡改|分)）
+
+- 表格式：`{"kind":"platt", "a","b","applicable_to","n","meta":{"dataset_sha256","source","n_real","n_fake"}}`；
+- 门槛：每类 ≥50、必须带标定集指纹与来源；缺指纹的表读回即"未标定"；
+- 已入库表（`calib/crossmodal/`，见其 README.md）：
+  - `av_sync`（合成 A/V 协议 av_sync_synthetic_v1，n=160，AUC 0.99）；
+  - `video_temporal`（合成时序协议 temporal_synthetic_v1，n=160，AUC 1.00，合成集容易，不代表真实视频）。
+- 未入库（待数据）：`face_vit`、`audio_ssl`（公开数据分片下载未完成）、`image_channel`（缺篡改标注集）；
+- 重标命令：`python scripts/calibrate_independent.py --av-synthetic 80 --temporal-synthetic 80`
+
+## 11. 真交叉验证现状（不得写反）
+
+- **能做的**：视频材料现在最多有 4 个证据族（image 帧 / av 同步 / temporal 时序 / audio 音频模型），
+  其中 av 与 temporal 已标定 → `cross_modal.status ∈ agree/conflict`，`fused_p` 按 `1-Π(1-p_i)` 计算；
+  两族分歧 ≥0.35 → `human_review=true`（`scripts/smoke_independent.py` 可复现）。
+- **不能说的**：
+  - 不能说"交叉验证已实现"：temporal 与 av 的标定都来自**合成协议**，真实视频上泛化未评估；
+  - 不能说"结果由跨模态仲裁裁决"：`crossmodal.mode=report_only`，裁决不覆盖单路结论（`applied=false`）；
+  - 不能说 image 族已标定：`image_channel` 没有篡改标注集，仍是 report_only。
+- **下一步（按顺序）**：①用真实带音轨视频重标 av_sync；②`face_vit`/`audio_ssl` 用公开集标定（脚本已就绪）；
+  ③`image_channel` 需要 CASIA 类像素级标注集；④真实材料上 A/B 评估 `adjudicate` 的误判代价。

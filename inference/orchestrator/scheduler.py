@@ -17,6 +17,8 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+
+import numpy as np
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -130,6 +132,20 @@ def devise(content_type: str, cfg: Any, probe: Optional[Dict[str, Any]] = None) 
                 retries=retries, on_fail="skip", optional=True,
                 degrade_note="无音轨/无 ffmpeg：跨模态一致性证据缺失，不降级成猜"))
             plan.reasons.append({"rule": "P2", "why": "视频含音轨，追加跨模态一致性证据源（默认 report_only）"})
+        if bool(_get(cfg, "independent.enabled", True)):
+            plan.steps.append(Step(
+                "video_temporal", "视频时序一致性（RAFT 光流）", "independent.video_temporal",
+                depends_on=("decode",),
+                est_ms=float(_get(cfg, "orchestrator.planning.est_ms.video_temporal", 4000.0)),
+                retries=0, on_fail="skip", optional=True,
+                degrade_note="时序权重缺失/显存不足：时序证据缺失，不当结论"))
+            plan.steps.append(Step(
+                "audio_model", "音频伪造（wav2vec2）", "independent.audio_model",
+                depends_on=("decode",),
+                est_ms=float(_get(cfg, "orchestrator.planning.est_ms.audio_model", 2500.0)),
+                retries=0, on_fail="skip", optional=True,
+                degrade_note="无音轨/无 ffmpeg/模型缺失：音频模型证据缺失，不降级成猜"))
+            plan.reasons.append({"rule": "P4", "why": "独立模型族：时序与音频模型各自成族，供跨模态仲裁（需先标定才裁决）"})
         plan.escalation = [
             Step("decode_dense", "解码并加密抽样", "video.decode",
                  est_ms=float(_get(cfg, "orchestrator.planning.est_ms.decode", 500.0))),
@@ -297,6 +313,7 @@ def run_material(content_type: str, payload: Any, cfg: Any) -> Dict[str, Any]:
 def _run_single(ct: str, plan: Plan, payload: Any, cfg: Any) -> Dict[str, Any]:
     from ..agents import analyze
     from ..arbiter import crossmodal as cm
+    from ..channels import independent
 
     def run_step(step: Step, ctx: Dict[str, Any], timeout_ms: float) -> Any:
         return analyze(ct, payload, cfg)
@@ -306,10 +323,54 @@ def _run_single(ct: str, plan: Plan, payload: Any, cfg: Any) -> Dict[str, Any]:
     if not isinstance(data, dict):
         raise DGError("internal_error", "基线智能体未产出结果（content_type=%s）" % ct)
     data["orchestration"] = trace
+
     source = {"audio": cm.audio_source, "text": cm.text_source,
-              "deepfake": cm.image_source}.get(ct, cm.audio_source)(data, cfg)
-    data["cross_modal"] = cm.arbitrate([source], cfg)
+              "deepfake": cm.face_source}.get(ct, cm.audio_source)(data, cfg)
+    sources = [source]
+    # 独立模型族：音频（与启发式同族取最大）、人脸（face 族的独立证据）
+    kind = {"audio": "audio_model", "deepfake": "face"}.get(ct)
+    if kind and bool(_get(cfg, "independent.enabled", True)):
+        try:
+            model_out = independent.analyze(kind, payload, cfg)
+            data["independent"] = {"kind": kind, "status": model_out.get("status"),
+                                   "score": model_out.get("score"),
+                                   "metrics": model_out.get("metrics") or {},
+                                   "notes": list(model_out.get("notes") or [])}
+            sources.append(cm.audio_model_source(model_out, cfg) if ct == "audio"
+                           else cm.face_model_source(model_out, cfg))
+        except DGError as exc:
+            data.setdefault("independent", {"kind": kind, "status": "unavailable",
+                                            "score": None, "metrics": {}, "notes": [str(exc)]})
+            sources.append(cm.Source("audio_ssl" if ct == "audio" else "face_vit", None,
+                                     applicable_to="audio" if ct == "audio" else "image",
+                                     note="模型不可用：%s" % exc))
+    cross = cm.arbitrate(sources, cfg)
+    if cross["status"] == "conflict" and cross["human_review"]:
+        data.setdefault("metrics", {})["human_review"] = True
+    data["cross_modal"] = cross
     return data
+
+
+def _audio_from_video(path: str, cfg: Any) -> Dict[str, Any]:
+    """从视频里抽音轨 → 编码 WAV bytes → 音频伪造模型（无音轨/无 ffmpeg 抛 unsupported_media）。"""
+    from ..agents import av_sync
+
+    wav, why = av_sync.extract_wav(path, cfg)
+    if wav is None:
+        raise DGError("unsupported_media", "无法抽取音轨做音频模型：%s" % why)
+    import io
+    import wave as _wave
+
+    pcm = (np.clip(wav, -1.0, 1.0) * 32767.0).astype(np.int16)
+    buf = io.BytesIO()
+    with _wave.open(buf, "wb") as fh:
+        fh.setnchannels(1)
+        fh.setsampwidth(2)
+        fh.setframerate(16000)
+        fh.writeframes(pcm.tobytes())
+    from ..channels import independent
+
+    return independent.analyze("audio_model", {"bytes": buf.getvalue()}, cfg)
 
 
 def _run_video(plan: Plan, payload: Any, cfg: Any) -> Dict[str, Any]:
@@ -324,6 +385,7 @@ def _run_video(plan: Plan, payload: Any, cfg: Any) -> Dict[str, Any]:
         raise DGError("invalid_request", "未收到视频数据")
     state: Dict[str, Any] = {"path": None, "error": None, "frames": [],
                              "fps": 0.0, "total": 0, "sample_fps": 0.0, "av": None,
+                             "temporal": None, "audio_model": None,
                              "dense": False, "sample": None, "sample_dense": None}
     t0 = time.perf_counter()
     try:
@@ -368,6 +430,17 @@ def _run_video(plan: Plan, payload: Any, cfg: Any) -> Dict[str, Any]:
                     result = av_sync.analyze_video_bytes(blob, cfg)
                     state["av"] = result
                     return result
+                if step.sid == "video_temporal":
+                    from ..channels import independent
+
+                    result = independent.analyze("video_temporal",
+                                                 {"bytes": blob, "filename": filename}, cfg)
+                    state["temporal"] = result
+                    return result
+                if step.sid == "audio_model":
+                    result = _audio_from_video(state["path"], cfg)
+                    state["audio_model"] = result
+                    return result
             except DGError as exc:
                 state["error"] = state.get("error") or exc
                 raise
@@ -408,7 +481,13 @@ def _run_video(plan: Plan, payload: Any, cfg: Any) -> Dict[str, Any]:
                                               % (before, len(state["frames"]))])
 
     av = state.get("av") or {"status": "undetermined", "notes": ["未获取音视频一致性证据"]}
-    cross = cm.arbitrate([cm.video_frames_source(state["frames"], cfg), cm.av_source(av, cfg)], cfg)
+    sources = [cm.video_frames_source(state["frames"], cfg), cm.av_source(av, cfg)]
+    # 独立模型族（模型缺失/无音轨时是 score=None 的 report_only 源，如实出现在 sources 里）
+    sources.append(cm.temporal_source(state.get("temporal") or {"status": "undetermined",
+                                                               "notes": ["时序通道未执行"]}, cfg))
+    sources.append(cm.audio_model_source(state.get("audio_model") or {"status": "undetermined",
+                                                                     "notes": ["音频模型未执行"]}, cfg))
+    cross = cm.arbitrate(sources, cfg)
     timings = {"total_ms": round((time.perf_counter() - t0) * 1000.0, 3)}
     if state.get("dense"):
         trace.setdefault("notes", []).append("已执行加密抽样（sample_fps=%.1f、上限 %d 帧）" % (

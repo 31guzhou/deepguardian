@@ -96,10 +96,12 @@ def capabilities(cfg: Any = None) -> Dict[str, Any]:
         },
         "cross_modal": {
             "mode": str(_get_cfg(cfg, "crossmodal.mode", "report_only") or "report_only"),
-            "families": ["image（含视频帧/人脸，派生同族）", "av（唇音同步 lite）", "audio", "text"],
+            "families": ["image（图像通道）", "face（人脸启发式+ViT 独立模型）", "av（唇音同步 lite）",
+                         "temporal（RAFT 时序一致性，独立模型）", "audio（启发式+wav2vec2 独立模型）", "text"],
             "calibration": _cross_calib_status(cfg),
             "note": "族间噪声或合并且同族不重复计数；独立且已标定的族不足 2 个时 status=report_only",
         },
+        "independent": _independent_status(cfg),
         "channels": {
             "deep": deep,
             "traditional": trad,
@@ -142,6 +144,15 @@ def _cross_calib_status(cfg: Any) -> Dict[str, Any]:
         return calib_cross.status(cfg)
     except Exception as exc:  # noqa: BLE001  能力查询不得因标定目录不可读而失败
         return {"dir": "", "sources": {}, "note": "标定状态不可读：%s" % exc}
+
+
+def _independent_status(cfg: Any) -> Dict[str, Any]:
+    try:
+        from ..channels import independent
+
+        return independent.status(cfg)
+    except Exception as exc:  # noqa: BLE001  能力查询不得因权重不可读而失败
+        return {"sources": {}, "note": "独立源状态不可读：%s" % exc}
 
 
 def _generated_status(cfg: Any = None) -> Dict[str, Any]:

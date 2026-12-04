@@ -151,6 +151,8 @@ orchestrator:
       decode: 500
       frame: 600
       av_sync: 2500
+      video_temporal: 4000
+      audio_model: 2500
       agent: 2000
 
 # 跨模态仲裁（报告态引擎）：证据族记账 + 标定归一 + 冲突策略；见 docs/MULTIMODAL.md §5.2
@@ -158,11 +160,33 @@ orchestrator:
 crossmodal:
   enabled: true
   mode: report_only          # report_only | adjudicate（adjudicate 要求 ≥2 个独立已标定族）
-  calib_dir: ./var/calib/crossmodal
+  calib_dir: ./calib/crossmodal   # 入库的标定表（含 provenance/README.md；无表即未标定）
   min_calib_n: 50            # 建表门槛：样本数不足即拒绝
   theta_conflict: 0.35       # 族间分歧门槛（p 差值）
   thr_fake: 0.50
   conflict_review: true      # 分歧 → human_review=true，并列两方证据
+
+# 独立证据族（跨模态交叉验证的模型层）：权重在仓库外，缺失即 unavailable
+# 下载：python scripts/fetch_independent_models.py --all
+# 说明：三路都只吃原始像素/波形，不消费图像通道输出；边界见 docs/MULTIMODAL.md §10
+independent:
+  enabled: true
+  device: auto               # auto | cpu | cuda
+  face:
+    weights: 'D:\data\models\virtus'          # agasta/virtus（MIT）config+safetensors
+    min_face_px: 48
+    crop_margin: 0.25
+  audio:
+    weights: 'D:\data\models\audio-spoof'     # WWWxp/wav2vec2_spoof_dection1（Apache-2.0）
+    min_seconds: 1.0
+    max_seconds: 20.0
+  video_temporal:
+    weights: 'D:\data\models\raft\raft_large_C_T_SKHT_V2.pth'   # torchvision RAFT-large
+    max_pairs: 8
+    max_side: 448
+    iters: 12
+    residual_tau: 0.06        # 自定、待标定
+    consistency_tau: 1.2      # 自定、待标定
 
 arbiter:
   s1: {pixel: 0.6, peak: 0.4}       # B03 3.4.1

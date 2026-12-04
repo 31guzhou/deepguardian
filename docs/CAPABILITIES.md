@@ -12,7 +12,10 @@
 | deepfake 检测 | 已实现（基线） | /v1/detect/deepfake → /internal/detect/deepfake | content_type 含 deepfake（V2 修复） | test_multimodal | mounted |
 | 多模态落库（task/report/evidence/3 步链） | 已实现 | pipeline.run_multimodal / _persist_multimodal | evidence_file.kind VARCHAR(32)（V2） | test_multimodal / smoke | mounted |
 | 调度中枢（材料分解→计划→预算内执行：重试/降级/截断/升级，轨迹记账） | 已实现（编排层，不是检测能力） | `orchestrator/scheduler.run_material`（video/audio/text/deepfake；image 仍由 CRAF 内部编排）；开关 `orchestrator.planning.enabled` | 响应 `data.orchestration`（计划+逐步轨迹+预算） | test_scheduler（16 项） | mounted（只编排既有基线，不提升精度；超时为协作式，不能抢占推理） |
-| 跨模态仲裁（证据族记账 + 标定归一 + 冲突策略） | 引擎已实现，运行态 **report_only** | `arbiter/crossmodal.arbitrate` + `arbiter/calib_cross`；开关 `crossmodal.mode` | 响应 `data.cross_modal`；标定表目录 `var/calib/crossmodal`（无表即未标定） | test_crossmodal（14 项） | **experimental**（无真实跨模态标定集 → 独立且已标定的族 < 2，不产出裁决；禁止对外宣称“跨模态交叉验证已实现”） |
+| 跨模态仲裁（证据族记账 + Platt 标定归一 + 冲突策略） | 引擎已实现，运行态 **report_only** | `arbiter/crossmodal.arbitrate` + `arbiter/calib_cross`；开关 `crossmodal.mode` | 响应 `data.cross_modal`；标定表目录 `calib/crossmodal`（含 provenance README） | test_crossmodal（14 项） | **experimental**（已入库 2 张合成标定表 → av+temporal 可算 fused_p/agree/conflict；真实数据未标定、`adjudicate` 未上真材料；禁止宣称“跨模态交叉验证已实现”） |
+| 独立证据族·人脸伪造 ViT（face_vit） | 已实现（模型在仓库外，MIT） | `channels/independent/face.py`；deepfake 端点与视频路径接入；开关 `independent.enabled` | 响应 `data.independent` | test_independent（6 项） | experimental（权重 `D:\data\models\virtus` 存在才可用；标定表待公开数据落地；图像级二分类，不做时序） |
+| 独立证据族·音频伪造 wav2vec2（audio_ssl） | 已实现（Apache-2.0） | `channels/independent/audio_model.py`；音频端点与视频音轨接入 | 同上 | test_independent（5 项） | experimental（仅 16 kHz 语音；标定表待公开数据落地） |
+| 独立证据族·视频时序一致性 RAFT（video_temporal） | 已实现（BSD-3 系） | `channels/independent/video_temporal.py`；视频路径接入 | 同上 | test_independent（4 项） | experimental（复用光流模型、**不是伪造检测模型**；合成协议已标定，真实视频未评估） |
 | 生产配置门禁 | 已实现（Phase A） | prodcheck.py + create_app + --check-prod + gateway validateConfig | — | test_prod_gate | mounted |
 | 租户隔离 | 已实现（Phase C） | api/access.py + repo 归属 | 5 条 FK | test_tenant_isolation | mounted |
 | schema 迁移 | 已实现（Phase C） | scripts/migrate_db.py + migrations/ | schema_migrations | test_migrations | mounted |

@@ -20,15 +20,19 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from . import calib_cross
 
-__all__ = ["Source", "FAMILY_OF", "arbitrate", "image_source", "av_source",
-           "audio_source", "text_source", "families_of"]
+__all__ = ["Source", "FAMILY_OF", "arbitrate", "image_source", "video_frames_source",
+           "av_source", "audio_source", "audio_model_source", "face_source",
+           "face_model_source", "temporal_source", "text_source", "families_of"]
 
 FAMILY_OF = {
     "image_channel": "image",
     "video_frames": "image",       # 派生：视频帧复用图像通道 → 同族
-    "face_forgery": "image",       # 人脸候选同样基于图像取证，归同族
+    "face_forgery": "face",        # 经典人脸取证启发式（同族、不独立）
+    "face_vit": "face",            # 预训练 ViT（独立模型）
     "av_sync": "av",
-    "audio_dup": "audio",
+    "audio_dup": "audio",          # 相似矩阵启发式
+    "audio_ssl": "audio",          # wav2vec2 预训练模型（独立）
+    "video_temporal": "temporal",  # RAFT 光流一致性（独立）
     "text_dup": "text",
 }
 # 参与融合前必须独立于其它族的族（派生族不算独立证据）
@@ -204,3 +208,48 @@ def text_source(result: Dict[str, Any], cfg: Any) -> Source:
     return Source("text_dup", None if score is None else float(score), applicable_to="text",
                   note="文本重复段落检测（复制粘贴型）",
                   evidence={"verdict": (result or {}).get("verdict")})
+
+
+def face_source(result: Dict[str, Any], cfg: Any) -> Source:
+    """经典人脸取证启发式（agents/deepfake）→ face 族，标 independent=false。"""
+    score = (result or {}).get("max_score")
+    return Source("face_forgery", None if score is None else float(score), applicable_to="image",
+                  independent=False,
+                  note="肤色候选+高通/块效应/色度启发式；不是 deepfake 模型",
+                  evidence={"verdict": (result or {}).get("verdict")})
+
+
+def face_model_source(result: Dict[str, Any], cfg: Any) -> Source:
+    """预训练 ViT（independent.face）→ face 族里的独立模型证据。"""
+    status = str((result or {}).get("status") or "")
+    score = (result or {}).get("score")
+    if status != "ok" or score is None:
+        return Source("face_vit", None, applicable_to="image",
+                      note="人脸伪造模型无结论：%s" % ";".join((result or {}).get("notes") or []))
+    return Source("face_vit", float(score), applicable_to="image",
+                  note="vit (virtus) 前向；图像级二分类，不做时序/身份一致性",
+                  evidence=dict((result or {}).get("metrics") or {}))
+
+
+def audio_model_source(result: Dict[str, Any], cfg: Any) -> Source:
+    """wav2vec2 语音反欺骗（independent.audio）→ audio 族（与启发式同族取最大）。"""
+    status = str((result or {}).get("status") or "")
+    score = (result or {}).get("score")
+    if status != "ok" or score is None:
+        return Source("audio_ssl", None, applicable_to="audio",
+                      note="音频伪造模型无结论：%s" % ";".join((result or {}).get("notes") or []))
+    return Source("audio_ssl", float(score), applicable_to="audio",
+                  note="wav2vec2 语音反欺骗前向；只判合成语音",
+                  evidence=dict((result or {}).get("metrics") or {}))
+
+
+def temporal_source(result: Dict[str, Any], cfg: Any) -> Source:
+    """RAFT 时序一致性（independent.video_temporal）→ temporal 族。"""
+    status = str((result or {}).get("status") or "")
+    score = (result or {}).get("score")
+    if status != "ok" or score is None:
+        return Source("video_temporal", None, applicable_to="video",
+                      note="时序通道无结论：%s" % ";".join((result or {}).get("notes") or []))
+    return Source("video_temporal", float(score), applicable_to="video",
+                  note="RAFT 光流残差+前后向一致性；不是伪造检测模型",
+                  evidence=dict((result or {}).get("metrics") or {}))

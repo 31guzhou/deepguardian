@@ -7,7 +7,7 @@ CRAF 统一取证引擎（稀疏 K1–K4 / 稠密 K5 / 块级 K6+条件项 Q / �
 REST 与内网接口、Express 网关（含零依赖等价实现）、MySQL/Redis/MinIO 存储抽象、报告哈希存证链，
 以及接真后的前端页面。可本机验证的链路均已跑通；未标定项与未验证项见第 7、9 节。
 
-> **2026-12-01 复核**：单测计数已按实跑更新（439 + 25）；复核发现的**代码缺陷与文档漂移**逐条登记在第 11 节，
+> **2026-12-01 复核**：单测计数已按实跑更新（455 + 25）；复核发现的**代码缺陷与文档漂移**逐条登记在第 11 节，
 > 本轮**只改文档、未改代码**，登记项在修复前不得对外宣称为正常。
 
 > **仓库定位（重要）**
@@ -137,7 +137,7 @@ node gateway/src/index.js
 
 ```bash
 python -m compileall -q inference scripts bench
-python -m unittest discover -s inference/tests -t .   # 439 tests, OK (skipped=5)
+python -m unittest discover -s inference/tests -t .   # 455 tests, OK (skipped=5)
 python -m unittest discover -s bench/tests -t .       # 25 tests, OK (skipped=3)
 python scripts/smoke.py                               # 40/40（Flask test client，stub 后端）
 python scripts/http_e2e.py                            # 35/35（需先起 8081/8080；含 CRAF 字段/evidence_graph/legacy 契约）
@@ -186,10 +186,14 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 - **调度中枢（A 线编排，非检测能力）**：`orchestrator.planning.*` 控制材料分解、预算、重试/降级/截断/升级；
   响应带 `data.orchestration`（计划指纹 + 逐步轨迹）。超时是**协作式**（步边界检查，不能抢占推理），
   升级只对视频（2fps/12 帧加密抽样），图像上采样仍由 CRAF R0 内部做。见 [docs/MULTIMODAL.md](docs/MULTIMODAL.md) §7。
-- **跨模态仲裁默认 report_only**：`arbiter/crossmodal.py` 做证据族记账（视频帧派生自图像通道、同族只算一次）、
-  标定归一（`arbiter/calib_cross.py`：样本 ≥50 且必须带标定集指纹）与冲突策略（分歧 → human_review）。
-  仓库**没有**真实跨模态标定集 → 独立且已标定的族不足 2 个，`data.cross_modal.status=report_only`，
-  **不产出裁决、不覆盖单路结论**；不得宣称“跨模态交叉验证已实现”。见 [docs/MULTIMODAL.md](docs/MULTIMODAL.md) §8。
+- **跨模态仲裁（报告态）**：`arbiter/crossmodal.py` 做证据族记账（同族只算一次）、Platt 标定归一
+  （`arbiter/calib_cross.py`：每类 ≥50 且必须带标定集指纹）与冲突策略（分歧 → human_review）。
+  已入库 2 张**合成协议**标定表（`calib/crossmodal/`：av_sync、video_temporal）→ 带音轨视频可算出
+  `fused_p`、`status ∈ agree/conflict`；但 `mode=report_only`，**裁决不覆盖单路结论**（applied=false），
+  人脸/音频/图像族的真实数据标定未完成；不得宣称“跨模态交叉验证已实现”。见 [docs/MULTIMODAL.md](docs/MULTIMODAL.md) §8/§10/§11。
+- **独立证据族（模型层）**：`channels/independent/` 三路只吃原始像素/波形、不消费图像通道输出——
+  人脸 ViT（virtus, MIT）、音频 wav2vec2（Apache-2.0）、视频时序 RAFT（BSD-3 系）；权重在仓库外
+  （`scripts/fetch_independent_models.py` 可下载/检查），缺失即 `unavailable` 且不静默降级为启发式。
 - **仍待标定**：深度掩膜/峰值阈值、对比度/边缘/SIFT、RANSAC、多模态各阈值、路由与块级阈值等；`config/config.yaml`
   中标 `待标定` 的项都不得当作文档值，也不得据此宣称准确率。
 
@@ -197,7 +201,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 
 | 项 | 结果 |
 |---|---|
-| unittest | 439 tests, OK (skipped=5) |
+| unittest | 455 tests, OK (skipped=5) |
 | bench unittest | 25 tests, OK (skipped=3) |
 | smoke | 40/40（stub 后端；六件套/仲裁/报告链/四模态落库） |
 | HTTP e2e（经网关） | 35/35（含 readyz/metrics、P0-0 旁路回归、音频落库链、50 文件批量、20 次 /upload、CRAF 三源/evidence_graph 与 legacy 契约） |
@@ -208,7 +212,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 | 融合层 v2 A/B（合成金融单据） | 2 源 AUC：noisy-OR 0.5896 / D-S 0.6174（+0.028，**统计不显著**）；n=120（30 clean + 90 fake） |
 | `verify_all.ps1` | 10 段 EXIT 0，原始输出见 [docs/VERIFICATION.md](docs/VERIFICATION.md)；（第 10 段在 8081 未监听时会跳过） |
 
-> 2026-12-04 本轮新增 30 项单测（调度中枢 16 / 跨模态仲裁 14），只重跑了 inference 与 bench 两组单测（439 / 25）；其余各行沿用 2026-11-29 记录，未重跑。
+> 2026-12-04 本轮新增 46 项单测（调度中枢 16 / 跨模态仲裁 14 / 独立证据族 16），只重跑了 inference 与 bench 两组单测（455 / 25）；其余各行沿用 2026-11-29 记录，未重跑。
 
 ## 8. 设计取舍
 

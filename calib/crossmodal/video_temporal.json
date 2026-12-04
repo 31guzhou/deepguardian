@@ -1,0 +1,18 @@
+{
+ "kind": "platt",
+ "name": "video_temporal",
+ "a": 8.840724,
+ "b": -4.493522,
+ "applicable_to": "video",
+ "n": 160,
+ "meta": {
+  "kind": "platt",
+  "n_raw": 160,
+  "n_real": 80,
+  "n_fake": 80,
+  "source": "合成时序协议 temporal_synthetic_v1（非真实视频）",
+  "dataset_sha256": "5dce2161628a819c577b15e1225baaf7f0526453e74ad79843368b9c4b32c615",
+  "synthetic": true,
+  "collected_at": "2026-12-04T17:05:02+08:00"
+ }
+}

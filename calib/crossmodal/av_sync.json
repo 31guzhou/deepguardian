@@ -1,0 +1,18 @@
+{
+ "kind": "platt",
+ "name": "av_sync",
+ "a": 8.705454,
+ "b": -2.380922,
+ "applicable_to": "video",
+ "n": 160,
+ "meta": {
+  "kind": "platt",
+  "n_raw": 160,
+  "n_real": 80,
+  "n_fake": 80,
+  "source": "合成 A/V 协议 av_sync_synthetic_v1（非真实视频）",
+  "dataset_sha256": "4078a127f630f807bf595918e24c441013fadb2d0115a1f1ef65109ec16a564a",
+  "synthetic": true,
+  "collected_at": "2026-12-04T17:01:27+08:00"
+ }
+}
