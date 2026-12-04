@@ -21,6 +21,7 @@ ERROR_SPEC: Dict[str, Dict[str, Any]] = {
     "unauthorized": {"status": 401, "message": "unauthorized"},
     "forbidden": {"status": 403, "message": "forbidden"},
     "not_found": {"status": 404, "message": "not_found"},
+    "conflict": {"status": 409, "message": "conflict"},
     "not_implemented": {"status": 501, "message": "not_implemented"},
     "quota_exceeded": {"status": 429, "message": "quota_exceeded"},
     "rate_limited": {"status": 429, "message": "rate_limited"},

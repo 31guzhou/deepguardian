@@ -39,8 +39,13 @@ const ROUTES = Object.freeze([
   route('GET', '/v1/report/:id', '/internal/report/:id', 'proxy_internal'),
   route('GET', '/v1/agent/capabilities', '/internal/capabilities', 'proxy_internal'),
 
-  // ---- 异议/统计/日志（方案 4.2 第 10-12 行）----
+  // ---- 异议/统计/日志（方案 4.2 第 10-12 行；异议闭环 2026-12 补列表/详情/处理）----
   route('POST', '/v1/objection', '/v1/objection', 'proxy'),
+  route('GET', '/v1/objections', '/v1/objections', 'proxy'),
+  route('GET', '/v1/objection/:id', '/v1/objection/:id', 'proxy'),
+  route('POST', '/v1/objection/:id', '/v1/objection/:id', 'proxy'),
+  // ---- 内容溯源（来源线索 + 内容指纹 + 本租户跨提交比对）----
+  route('POST', '/v1/trace', '/v1/trace', 'proxy'),
   route('GET', '/v1/stats', '/v1/stats', 'proxy'),
   route('GET', '/v1/logs', '/v1/logs', 'proxy'),
 

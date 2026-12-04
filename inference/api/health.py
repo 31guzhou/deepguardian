@@ -50,6 +50,13 @@ def _collect(cfg: Any, repo: Any, cache: Any) -> Dict[str, Any]:
         report["checks"]["cache"] = {"ok": False, "detail": str(exc)}
 
     try:
+        objects = current_app.config.get("DG_OBJECTS")
+        if objects is not None:
+            report["checks"]["objects"] = objects.health()
+    except Exception as exc:  # noqa: BLE001
+        report["checks"]["objects"] = {"ok": False, "detail": str(exc)}
+
+    try:
         from ..assets.legacy import check_assets
 
         assets = check_assets(cfg)

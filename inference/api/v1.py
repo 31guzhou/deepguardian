@@ -279,6 +279,19 @@ def _report_html(report: Dict[str, Any]) -> str:
         )
         for c in chain
     )
+    prov = (report.get("report_json") or {}).get("provenance") or {}
+    meta = prov.get("metadata") or {}
+    hints = meta.get("ai_generator_hints") or []
+    prov_rows = "".join(
+        "<tr><td>%s</td><td class=mono>%s</td></tr>" % (label, value)
+        for label, value in (
+            ("文件 SHA-256", (prov.get("file") or {}).get("sha256", "")),
+            ("感知哈希 phash64", (prov.get("fingerprint") or {}).get("phash64") or "未提取"),
+            ("C2PA / JUMBF", "检测到（未验签）" if meta.get("c2pa_present") else "未检测到"),
+            ("EXIF", "存在" if meta.get("exif_present") else "缺失（不代表伪造）"),
+            ("AI 生成器线索", "、".join(hints) if hints else "无"),
+        )
+    )
     return (
         "<!doctype html><html lang=zh><meta charset=utf-8><title>DG 检测报告</title>"
         "<style>body{font-family:system-ui,sans-serif;margin:32px;color:#111}"
@@ -288,7 +301,9 @@ def _report_html(report: Dict[str, Any]) -> str:
         "<h1>DG 检测报告</h1><p>报告编号：%s</p><p>结论：<span class=tag>%s</span>，置信度 %s，"
         "篡改占比 %s</p><p>报告哈希：<span class=mono>%s</span></p>"
         "<h2>存证链</h2><table><tr><th>步骤</th><th>时间</th><th>哈希/版本</th></tr>%s</table>"
-        "<p style=color:#666>本报告由 DG 系统生成；哈希可用 sha256 外部复核。</p></html>"
+        "<h2>内容溯源</h2><table>%s</table>"
+        "<p style=color:#666>来源线索可被改写或剥离；C2PA 只探测存在、未验签；phash 仅本租户内比对，"
+        "不构成真伪结论。本报告由 DG 系统生成；哈希可用 sha256 外部复核。</p></html>"
         % (
             report.get("report_id", ""),
             report.get("verdict", ""),
@@ -296,6 +311,7 @@ def _report_html(report: Dict[str, Any]) -> str:
             report.get("tampered_ratio", ""),
             report.get("report_sha256", ""),
             rows,
+            prov_rows,
         )
     )
 
@@ -345,24 +361,127 @@ def create_objection():
     for key in ("contact_method", "contact_info", "reason"):
         if not body.get(key):
             raise DGError("invalid_request", "缺少 %s" % key)
-    row = {
-        "objection_id": _uuid(),
+    saved = deps.repo().add_objection({
         "report_id": report_id,
         "contact_method": str(body.get("contact_method"))[:32],
         "contact_info": str(body.get("contact_info"))[:128],
         "reason": str(body.get("reason"))[:2000],
-        "status": "pending",
-        "reply": None,
-        "created_at": pipeline.now_iso(),
-        "handled_at": None,
-        "tenant_id": ctx.tenant_id,
-    }
-    saved = deps.repo().add_objection(row)
-    deps.audit(200)
+    })
+    deps.audit(201)
     return _json_ok(saved, status=201)
 
 
-def _uuid() -> str:
-    import uuid
+def _objection_out(row: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "objection_id": row.get("objection_id"),
+        "report_id": row.get("report_id"),
+        "contact_method": row.get("contact_method"),
+        "contact_info": row.get("contact_info"),
+        "reason": row.get("reason"),
+        "status": row.get("status"),
+        "reply": row.get("reply"),
+        "created_at": row.get("created_at"),
+        "handled_at": row.get("handled_at"),
+    }
 
-    return str(uuid.uuid4())
+
+@v1_bp.route("/objections", methods=["GET"])
+def list_objections():
+    ctx = deps.authenticate()
+    limit = min(int(request.args.get("limit", 50) or 50), 200)
+    rows = deps.repo().list_objections(
+        ctx.tenant_id,
+        report_id=request.args.get("report_id") or None,
+        status=request.args.get("status") or None,
+        limit=limit,
+    )
+    items = [_objection_out(row) for row in rows]
+    deps.audit(200)
+    return _json_ok({"items": items, "total": len(items)})
+
+
+@v1_bp.route("/objection/<objection_id>", methods=["GET"])
+def get_objection(objection_id: str):
+    ctx = deps.authenticate()
+    row = deps.repo().get_objection(objection_id)
+    if row is None:
+        raise DGError("not_found", "异议不存在: %s" % objection_id)
+    visible_report(deps.repo(), ctx, row.get("report_id"))
+    deps.audit(200)
+    return _json_ok(_objection_out(row))
+
+
+@v1_bp.route("/objection/<objection_id>", methods=["POST"])
+def handle_objection(objection_id: str):
+    """处理异议：admin 才能改状态；pending -> processing -> completed，completed 必须有 reply。"""
+    from ..auth.guard import require_role
+
+    ctx = deps.authenticate()
+    require_role(ctx, "admin")
+    row = deps.repo().get_objection(objection_id)
+    if row is None:
+        raise DGError("not_found", "异议不存在: %s" % objection_id)
+    visible_report(deps.repo(), ctx, row.get("report_id"))
+    body = request.get_json(silent=True) or request.form.to_dict() or {}
+    status = str(body.get("status") or "").strip()
+    reply = body.get("reply")
+    current = str(row.get("status") or "pending")
+    if status not in ("processing", "completed"):
+        raise DGError("invalid_request", "status 只支持 processing/completed")
+    if status == "processing" and current != "pending":
+        raise DGError("conflict", "只有 pending 异议可转 processing（当前 %s）" % current)
+    if status == "completed":
+        if current not in ("pending", "processing"):
+            raise DGError("conflict", "该异议已处理（当前 %s）" % current)
+        if not str(reply or "").strip():
+            raise DGError("invalid_request", "完成异议需在 reply 给出结论")
+    updated = deps.repo().update_objection(objection_id, {"status": status, "reply": reply},
+                                           expected_status=current)
+    if updated is None:
+        raise DGError("conflict", "异议状态已被他人改动，请刷新后重试")
+    deps.audit(200)
+    return _json_ok(_objection_out(updated))
+
+
+@v1_bp.route("/trace", methods=["POST"])
+def trace_content():
+    """内容溯源：来源线索 + 内容指纹 + 本租户跨提交比对（不判真伪）。"""
+    from ..evidence import provenance
+
+    ctx = deps.authenticate()
+    files = request.files.getlist("files") or request.files.getlist("file")
+    if not files or not files[0].filename:
+        raise DGError("invalid_request", "未上传文件（字段 file）")
+    upload = files[0]
+    prov = provenance.extract(upload.read(), upload.filename)
+    sha = str(prov["file"]["sha256"])
+    phash = prov["fingerprint"].get("phash64")
+    repo = deps.repo()
+    same = []
+    for row in repo.find_tasks_by_sha256(ctx.tenant_id, sha, limit=50):
+        report = repo.get_report_by_task(row["task_id"])
+        same.append({"task_id": row.get("task_id"), "report_id": report.get("report_id") if report else None,
+                     "created_at": row.get("created_at"), "content_type": row.get("content_type")})
+    near = []
+    if phash:
+        # shortcut: 近重复只在近期 500 条任务内比对；量级上来后换带索引的指纹表
+        for row in repo.list_tasks(ctx.tenant_id, limit=500):
+            meta = row.get("metrics_json") or {}
+            node = meta.get("provenance") if isinstance(meta, dict) else None
+            fp = (node or {}).get("fingerprint") or node or {}
+            other = fp.get("phash64")
+            if not other:
+                continue
+            distance = provenance.hamming(phash, other)
+            if distance <= 8:
+                near.append({"task_id": row.get("task_id"), "sha256": row.get("sha256"),
+                             "hamming": distance, "created_at": row.get("created_at")})
+    near.sort(key=lambda item: item["hamming"])
+    deps.audit(200)
+    return _json_ok({
+        "provenance": prov,
+        "same_sha256": same,
+        "near_duplicate": near[:20],
+        "note": "来源线索与内容指纹：C2PA 仅探测存在未验签；近似比对仅限本租户近期任务，"
+                "不等于传播链，不构成真伪结论",
+    })

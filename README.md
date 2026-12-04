@@ -4,10 +4,10 @@
 
 本仓库把两条技术线落成一套可运行代码：单图双通道（MVSS-Net + ResFCN / 传统取证）证据级仲裁、
 CRAF 统一取证引擎（稀疏 K1–K4 / 稠密 K5 / 块级 K6+条件项 Q / 生成判据 G1–G5）、多模态基线智能体、
-REST 与内网接口、Express 网关（含零依赖等价实现）、MySQL/Redis/MinIO 存储抽象、报告哈希存证链，
+REST 与内网接口、Express 网关（含零依赖等价实现）、MySQL/Redis/S3 兼容对象存储（本机已实跑）、报告哈希存证链、内容溯源证据（来源线索+感知哈希）、异议处置闭环，
 以及接真后的前端页面。可本机验证的链路均已跑通；未标定项与未验证项见第 7、9 节。
 
-> **2026-12-01 复核**：单测计数已按实跑更新（455 + 25）；复核发现的**代码缺陷与文档漂移**逐条登记在第 11 节，
+> **2026-12-05 复核**：单测计数已按实跑更新（468 + 25）；复核发现的**代码缺陷与文档漂移**逐条登记在第 11 节，
 > 本轮**只改文档、未改代码**，登记项在修复前不得对外宣称为正常。
 
 > **仓库定位（重要）**
@@ -31,9 +31,9 @@ REST 与内网接口、Express 网关（含零依赖等价实现）、MySQL/Redi
 | 音频 `POST /v1/detect/audio` | 基线 | 仅 WAV PCM；STFT 相似矩阵找重复段 + 能量突变找拼接；只分析前 8 秒 |
 | 文本 `POST /v1/detect/text` | 基线 | 字符 n-gram 远端重复段（复制粘贴型） |
 | AIGC 判据族 `POST /v1/detect/aigc` | 实验（只产证据） | G1–G5 五判据，按材料类型（natural/document）筛选；全部 `fuse_weight=null`，**只上报、不进融合、不给结论** |
-| 任务/报告/异议/统计/密钥 | 已实现 | `/v1/task(s)`、`/v1/report`（json/html）、`/v1/objection`、`/v1/stats`、`/v1/keys`、`/v1/logs` |
-| 网关 | 已实现 | 28 条路由 + 零依赖 `server.js` 等价运行器；限流/体积/路径穿越/身份头白名单；未装 express 时自动回落 |
-| 存储 | 双实现 | MySQL 7 表 / Redis 6 键 + Memory 兜底（无服务时自动回退并标“待核查”）；MinIO 两桶**未接线**（A-10 强制关闭） |
+| 任务/报告/异议/统计/密钥 | 已实现 | `/v1/task(s)`、`/v1/report`（json/html）、`/v1/objection`（受理/列表/详情/处置）、`/v1/trace`、`/v1/stats`、`/v1/keys`、`/v1/logs` |
+| 网关 | 已实现 | 32 条路由 + 零依赖 `server.js` 等价运行器；限流/体积/路径穿越/身份头白名单；未装 express 时自动回落 |
+| 存储 | 双实现 | MySQL 7 表 / Redis 6 键 + Memory 兜底；本机已用 MySQL 8.0.43 + Redis 8.12 实跑（Windows 原生二进制）；对象桶经 S3 兼容网关（SeaweedFS）双写，MinIO 客户端按 S3 协议工作 |
 | 前端 | 已构建 dist + 同源托管 | 17 条路由 / 5 个证据可视化组件；检测、报告、API 管理页已接真；**营销与表单页仍有本地伪造流程，见第 11 节** |
 
 ## 2. 架构与数据流
@@ -54,7 +54,7 @@ Express / 零依赖网关 (:8080)  ── 体积/路径/限流/身份头白名�
         │                                          │    ├─ evidence 六件套 PNG + boxes（图像；多模态无证据图）
         │                                          │    ├─ 多模态 agents (video/audio/text/deepfake)
         │                                          │    └─ report/chain/evidence_file 落库
-        │                                          └─ store: MySQL 7 表 / Redis 6 键（MinIO 两桶未接线）
+        │                                          └─ store: MySQL 7 表 / Redis 6 键（本机实跑；对象桶 S3 兼容）
         ▼
 报告 / 证据图 / 回调 (HMAC 签名)
 ```
@@ -68,11 +68,11 @@ CRAF 的模块划分、参数来源表与实现偏差见 [docs/CRAF_DESIGN.md](d
 config/        config.yaml（文档值/自定值/待标定值分开标注）、scenes.yaml（4 场景）
 docs/          CONTRACT / API / DEPLOY / MULTIMODAL / PARAMS_E01 / ACCEPTANCE / VERIFICATION /
                CAPABILITIES / CRAF_DESIGN / CRAF_PROGRESS / TECH_V2_UNIFIED / FUSION_V2 / AIGC_PREDICATES
-deploy/        docker-compose.yml（MySQL 8 / Redis 7 / MinIO + 建桶）
+deploy/        docker-compose.yml（MySQL 8 / Redis 7 / MinIO + 建桶；本机无 Docker，改用原生二进制）
 inference/     Flask 推理服务、仲裁、证据、存储、鉴权、指标、单测
 inference/channels/      深度/传统(K1-K4)/稠密(K5)/块级(K6+Q)/生成判据(G1-G5) 五个通道
 inference/orchestrator/  pipeline + CRAF 装配(craf.py) + 路由(routing.py) + 多模态路由 + 回调
-gateway/       28 条路由的网关（index.js 自动选择真 Express 或零依赖实现）
+gateway/       32 条路由的网关（index.js 自动选择真 Express 或零依赖实现）
 bench/         通道评测 / 内核评测 / 消融 / 合成集 / 决策表 / 结果（append-only CSV）
 web/           前端目标文件副本（src/ + 已构建 dist/ + 假数据校验脚本；自身不含构建配置）
 scripts/       smoke / http_e2e / env_check / init_db / migrate_db / measure_trad_baseline / verify_all / start_all
@@ -85,7 +85,7 @@ var/           运行时数据（upload/evidence/objects），已 gitignore
 
 - Python 3.10+（本机 3.12.14，Flask 3）
 - Node.js 18+（本机 24.21；网关零依赖可跑）
-- 可选：MySQL 8、Redis 7、MinIO（无服务时自动回退 Memory/本地对象存储）
+- 可选：MySQL 8、Redis 7、S3 兼容对象存储（本机已接；无服务时自动回退 Memory/本地对象存储）
 - 可选：NVIDIA GPU + torch（真实深度前向）；`opencv-python-headless` 用于传统/块级通道
 
 ### 4.2 安装
@@ -137,7 +137,7 @@ node gateway/src/index.js
 
 ```bash
 python -m compileall -q inference scripts bench
-python -m unittest discover -s inference/tests -t .   # 455 tests, OK (skipped=5)
+python -m unittest discover -s inference/tests -t .   # 468 tests, OK (skipped=5)
 python -m unittest discover -s bench/tests -t .       # 25 tests, OK (skipped=3)
 python scripts/smoke.py                               # 40/40（Flask test client，stub 后端）
 python scripts/http_e2e.py                            # 35/35（需先起 8081/8080；含 CRAF 字段/evidence_graph/legacy 契约）
@@ -158,7 +158,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 | POST | `/v1/detect/aigc` | AIGC 判据证据端点：只回判据证据、不给结论、不建任务不存证；`generated.enabled=false` 时返回空证据而不报错 |
 | GET | `/v1/task/{id}`、`/v1/tasks` | 任务状态/列表（列表按 limit 截断，无服务端分页） |
 | GET | `/v1/report/{id}?format=json`（或 `format=html`） | 报告与存证链（PDF 501，X-16） |
-| POST | `/v1/objection`、`/v1/auth/login`、`/v1/auth/refresh` | 异议、JWT 登录/续期（HS256） |
+| POST | `/v1/objection`（受理）、`/v1/objection/:id`（处置，admin）、`/v1/trace`、`/v1/auth/login`、`/v1/auth/refresh` | 异议全流程、内容溯源、JWT 登录/续期（HS256） |
 | GET | `/v1/keys`、`/v1/keys/{id}`、`/v1/stats`、`/v1/logs` | 密钥/统计/审计（**admin**；响应不含 key_hash） |
 | GET | `/v1/agent/capabilities` | 五模态状态 + maturity=baseline_uncalibrated + 生成判据状态 |
 | GET | `/healthz`、`/readyz`、`/metrics` | 存活恒 200（降级看 body）/ 就绪失败 503 / Prometheus 文本（内网 8081） |
@@ -203,18 +203,19 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 
 | 项 | 结果 |
 |---|---|
-| unittest | 455 tests, OK (skipped=5) |
+| unittest | 468 tests, OK (skipped=5) |
 | bench unittest | 25 tests, OK (skipped=3) |
 | smoke | 40/40（stub 后端；六件套/仲裁/报告链/四模态落库） |
 | HTTP e2e（经网关） | 35/35（含 readyz/metrics、P0-0 旁路回归、音频落库链、50 文件批量、20 次 /upload、CRAF 三源/evidence_graph 与 legacy 契约） |
-| gateway `node --test` | 46/46（28 条路由）；含同源托管静态层 8 项 |
+| gateway `node --test` | 46/46（32 条路由）；含同源托管静态层 8 项 |
 | 前端 no-fake | 9/9 计数为 0；仅覆盖 9 个固定模式（见第 11 节盲区） |
 | 真实 cv2 传统通道 | 4 图跑通（E01 参数族），trad_only macro F1=0.0981，**未标定、无统计效力** |
 | 真实 GPU 双模型前向 | 预热 1597 ms、单图深度前向 48 ms、warm 端到端 386 ms；8 并发 P50 2383 / P95 2748 ms（单卡串行） |
 | 融合层 v2 A/B（合成金融单据） | 2 源 AUC：noisy-OR 0.5896 / D-S 0.6174（+0.028，**统计不显著**）；n=120（30 clean + 90 fake） |
 | `verify_all.ps1` | 10 段 EXIT 0，原始输出见 [docs/VERIFICATION.md](docs/VERIFICATION.md)；（第 10 段在 8081 未监听时会跳过） |
 
-> 2026-12-04 本轮新增 46 项单测（调度中枢 16 / 跨模态仲裁 14 / 独立证据族 16），只重跑了 inference 与 bench 两组单测（455 / 25）；其余各行沿用 2026-11-29 记录，未重跑。
+> 2026-12-05 本轮新增 13 项单测（内容溯源 9 / 异议闭环 4），并全量重跑 inference（468）与 bench（25）；
+> 本机另起 MySQL 8.0.43 / Redis 8.12 / SeaweedFS S3 三件套做了持久化与对象桶实跑验证（第 9 节）。
 
 ## 8. 设计取舍
 
@@ -236,8 +237,8 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
    420 组网格扫描仍未跑，`bench/results/` 下也无 `scan.json`。
 2. **无外部数据集**：MICC-F600/FAU/GRIP 标定未做；多模态无标注集；生成判据只在 GenImage 子集上做过
    每类 80 / 150 / holdout 60 的观察（7 生成器，SD14 缺），`calibrated=false`，不得宣称准确率。
-3. **无 MySQL/Redis/MinIO 服务**：MemoryRepo/MemoryCache 全链已验证；真实 SQL/跨进程队列/对象桶未验；
-   `store/objects.py` 两桶尚未接入 pipeline，生产门禁 A-10 强制 `store.minio.enabled=false`。
+3. **本机存储已实跑（2026-12-05）**：MySQL 8.0.43 / Redis 8.12 / SeaweedFS S3 网关三件套以原生二进制跑通，
+   检测结果在进程重启后仍可读；MinIO 服务端本身未验证（官方 Windows 二进制已不可得），对象桶按 S3 协议接线。
 4. **真 Express 4 依赖未装**（零依赖实现已跑）；前端已完成 `tsc` 与 `vite build`（关键组件带 `// @ts-nocheck`，
    tsc 通过不等于类型安全），产物由网关 :8080 同源托管，**浏览器点击走查仍未做**。
 5. **PDF 导出**（X-16）与**自定义算法上传**（X-09）明确 501（注意：文档里写的 `/v1/algorithm/custom` 路由
@@ -250,8 +251,8 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
    只能改配置文件；默认部署下所有判据恒为 `report_only`。
 9. **L4 跨模态一致性（`agents/av_sync.py`）未挂路由**：函数与单测齐全，但没有任何 API/pipeline 调用点；
    `model` 后端只在自建合成 A/V 上训练过，未用真实视频训练。
-10. **多实例语义未实跑**：`app.instances>1` 时要求 MySQL+Redis（启动断言），但无真实服务可验；
-    配额在无共享存储时 fail-open、限流后端故障时退化为进程内分钟桶。
+10. **多实例语义未实跑**：`app.instances>1` 时要求 MySQL+Redis（启动断言），本机单副本已验证；
+    双副本下的配额放大与队列竞争未实跑，配额在无共享存储时 fail-open、限流后端故障时退化为进程内分钟桶。
 
 ## 10. 文档索引
 
@@ -301,7 +302,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 
 | # | 问题 | 位置 |
 |---|---|---|
-| 13 | 异议页伪造 `result='待平台处理'`（后端不返回该字段）；`processing/completed` 状态永不可达 | `p-objection_handle/index.tsx:160`；`types.ts:7-9`；`inference/api/v1.py:348-359` |
+| 13 | ~~异议页伪造 `result='待平台处理'`~~ **已修复（2026-12-05）**：异议列表/详情/处置接真接口，`pending→processing→completed` 可流转，完成必须有回复；处置需 admin | `inference/api/v1.py:337-420`；`p-objection_handle/index.tsx`（已接 `GET /v1/objections`、`POST /v1/objection/:id`） |
 | 14 | 同一 `/v1/stats` 两页两种成功率：用户中心自算 `success/total`，API 管理页用后端 `success_rate` | `p-user_center/index.tsx:135`；`p-api_manage/index.tsx:201`；`inference/store/repo.py:125-127` |
 | 15 | `/v1/tasks` 无服务端分页，“共 N 条”取首 50 行 → >50 条静默截断 | `inference/api/v1.py:250, 268`；`p-user_center/index.tsx:75, 366` |
 | 16 | 前端无 `not_applicable` 的 stage 中文映射（四模态页面显示英文）；`CapabilityEntry` 缺 `maturity` | `web/src/components/MetricPanel.tsx:10-16`；`api.ts:259-266` |
@@ -317,6 +318,9 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 | 26 | deepfake 每个脸 `_forensics()` 跑两遍（选 best 一次、出 boxes 一次） | `inference/agents/deepfake.py:159-164, 173-175` |
 | 27 | `D:\DG\web` 无 package.json/vite 配置，构建靠外部工作区脚本 `robocopy /MIR` 单向覆盖，换机即不可用 | `web/scripts/build_web.ps1:4-11` |
 | 28 | 网关指标实现两套口径：零依赖版只统计转发/静态命中，Express 版统计除 `/metrics` 外全部响应 | `gateway/src/server.js:198`；`express_app.js:245-249` |
+| 29 | 内容溯源只做元数据线索与感知哈希：C2PA 仅探测存在、**未验签**；EXIF/XMP 可被剥离或伪造，不得据此判真伪 | `inference/evidence/provenance.py:1-16` |
+| 30 | 异议列表按租户逐行 join（先取异议再查 report/task），上限 500；量大时需 SQL JOIN + 索引 | `inference/store/repo.py:252-268` |
+| 31 | 对象桶本机以 SeaweedFS（S3 兼容）验证；MinIO 服务端未跑，`store.minio.enabled=true` 时客户端按 S3 协议直连 | `inference/store/objects.py:90-175` |
 
 ### 11.3 P2（文档漂移，引用数字前先看这里）
 

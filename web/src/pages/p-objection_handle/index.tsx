@@ -16,6 +16,7 @@ interface ObjectionRow {
   status: string;
   reply: string | null;
   created_at: string;
+  handled_at?: string | null;
 }
 
 const STATUS_TEXT: Record<ObjectionData['status'], string> = {
@@ -77,9 +78,10 @@ const ObjectionHandlePage: React.FC = () => {
     objectionReason: '',
   });
 
-  // 列表：异议列表接口未提供，只展示本会话 POST /v1/objection 返回的记录
+  // 列表：GET /v1/objections（按租户，已落库）；提交走 POST /v1/objection
   const [objections, setObjections] = useState<ObjectionData[]>([]);
   const [selectedObjection, setSelectedObjection] = useState<ObjectionData | null>(null);
+  const [listError, setListError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -87,6 +89,12 @@ const ObjectionHandlePage: React.FC = () => {
   const [submissionError, setSubmissionError] = useState('');
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [submittedId, setSubmittedId] = useState('');
+
+  // 处理异议（admin 角色；pending -> processing -> completed，completed 必须给 reply）
+  const [handleStatus, setHandleStatus] = useState<'processing' | 'completed'>('processing');
+  const [handleReply, setHandleReply] = useState('');
+  const [handleError, setHandleError] = useState('');
+  const [isHandling, setIsHandling] = useState(false);
 
   useEffect(() => {
     const originalTitle = document.title;
@@ -106,10 +114,42 @@ const ObjectionHandlePage: React.FC = () => {
     }));
   }, [searchParams]);
 
+  const mapRow = (row: ObjectionRow): ObjectionData => {
+    const status = mapStatus(row.status);
+    return {
+      id: row.objection_id,
+      reportId: row.report_id,
+      submitTime: formatTime(row.created_at),
+      status,
+      statusText: STATUS_TEXT[status],
+      reason: row.reason,
+      contactMethod: CONTACT_LABEL[row.contact_method] ?? row.contact_method,
+      contactInfo: row.contact_info,
+      reply: row.reply,
+      handledAt: formatTime(row.handled_at),
+    };
+  };
+
+  const loadObjections = async () => {
+    try {
+      const res = await request<{ items: ObjectionRow[]; total: number }>('/v1/objections?limit=200', { method: 'GET' });
+      const items = res.items.map(mapRow);
+      setObjections(items);
+      setListError('');
+      setSelectedObjection((prev) => (prev ? items.find((item) => item.id === prev.id) || null : null));
+    } catch (error) {
+      setListError(error instanceof ApiError ? `加载失败：${error.message}（${error.code}）` : '加载失败：网络错误');
+    }
+  };
+
+  useEffect(() => {
+    void loadObjections();
+  }, []);
+
   const filteredObjections = searchTerm
     ? objections.filter((obj) => {
         const q = searchTerm.trim().toLowerCase();
-        return [obj.id, obj.reportId, obj.statusText, obj.result, obj.reason]
+        return [obj.id, obj.reportId, obj.statusText, obj.reason]
           .some((value) => value.toLowerCase().includes(q));
       })
     : objections;
@@ -150,22 +190,9 @@ const ObjectionHandlePage: React.FC = () => {
           reason: formData.objectionReason.trim(),
         },
       });
-      const status = mapStatus(row.status);
-      const created: ObjectionData = {
-        id: row.objection_id,
-        reportId: row.report_id,
-        submitTime: formatTime(row.created_at),
-        status,
-        statusText: STATUS_TEXT[status],
-        result: '待平台处理',
-        reason: row.reason,
-        contactMethod: CONTACT_LABEL[row.contact_method] ?? row.contact_method,
-        contactInfo: row.contact_info,
-        reply: row.reply,
-      };
-      setObjections((prev) => [created, ...prev]);
-      setSelectedObjection(created);
-      setSubmittedId(created.id);
+      setSubmittedId(row.objection_id);
+      await loadObjections();
+      setSelectedObjection(mapRow(row));
       setSearchTerm('');
       setCurrentPage(1);
       setShowSuccessModal(true);
@@ -196,6 +223,32 @@ const ObjectionHandlePage: React.FC = () => {
     if (page >= 1 && page <= totalPages) setCurrentPage(page);
   };
 
+  const handleObjectionSubmit = async () => {
+    if (!selectedObjection) return;
+    if (handleStatus === 'completed' && !handleReply.trim()) {
+      setHandleError('标记完成需要填写处理回复。');
+      return;
+    }
+    setHandleError('');
+    setIsHandling(true);
+    try {
+      await request<ObjectionRow>('/v1/objection/' + selectedObjection.id, {
+        method: 'POST',
+        json: { status: handleStatus, reply: handleReply.trim() || null },
+      });
+      await loadObjections();
+      setHandleReply('');
+    } catch (error) {
+      setHandleError(
+        error instanceof ApiError
+          ? `处理失败：${error.message}（${error.code}）`
+          : '处理失败：网络错误'
+      );
+    } finally {
+      setIsHandling(false);
+    }
+  };
+
   const handleViewDetail = (objectionId: string) => {
     const objection = objections.find((obj) => obj.id === objectionId);
     if (objection) setSelectedObjection(objection);
@@ -208,7 +261,7 @@ const ObjectionHandlePage: React.FC = () => {
   return (
     <DeskShell
       title="异议处理"
-      meta="异议受理 · 复核转办 · 提交记录　｜　POST /v1/objection；GET /v1/objections 未提供"
+      meta="异议受理 · 处置回复 · 落库列表　｜　GET /v1/objections · POST /v1/objection · POST /v1/objection/:id"
       actions={<Btn to="/user-center" variant="outline-invert" size="sm">检测记录</Btn>}
     >
       <div className="grid gap-6 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
@@ -244,12 +297,14 @@ const ObjectionHandlePage: React.FC = () => {
             {currentPageData.length === 0 ? (
               <div className="m-4 border border-dashed px-4 py-8 text-center" style={{ borderColor: 'var(--dg-desk-line)', borderRadius: 'var(--dg-r)' }}>
                 <p className="text-[13px]" style={{ color: 'var(--dg-desk-text)' }}>
-                  {objections.length === 0 ? '本会话暂无异议记录' : '当前搜索没有命中记录'}
+                  {objections.length === 0 ? '暂无异议记录' : '当前搜索没有命中记录'}
                 </p>
                 <p className="mt-1.5 text-[11.5px] leading-relaxed" style={{ color: 'var(--dg-desk-text-2)' }}>
-                  {objections.length === 0
-                    ? '在右侧提交并经网关受理后，记录会出现在这里。异议列表接口（GET /v1/objections）尚未提供，刷新页面后本列表清空。'
-                    : '换一个关键词再试。'}
+                  {listError
+                    ? listError
+                    : objections.length === 0
+                      ? '异议经 POST /v1/objection 落库后出现在这里；列表来自 GET /v1/objections（按租户）。'
+                      : '换一个关键词再试。'}
                 </p>
               </div>
             ) : (
@@ -398,8 +453,8 @@ const ObjectionHandlePage: React.FC = () => {
                     className="grid grid-cols-[92px_minmax(0,1fr)] items-baseline gap-4 border-b px-6 py-2.5"
                     style={{ borderColor: 'var(--dg-desk-line)' }}
                   >
-                    <dt className="text-[11.5px]" style={{ color: 'var(--dg-desk-text-2)' }}>处理结果</dt>
-                    <dd className="text-[12px]" style={{ color: 'var(--dg-desk-text)' }}>{selectedObjection.result}</dd>
+                    <dt className="text-[11.5px]" style={{ color: 'var(--dg-desk-text-2)' }}>处理时间</dt>
+                    <dd className="dg-num text-[12px]" style={{ color: 'var(--dg-desk-text)' }}>{selectedObjection.handledAt}</dd>
                   </div>
                 </dl>
 
@@ -421,16 +476,47 @@ const ObjectionHandlePage: React.FC = () => {
                     </p>
                   ) : (
                     <p className="mt-2 text-[12px]" style={{ color: 'var(--dg-desk-text-2)' }}>
-                      平台尚未回复。异议接口只返回 status 与 reply 字段，回复内容以平台侧为准。
+                      尚无回复。完成处置时必须给出回复（POST /v1/objection/&lt;id&gt;，admin 角色）。
                     </p>
                   )}
+                </div>
+
+                <div className="border-t px-6 py-4" style={{ borderColor: 'var(--dg-desk-line)' }}>
+                  <div className="dg-label">处置 · HANDLE（admin）</div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <select
+                      value={handleStatus}
+                      onChange={(e) => setHandleStatus(e.target.value as 'processing' | 'completed')}
+                      aria-label="异议处置状态"
+                      className="h-9 px-2 text-[12px] outline-none"
+                      style={FIELD}
+                    >
+                      <option value="processing" style={OPTION}>转处理中</option>
+                      <option value="completed" style={OPTION}>标记完成（需回复）</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={handleReply}
+                      onChange={(e) => setHandleReply(e.target.value)}
+                      placeholder="处理结论 / 回复（完成时必填）"
+                      aria-label="处理回复"
+                      className="h-9 min-w-0 flex-1 bg-transparent px-3 text-[12px] outline-none placeholder:text-[color:var(--dg-desk-text-2)]"
+                      style={FIELD}
+                    />
+                    <Btn variant="outline-invert" size="sm" onClick={handleObjectionSubmit} disabled={isHandling} className="disabled:opacity-60">
+                      {isHandling ? '提交中…' : '提交处理'}
+                    </Btn>
+                  </div>
+                  {handleError ? (
+                    <p className="mt-2 text-[12px] leading-relaxed" style={{ color: 'var(--dg-forged)' }}>{handleError}</p>
+                  ) : null}
                 </div>
               </div>
             ) : (
               <div className="px-6 py-10 text-center">
                 <p className="text-[13px]" style={{ color: 'var(--dg-desk-text)' }}>从左侧选择一条异议记录查看详情</p>
                 <p className="mx-auto mt-1.5 max-w-[440px] text-[11.5px] leading-relaxed" style={{ color: 'var(--dg-desk-text-2)' }}>
-                  本页未接异议列表接口，因此不展示推测的示例记录；下方可直接提交新的异议。
+                  列表来自 GET /v1/objections；处置结果由 admin 通过 POST /v1/objection/:id 写入，完成时需给出回复。
                 </p>
               </div>
             )}
@@ -549,7 +635,7 @@ const ObjectionHandlePage: React.FC = () => {
           </section>
 
           <p className="mt-4 text-[11px] leading-relaxed" style={{ color: 'var(--dg-desk-text-2)' }}>
-            异议状态与回复来自 POST /v1/objection 的返回；列表不落盘、不跨会话保留。处理结果（维持/修正）、复核专家与时限在平台侧流转，本页不展示未返回的字段。
+            异议记录落库并可跨会话查看；状态流转 pending → processing → completed，completed 必须带回复。处置接口需要 admin 角色，其余角色调用返回 403。
           </p>
         </div>
       </div>
@@ -564,7 +650,7 @@ const ObjectionHandlePage: React.FC = () => {
             <div className="dg-label">受理 · ACCEPTED</div>
             <h3 className="mt-1 text-[15px] font-semibold" style={{ color: 'var(--dg-desk-text)' }}>异议已登记</h3>
             <p className="mt-2 text-[12px] leading-relaxed" style={{ color: 'var(--dg-desk-text-2)' }}>
-              网关已返回 objection_id，状态 status=pending；处理结果与回复由平台侧更新。
+              网关已返回 objection_id，状态 status=pending；处置由 admin 在详情区提交，完成后状态与回复会同步到列表。
             </p>
             <p className="dg-num mt-3 truncate text-[11px]" style={{ color: 'var(--dg-desk-text)' }}>
               {submittedId}

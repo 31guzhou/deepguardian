@@ -15,6 +15,25 @@
 启动顺序：MySQL/Redis/MinIO → Flask(8081) → worker → 网关(8080) → 前端(5173)。
 网关在 Flask 未就绪时会返回 502/503，属正常。
 
+### 1.1 本机实跑记录（Windows，无 Docker，2026-12-05）
+
+| 组件 | 位置 | 启动要点 |
+|---|---|---|
+| MySQL 8.0.43 | `D:\data\mysql\mysql-8.0.43-winx64` | `mysqld --no-defaults --basedir=... --datadir=D:\data\mysql-data --port=3306 --bind-address=127.0.0.1` |
+| Redis 8.12（Windows 移植） | `D:\data\redis\Redis-8.12.0-Windows-x64-msys2` | `redis-server --port 6379 --bind 127.0.0.1 --dir D:\data\redis-data --appendonly yes` |
+| S3 兼容对象存储 | `D:\data\weed\weed.exe`（SeaweedFS 4.56） | 分进程启动，见下 |
+| 建库 | `inference/store/schema.sql` | `mysql -u root dg < inference/store/schema.sql`（7 张表） |
+
+SeaweedFS 需分进程（Windows 下 `-ip=...` 会被截断为 `-ip 127`，必须写成空格分隔）：
+
+    weed master  -port=9333 -ip 127.0.0.1 -mdir=D:\data\weeddata\master
+    weed volume  -port=9340 -ip 127.0.0.1 -dir=D:\data\weeddata\volume -mserver 127.0.0.1:9333
+    weed filer   -port=8888 -ip 127.0.0.1 -master 127.0.0.1:9333 -defaultStoreDir=D:\data\weeddata\filer -s3 -s3.port 8333 -s3.ip.bind 127.0.0.1
+
+说明：4.56 的 `-s3.port` 未生效，S3 API 实跑在默认 8333；`.env` 用 `DG_MINIO_ENDPOINT=127.0.0.1:8333`。
+`ensure_buckets` 会创建 dg-upload / dg-evidence 两桶；实测上传件与 6 张证据图可逐字节从桶取回，进程重启后报告仍可读。
+未验证项：MinIO 服务端本身（官方 Windows 二进制已不可得），S3 客户端为 minio-py；跨机副本未测。
+
 ## 2. Python 环境
 
     python -m venv .venv

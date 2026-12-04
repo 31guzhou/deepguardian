@@ -220,6 +220,11 @@ class Repo(ABC):
         where = {"tenant_id": str(tenant_id), **({"status": str(status)} if status else {})}
         return self._all("task", where, order="created_at", desc=True, limit=_limit(limit))
 
+    def find_tasks_by_sha256(self, tenant_id, sha256, limit=50):
+        """同租户内按文件 SHA-256 精确找历史提交（溯源用；无索引时是全表扫描）。"""
+        return self._all("task", {"tenant_id": str(tenant_id), "sha256": str(sha256)},
+                         order="created_at", desc=True, limit=_limit(limit))
+
     def list_batch_tasks(self, batch_id): return self._all("task", {"batch_id": str(batch_id)}, order="created_at", desc=False)
 
     def create_report(self, row):
@@ -249,7 +254,38 @@ class Repo(ABC):
         out.update({k: v for k, v in (row or {}).items() if k in out})
         return self._insert("objection", out)
 
-    def list_objections(self, report_id): return self._all("objection", {"report_id": str(report_id)}, order="created_at", desc=True)
+    def list_objections(self, tenant_id, report_id=None, status=None, limit=50):
+        """按租户列出异议；租户经由 report -> task 归属判定（异议表本身无 tenant 列）。"""
+        where = {}
+        if report_id:
+            where["report_id"] = str(report_id)
+        if status:
+            where["status"] = str(status)
+        # shortcut: 逐行 join 查租户，列表上限 500；量大时改 MySQL JOIN + 索引
+        rows = self._all("objection", where, order="created_at", desc=True, limit=_limit(limit))
+        return [r for r in rows if self.owns_objection(tenant_id, r)]
+
+    def get_objection(self, objection_id):
+        return self._one("objection", {"objection_id": str(objection_id)})
+
+    def owns_objection(self, tenant_id, row):
+        report = self.get_report((row or {}).get("report_id"))
+        task = self.get_task(report.get("task_id")) if report else None
+        return bool(task) and str(task.get("tenant_id")) == str(tenant_id)
+
+    def update_objection(self, objection_id, fields, expected_status=None):
+        """更新异议状态/回复；expected_status 不匹配返回 None（调用方按 409 处理）。"""
+        row = self.get_objection(objection_id)
+        if row is None:
+            return None
+        if expected_status and str(row.get("status")) != str(expected_status):
+            return None
+        allowed = {k: v for k, v in (fields or {}).items() if k in ("status", "reply", "handled_at")}
+        if "status" in allowed and str(allowed["status"]) in ("processing", "completed") and not allowed.get("handled_at"):
+            allowed["handled_at"] = now_iso()
+        if not allowed:
+            return row
+        return self._update("objection", {"objection_id": str(objection_id)}, allowed)
 
     def audit(self, entry):
         out = {"tenant_id": None, "api_key_id": None, "method": "", "path": "", "status_code": 0,

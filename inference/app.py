@@ -80,8 +80,11 @@ def create_app(cfg: Any = None, repo: Any = None, cache: Any = None) -> Flask:
         from .store.redis_store import get_cache
 
         cache = get_cache(cfg)
+    from .store.objects import get_objects
+
     app.config["DG_REPO"] = repo
     app.config["DG_CACHE"] = cache
+    app.config["DG_OBJECTS"] = get_objects(cfg)
     _assert_shared_store(cfg, repo, cache)
     _bootstrap(repo, cfg)
 

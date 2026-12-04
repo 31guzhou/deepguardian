@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS task (
   finished_at  DATETIME(3) NULL,
   KEY idx_status (status),
   KEY idx_batch (batch_id),
+  KEY idx_sha256 (sha256),
   KEY idx_tenant_time (tenant_id, created_at),
   CONSTRAINT fk_task_tenant FOREIGN KEY (tenant_id) REFERENCES tenant(tenant_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

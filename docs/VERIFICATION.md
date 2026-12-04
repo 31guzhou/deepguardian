@@ -149,7 +149,7 @@ PASS 批量 202 + 2 个 task
     EXIT: 0
 
     
-✔ 路由表恰好 28 条且与方案 4.2 期望表逐条一致 (2.4474ms)    
+✔ 路由表恰好 32 条且与方案 4.2 期望表逐条一致 (2.4474ms)    
 ✔ 每条路由字段完整，kind 仅取 5 种合法值 (0.2613ms)    
 ✔ match 解析 /v1/task/:id 并映射为 /internal/task/:id (0.3919ms)    
 ✔ match 解析 /v1/report/:id（format 查询串不影响匹配） (0.2196ms)    

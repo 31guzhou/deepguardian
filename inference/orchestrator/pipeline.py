@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -460,6 +461,9 @@ def _persist_result(data: Dict[str, Any], tenant_id: str, api_key_id: Optional[s
                 "sha256": meta.get("sha256", ""),
             }
         )
+        with contextlib.suppress(OSError):
+            with open(path, "rb") as fh:
+                _object_put(cfg, "dg-evidence", "%s/%s.png" % (task_id, kind), fh.read())
     try:
         repo.add_evidence_files(task_id, items)
     except Exception as exc:  # noqa: BLE001
@@ -580,6 +584,7 @@ def run_single(
     file_path = os.path.join(upload_dir, safe_name)
     with open(file_path, "wb") as fh:
         fh.write(image_bytes)
+    _object_put(cfg, "dg-upload", "%s/%s" % (task_id, safe_name), image_bytes)
 
     task_row = {
         "task_id": task_id,
@@ -602,6 +607,7 @@ def run_single(
     try:
         data = analyze_image(image_bytes, safe_name, cfg, scene, task_id=task_id, cache=cache)
         data["created_at"] = created
+        _attach_provenance(data, image_bytes, safe_name)
         data = _persist_result(data, tenant_id, api_key_id, repo, cfg, request_id=request_id)
         if cache_key:
             _store_result_cache(cache, cfg, cache_key, data, tenant_id, scene)
@@ -613,6 +619,35 @@ def run_single(
         _log.exception("run_single failed: %s", exc)
         _safe_update_task(repo, task_id, "failed", "internal_error")
         raise DGError("internal_error", str(exc))
+
+
+def _attach_provenance(data: Dict[str, Any], blob: bytes, filename: str) -> Dict[str, Any]:
+    """内容溯源证据：来源线索 + 感知哈希，挂到 data 与 metrics（供 /v1/trace 比对）。"""
+    try:
+        from ..evidence import provenance
+
+        prov = provenance.extract(blob, filename)
+    except Exception as exc:  # noqa: BLE001 - 溯源是附加证据，失败不阻断主流程
+        _log.warning("provenance extract failed: %s", exc)
+        return data
+    data["provenance"] = prov
+    metrics = data.setdefault("metrics", {})
+    if isinstance(metrics, dict):
+        metrics["provenance"] = {"sha256": prov["file"]["sha256"], "phash64": prov["fingerprint"].get("phash64")}
+    return data
+
+
+def _object_put(cfg: Any, bucket: str, key: str, data: bytes) -> None:
+    """上传件/证据图双写对象桶；本地兜底（driver=local）时不重复写，失败不阻断主流程。"""
+    try:
+        from ..store import objects as objects_mod
+
+        store = objects_mod.get_objects(cfg)
+        if getattr(store, "driver", "local") == "local":
+            return
+        store.put_bytes(bucket, key, data)
+    except Exception as exc:  # noqa: BLE001 - 对象桶是附加副本，失败只记日志
+        _log.warning("object put failed (%s/%s): %s", bucket, key, exc)
 
 
 def _safe_update_task(repo: Any, task_id: str, status: str, error_code: Optional[str],
@@ -734,6 +769,7 @@ def run_multimodal(
     file_path = os.path.join(upload_dir, safe_name)
     with open(file_path, "wb") as fh:
         fh.write(raw)
+    _object_put(cfg, "dg-upload", "%s/%s" % (task_id, safe_name), raw)
 
     task_row = {
         "task_id": task_id,
@@ -767,6 +803,7 @@ def run_multimodal(
         data["file_sha256"] = digest
         data["file_bytes"] = len(raw)
         data["persisted"] = True
+        _attach_provenance(data, raw, safe_name)
         data.update(_persist_multimodal(data, tenant_id, api_key_id, repo, cfg, scene_name,
                                         file_path, request_id=request_id))
         return data
@@ -795,6 +832,7 @@ def execute_task(task_row: Dict[str, Any], cfg: Any, repo: Any, cache: Any) -> D
         pass
     data = analyze_image(image_bytes, os.path.basename(file_path), cfg, task_row.get("scene", "free"),
                          task_id=task_id, cache=cache)
+    _attach_provenance(data, image_bytes, os.path.basename(file_path))
     data["batch_id"] = task_row.get("batch_id")
     data["created_at"] = task_row.get("created_at") or now_iso()
     return _persist_result(data, task_row.get("tenant_id", ""), task_row.get("api_key_id"), repo, cfg)

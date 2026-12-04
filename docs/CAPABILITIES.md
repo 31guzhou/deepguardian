@@ -24,7 +24,7 @@
 | 指标与 request_id 贯穿 | 已实现（Phase D） | /metrics + observe/* + chain request_id | — | test_observe | mounted |
 | 前端同源托管（web/dist 由网关 :8080 出页面 + /v1 反代） | 已实现（Phase F） | gateway/src/static_web.js + server.js/express_app.js；DG_WEB_DIST | — | gateway/test/static.test.js（8 项）+ web/scripts/verify_dist.mjs | mounted |
 | 真实 GPU 双模型前向（torch 2.11.0+cu128 / cuda / sm_120） | 已实现（2026-11-29 本机实跑） | .venv + channels/deep.py TorchChannel；pipeline 端到端 | — | bench/eval_channels.py 真实重生成 channels.csv（ACCEPTANCE §12） | mounted（阈值仍未标定） |
-| MinIO 两桶（store/objects.py） | **experimental** | 仅单测调用；pipeline 未接入；生产门禁 A-10 强制关闭 store.minio.enabled | bucket 配置存在 | test_store | experimental（禁止生产启用，禁止对外宣称已用） |
+| MinIO/S3 两桶（store/objects.py） | 已接线（S3 协议实跑） | `get_objects` 注入 app；pipeline `_object_put` 双写 dg-upload/dg-evidence；`store.minio.enabled=true` | bucket 配置 | test_store / test_provenance（对象写接线）/ 本机 S3 实跑（上传件+6 证据图字节级回读） | mounted（客户端 minio-py；服务端本机为 SeaweedFS S3 网关，**MinIO 服务端本身未跑**） |
 | 真 Express 4 实现 | **experimental** | gateway/src/express_app.js 未跑（无 npm registry） | — | 仅 node --check | experimental（默认零依赖 server.js） |
 | ONNX/CPU 优化 | **unsupported** | 0 代码 | — | — | unsupported（文档只能写“规划”，不得写已实现） |
 | CHFM 约束拼接检测（+PatchMatch，CRAF K5-C） | **experimental** | `inference/channels/dense/channel.analyze`；主流程开关 `dense.enabled=false`（未进主流程） | DenseEvidence（dgcommon.types） | test_dense_channel（8 项）；var/k5_struct.py 结构化合成图 P=0.84/R=0.37 | experimental（有代码有单测，**未进主流程、未标定、未做消融**，禁止对外宣称已用） |
@@ -39,7 +39,9 @@
 | 业务域判别（业务材料验证集） | **unsupported** | 0 代码；`scene` 是请求参数不是判别结果 | — | — | unsupported（96.1%/Kappa 0.86 无代码与数据产出路径） |
 | PDF 导出 | **unsupported** | 返回 501 not_implemented（X-16） | — | test_api_compat | unsupported |
 | 自定义算法上传 | **unsupported** | 返回 501（X-09） | — | test_api_compat | unsupported |
-| Redis/MySQL 真持久化 | 代码完整、未实测 | repo/redis_store 完整路径 | 7 表 + 迁移 | MemoryRepo/MemoryCache | implemented-unverified（本机无服务，标待核查） |
+| Redis/MySQL 真持久化 | 已实现（2026-12-05 本机实跑） | repo/redis_store 完整路径 | 7 表 + 迁移 | 本机 MySQL 8.0.43 + Redis 8.12 实跑；进程重启后报告仍可读 | mounted（Windows 原生二进制，无 Docker；MinIO 见下一行） |
+| 内容溯源（来源线索 + 内容指纹 + 跨提交比对） | 已实现（evidence 级） | `evidence/provenance.py`；pipeline `_attach_provenance`；`POST /v1/trace`；报告 json/html 与报告页展示 | task.metrics_json.provenance（phash/sha）+ 报告 data.provenance | test_provenance（7 项）/ test_objection_flow（trace 用例） | **experimental**（C2PA 仅探测存在**未验签**；EXIF/XMP 可被剥离或伪造；phash 仅本租户近期比对，不等于传播链；不得据此判真伪） |
+| 异议处理闭环（列表/详情/处置/回复） | 已实现 | `api/v1.py`（GET /v1/objections、GET/POST /v1/objection/:id）；gateway routes；web 异议页接真接口 | objection.status ENUM + reply/handled_at | test_objection_flow（4 项）/ test_store / test_tenant_isolation | mounted（pending→processing→completed 有状态机，completed 必须带 reply，处置需 admin） |
 
 ## 自动校验
 
@@ -48,7 +50,7 @@
 
 脚本检查：router.CAPABILITIES 的每个模态都有 /v1 与 /internal 路由、schema 枚举、测试覆盖；
 实验开关（minio/result_cache/cross_process_lock/callback_retry）有配置键与调用点或已在本表登记；
-本文件必须显式登记 MinIO/Express/ONNX 三态。
+本文件必须显式登记 MinIO/S3、Express、ONNX 三态。
 
 ## 目标态设计（不改变上表判定）
 

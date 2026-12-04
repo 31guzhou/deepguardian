@@ -127,6 +127,8 @@ class MemoryRepoTest(unittest.TestCase):
         self.assertEqual(self.repo.list_tasks(self.tenant, status="running"), [])
 
     def test_report_evidence_objection_audit(self):
+        self.repo.create_task({"task_id": "t-1", "tenant_id": self.tenant, "created_at": iso(10, 0),
+                               "status": "running"})
         report_row = {"report_id": "r-1", "task_id": "t-1", "verdict": "fake", "confidence": 87.4,
                       "is_tampered": True, "tampered_ratio": 0.0312, "report_json": {"result": "fake"},
                       "report_sha256": "abc123", "chain_json": [{"step": "ingest"}], "created_at": iso(10, 0)}
@@ -149,7 +151,13 @@ class MemoryRepoTest(unittest.TestCase):
                                              "tenant_id": self.tenant})
         self.assertEqual(objection["status"], "pending")
         self.assertNotIn("tenant_id", objection)  # 异议表没有该列
-        self.assertEqual(len(self.repo.list_objections("r-1")), 1)
+        self.assertEqual(len(self.repo.list_objections(self.tenant, report_id="r-1")), 1)
+        self.assertEqual(len(self.repo.list_objections("other", report_id="r-1")), 0)
+        updated = self.repo.update_objection(objection["objection_id"], {"status": "completed", "reply": "维持"})
+        self.assertEqual(updated["status"], "completed")
+        self.assertIsNotNone(updated["handled_at"])
+        self.assertIsNone(self.repo.update_objection(objection["objection_id"], {"status": "processing"},
+                                                    expected_status="pending"))
 
         self.repo.audit({"tenant_id": self.tenant, "method": "POST", "path": "/v1/detect/image",
                          "status_code": 200, "ms": 15, "request_id": "req-1", "created_at": iso(10, 0)})

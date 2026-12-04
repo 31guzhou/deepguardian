@@ -43,6 +43,10 @@
 | GET | /v1/report/{report_id}?format=json|html|pdf | 同上 | JSON/HTML 已实现，PDF 501 | 报告 + 存证链 |
 | GET | /v1/agent/capabilities | 同上 | 已实现 | 五模态均 implemented + maturity=baseline_uncalibrated；跨模态融合权重未给定 |
 | POST | /v1/objection | 同上 | 已实现 | {report_id, contact_method, contact_info, reason} → 201 |
+| GET | /v1/objections?report_id=&status=&limit= | 同上 | 已实现（2026-12-05） | 按租户异议列表（经 report→task 归属过滤）；参数均可选 |
+| GET | /v1/objection/{objection_id} | 同上 | 已实现（2026-12-05） | 单条；跨租户 403、不存在 404 |
+| POST | /v1/objection/{objection_id} | admin | 已实现（2026-12-05） | 处置 {status: processing\|completed, reply}；pending→processing→completed，completed 必须给 reply，非法流转 409 |
+| POST | /v1/trace | 同上 | 已实现（2026-12-05，证据级） | multipart file → 来源线索（EXIF/XMP/AI 标记、C2PA 仅探测存在**未验签**）+ phash64 + 本租户同 sha/近似件；不判真伪 |
 | GET | /v1/stats?range=30d | admin | 已实现 | series[]/success_rate/avg_latency_ms；无数据为空 |
 | GET | /v1/logs?limit=100 | admin | 已实现 | 审计日志 |
 | GET | /v1/keys | admin | 已实现 | 列表：api_key_id/key_prefix/role/quota_month/status/created_at |
@@ -73,14 +77,15 @@
 - 租户隔离（Phase C）：`/v1/task`、`/v1/report`、`/v1/objection` 先判存在（不存在/孤儿报告 404），
   再判归属（跨租户 403，admin 可跨租户）；`/evidence` 在 public_evidence=0 时按 key 所属租户校验。
 
-## 6. 错误码（15 个符号名）
+## 6. 错误码（16 个符号名）
 
 | HTTP | message | 触发 |
 |---|---|---|
 | 400 | invalid_request | 缺字段/参数非法/路径穿越 |
 | 401 | unauthorized | 无 key、key 错误、JWT 无效/过期 |
 | 403 | forbidden | 角色越权、访问他人任务/报告 |
-| 404 | not_found | 任务/报告/密钥/路径不存在 |
+| 404 | not_found | 任务/报告/密钥/异议/路径不存在 |
+| 409 | conflict | 异议状态非法流转（如已完成再转处理中、并发改动） |
 | 413 | image_too_large | 图片 >10 MB 或尺寸 >8192/4000 万像素 |
 | 413 | payload_too_large | 请求体 >500 MB |
 | 415 | unsupported_media | 扩展名/媒体类型不支持 |

@@ -1,16 +1,14 @@
-
-
 export interface ObjectionData {
   id: string;
   reportId: string;
   submitTime: string;
   status: 'pending' | 'processing' | 'completed';
   statusText: string;
-  result: string;
   reason: string;
   contactMethod: string;
   contactInfo: string;
   reply: string | null;
+  handledAt: string;
 }
 
 export interface FormData {
@@ -19,4 +17,3 @@ export interface FormData {
   contactInfo: string;
   objectionReason: string;
 }
-
