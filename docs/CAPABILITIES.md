@@ -11,6 +11,8 @@
 | text 检测 | 已实现（基线） | /v1/detect/text → /internal/detect/text | content_type 含 text | test_multimodal | mounted |
 | deepfake 检测 | 已实现（基线） | /v1/detect/deepfake → /internal/detect/deepfake | content_type 含 deepfake（V2 修复） | test_multimodal | mounted |
 | 多模态落库（task/report/evidence/3 步链） | 已实现 | pipeline.run_multimodal / _persist_multimodal | evidence_file.kind VARCHAR(32)（V2） | test_multimodal / smoke | mounted |
+| 调度中枢（材料分解→计划→预算内执行：重试/降级/截断/升级，轨迹记账） | 已实现（编排层，不是检测能力） | `orchestrator/scheduler.run_material`（video/audio/text/deepfake；image 仍由 CRAF 内部编排）；开关 `orchestrator.planning.enabled` | 响应 `data.orchestration`（计划+逐步轨迹+预算） | test_scheduler（16 项） | mounted（只编排既有基线，不提升精度；超时为协作式，不能抢占推理） |
+| 跨模态仲裁（证据族记账 + 标定归一 + 冲突策略） | 引擎已实现，运行态 **report_only** | `arbiter/crossmodal.arbitrate` + `arbiter/calib_cross`；开关 `crossmodal.mode` | 响应 `data.cross_modal`；标定表目录 `var/calib/crossmodal`（无表即未标定） | test_crossmodal（14 项） | **experimental**（无真实跨模态标定集 → 独立且已标定的族 < 2，不产出裁决；禁止对外宣称“跨模态交叉验证已实现”） |
 | 生产配置门禁 | 已实现（Phase A） | prodcheck.py + create_app + --check-prod + gateway validateConfig | — | test_prod_gate | mounted |
 | 租户隔离 | 已实现（Phase C） | api/access.py + repo 归属 | 5 条 FK | test_tenant_isolation | mounted |
 | schema 迁移 | 已实现（Phase C） | scripts/migrate_db.py + migrations/ | schema_migrations | test_migrations | mounted |

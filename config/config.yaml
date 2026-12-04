@@ -135,6 +135,35 @@ multimodal:
     block_tolerance: 0.35      # 待标定
     chroma_tolerance: 0.6      # 待标定
 
+# 调度中枢（A 线编排层）：材料分解 → 步骤计划 → 预算内执行（重试/降级/截断/升级）
+# 与"模态分发"的分工见 docs/MULTIMODAL.md §5.1；enabled=false 即退回 M2 的纯分发旧行为
+orchestrator:
+  planning:
+    enabled: true
+    budget_ms: 120000          # 单份材料总预算（超时按步边界协作式检查，不抢占推理）
+    min_step_ms: 200           # 剩余预算低于该值即截断，不硬跑
+    retries: 1                 # 仅对 TRANSIENT_CODES 重试
+    escalate: true             # 证据弱且预算够时升级加密抽样（仅视频）
+    escalate_margin_ms: 2000
+    escalate_sample_fps: 2.0
+    escalate_max_frames: 12
+    est_ms:                    # 步耗时预估（只用于预算分配，不是实测值）
+      decode: 500
+      frame: 600
+      av_sync: 2500
+      agent: 2000
+
+# 跨模态仲裁（报告态引擎）：证据族记账 + 标定归一 + 冲突策略；见 docs/MULTIMODAL.md §5.2
+# 没有标定表即"未标定"，未标定源只上报；独立且已标定的族不足 2 个时不产出裁决
+crossmodal:
+  enabled: true
+  mode: report_only          # report_only | adjudicate（adjudicate 要求 ≥2 个独立已标定族）
+  calib_dir: ./var/calib/crossmodal
+  min_calib_n: 50            # 建表门槛：样本数不足即拒绝
+  theta_conflict: 0.35       # 族间分歧门槛（p 差值）
+  thr_fake: 0.50
+  conflict_review: true      # 分歧 → human_review=true，并列两方证据
+
 arbiter:
   s1: {pixel: 0.6, peak: 0.4}       # B03 3.4.1
   s2: {density: 0.65, area: 0.35}   # B03 3.4.1

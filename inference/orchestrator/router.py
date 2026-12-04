@@ -80,10 +80,25 @@ def capabilities(cfg: Any = None) -> Dict[str, Any]:
     return {
         "content_types": CAPABILITIES,
         "orchestrator": {
-            "mode": "modality_dispatch",
-            "responsibilities": ["modality_route", "scene_config", "load_balance"],
+            "mode": "planned_dispatch",
+            "responsibilities": ["modality_route", "scene_config", "load_balance",
+                                 "plan_decompose", "budget_retry_degrade_escalate"],
             "fusion_weights": "未给定（不编造数值）",
-            "note": "A 线中央仲裁只做模态分发：image 走双通道+仲裁，video/audio/text/deepfake 各走一个基线智能体；不做跨模态置信度加权/冲突裁决",
+            "note": "调度中枢（orchestrator.planning）做材料分解/预算/重试/降级/升级与轨迹记账；"
+                    "跨模态仲裁（arbiter.crossmodal）只做证据族记账+标定归一，未标定即 report_only，"
+                    "不覆盖单路结论；图像通道内部的证据级仲裁（arbiter.nsource）与上述两者都不是一回事",
+            "plan": {
+                "enabled": bool(_get_cfg(cfg, "orchestrator.planning.enabled", True)),
+                "budget_ms": _get_cfg(cfg, "orchestrator.planning.budget_ms", 120000),
+                "cooperative_timeout": True,
+                "escalation": bool(_get_cfg(cfg, "orchestrator.planning.escalate", True)),
+            },
+        },
+        "cross_modal": {
+            "mode": str(_get_cfg(cfg, "crossmodal.mode", "report_only") or "report_only"),
+            "families": ["image（含视频帧/人脸，派生同族）", "av（唇音同步 lite）", "audio", "text"],
+            "calibration": _cross_calib_status(cfg),
+            "note": "族间噪声或合并且同族不重复计数；独立且已标定的族不足 2 个时 status=report_only",
         },
         "channels": {
             "deep": deep,
@@ -114,6 +129,19 @@ def not_implemented(content_type: str) -> DGError:
     err = DGError("not_implemented", "content_type=%s 不在本轮实现范围" % content_type)
     err.details.update({"content_type": content_type, "status": "not_implemented"})
     return err
+
+
+def _get_cfg(cfg: Any, key: str, default: Any) -> Any:
+    return cfg.get(key, default) if hasattr(cfg, "get") else default
+
+
+def _cross_calib_status(cfg: Any) -> Dict[str, Any]:
+    try:
+        from ..arbiter import calib_cross
+
+        return calib_cross.status(cfg)
+    except Exception as exc:  # noqa: BLE001  能力查询不得因标定目录不可读而失败
+        return {"dir": "", "sources": {}, "note": "标定状态不可读：%s" % exc}
 
 
 def _generated_status(cfg: Any = None) -> Dict[str, Any]:

@@ -754,7 +754,12 @@ def run_multimodal(
         _log.exception("multimodal create_task failed: %s", exc)
 
     try:
-        data = analyze(ct, payload, cfg)
+        if bool(cfg.get("orchestrator.planning.enabled", True)):
+            from . import scheduler
+
+            data = scheduler.run_material(ct, payload, cfg)
+        else:  # 关闭调度中枢：退回 M2 的模态分发（逐字节旧行为）
+            data = analyze(ct, payload, cfg)
         data["task_id"] = task_id
         data["created_at"] = created
         data["scene"] = scene["name"]
