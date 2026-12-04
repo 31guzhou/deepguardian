@@ -38,7 +38,7 @@ npm run budget      # 体积基线报告
 | 单 chunk gzip | 201.9 KB（当前只有入口） | ≤60 KB | 未达标（W4） |
 | CSS gzip | 28.4 KB | ≤40 KB | 达标 |
 | 最大页面行数 | 949（`p-free_detect/index.tsx`） | ≤250 | 未达标（W4） |
-| 前端测试 | 1 用例（ErrorBoundary） | ≥60 | 起步（W1 后 13） |
+| 前端测试 | 1 用例（ErrorBoundary） | ≥60 | 29（W2 后） |
 | ESLint | 0 error / 0 warning | 0 | 达标 |
 | tsc strict | 0 error | 0 | 达标 |
 | verify_no_fake | 全 0 | 0 | 达标 |
@@ -93,6 +93,33 @@ CI: node scripts/gen_contracts.mjs --check → 有漂移 exit 1
 node scripts/gen_contracts.mjs --check  → 6 份 schema 生成物一致（no drift）
 npm test                                → 13 passed（契约 7 + ErrorBoundary 1 + http 5）
 tsc -b / eslint                         → 0 error / 0 warning
+```
+
+## 2A. W2 领域与口径（已实施）
+
+### 2A.1 落地内容
+
+| 模块 | 文件 | 规则 |
+|---|---|---|
+| 结论出口 | `src/entities/report/model.ts` | `presentVerdict({verdict,confidence,calibrated,crossModalApplied})`；suspicious 恒琥珀、undetermined 灰、real 未标定不给绿且禁用"真实/正品" |
+| 异议状态机 | `src/entities/objection/model.ts` | 可判别联合 `pending/processing/completed`；`completed` 必须 reply+handled_at，否则返回 null；动作由状态推导 |
+| 口径推导 | `src/entities/capability/model.ts` | 能力 payload → `ClaimContext`；`claimVisibility(claim,ctx,dev)` 纯函数：可见/隐藏/抛错 |
+| 口径注册表 | `src/claims/registry.ts` | 5 个 claim 与 requires；`calibrated`/`cross-validation`/`c2pa-verification`/`real-dataset`/`sample-n>=200` |
+| 口径门控 | `src/claims/ClaimGate.tsx` | dev 不满足抛错；prod 隐藏并回调 `onBlocked`（上报缺口，后端 `/v1/client-error` 未实现前不宣称） |
+
+### 2A.2 与方案的偏差
+
+1. **`ClaimContext` 目前以 prop 传入，未接全局能力缓存**；W3 用 Query 拉 `/v1/agent/capabilities` 后由页面注入，W2 保持纯函数可测。
+2. **`c2pa-verification` 恒 false**：后端只探测 C2PA 存在、未实现验签（`inference/evidence/provenance.py` 注释已声明）。这是"诚实"而非缺陷，验签实现后改 `claimContextFromCapabilities` 一处即可。
+3. **`real-dataset` 读 `independent.real_dataset`**：当前能力 payload 若不提供该字段则恒不满足（默认拒绝）。
+4. **`presentVerdict` 不读页面对象**：只吃四个布尔/数值，避免领域层依赖页面 DTO；页面适配在 W3。
+
+### 2A.3 门禁结果（本机）
+
+```text
+npm test  → 29 passed（契约 7 + http 5 + report 5 + objection 4 + capability 5 + ClaimGate 2 + ErrorBoundary 1）
+tsc -b    → 0 error
+eslint    → 0 error / 0 warning
 ```
 
 ## 3. 已知技术债清单（W0 冻结）
