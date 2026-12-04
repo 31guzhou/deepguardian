@@ -180,6 +180,40 @@ class Repo(ABC):
     def _one(self, table, where):
         return (self._all(table, where, limit=1) or [None])[0]
 
+    @contextlib.contextmanager
+    def transaction(self):
+        """事务上下文（P0）；默认直通，MySQLRepo 用单连接提交/回滚，MemoryRepo 用快照回滚。"""
+        yield self
+
+    def outbox_add(self, topic, payload, tenant_id=""):
+        """写一条待投递事件；须在 transaction() 内与业务写同事务。"""
+        return self._insert("outbox", {"tenant_id": str(tenant_id or ""), "topic": str(topic or ""),
+                                       "payload": payload or {}, "created_at": now_iso(),
+                                       "published_at": None, "attempts": 0, "last_error": None})
+
+    def outbox_due(self, limit=64):
+        """取未发布事件（先按 id 升序；已发布的行不参与，积压量大时可加归档表）。"""
+        rows = self._all("outbox", {}, order="id", desc=False)
+        due = [r for r in rows if r.get("published_at") is None]
+        return due[:max(1, int(limit or 1))]
+
+    def outbox_mark_published(self, outbox_id):
+        return self._update("outbox", {"id": int(outbox_id)}, {"published_at": now_iso()})
+
+    def idem_get(self, tenant_id, idem_key):
+        return self._one("idempotency_keys", {"tenant_id": str(tenant_id), "idem_key": str(idem_key)})
+
+    def idem_put(self, tenant_id, idem_key, response):
+        """记录幂等响应；已存在则返回既有记录（唯一键冲突以库内为准）。"""
+        existing = self.idem_get(tenant_id, idem_key)
+        if existing is not None:
+            return existing
+        try:
+            return self._insert("idempotency_keys", {"tenant_id": str(tenant_id), "idem_key": str(idem_key),
+                                                     "response_json": response or {}, "created_at": now_iso()})
+        except Exception:  # noqa: BLE001 - 并发同键：以库内既有记录为准
+            return self.idem_get(tenant_id, idem_key)
+
     def get_tenant(self, tenant_id): return self._one("tenant", {"tenant_id": str(tenant_id)})
 
     def create_tenant(self, name, plan="free"):
@@ -318,6 +352,18 @@ class MemoryRepo(Repo):
 
     def health(self): return {"driver": "memory", "ok": self.ok, "detail": self.detail}
 
+    @contextlib.contextmanager
+    def transaction(self):
+        """进程内事务：进入时快照，异常恢复；保证测试/联调下无半成品。"""
+        with self._lock:
+            snapshot = {name: [dict(r) for r in rows] for name, rows in self._tables.items()}
+        try:
+            yield self
+        except Exception:
+            with self._lock:
+                self._tables = snapshot
+            raise
+
     def _insert(self, table, row):
         with self._lock:
             stored = dict(row)
@@ -359,6 +405,7 @@ class MySQLRepo(Repo):
         self.database = str(get("store.mysql.database", "dg"))
         self.pool_size = max(1, int(get("store.mysql.pool_size", 5) or 5))
         self._pool = queue.Queue(maxsize=self.pool_size)
+        self._tx_conn = None
 
     def _connect(self):
         import pymysql  # 延迟 import：模块顶层不得引入 pymysql
@@ -391,7 +438,8 @@ class MySQLRepo(Repo):
             conn.close()
 
     def _q(self, sql, params=None, fetch=True):
-        conn = self._borrow()
+        conn = self._tx_conn or self._borrow()
+        borrowed = self._tx_conn is None
         cur, usable = None, False
         try:
             cur = conn.cursor()
@@ -407,7 +455,30 @@ class MySQLRepo(Repo):
         finally:
             with contextlib.suppress(Exception):
                 cur.close()
-            self._release(conn, usable)
+            if borrowed:
+                self._release(conn, usable)
+
+    @contextlib.contextmanager
+    def transaction(self):
+        """单连接事务：业务写 + outbox 同提交；异常整体回滚，不留半成品。"""
+        if self._tx_conn is not None:  # 嵌套调用并入外层事务
+            yield self
+            return
+        conn = self._borrow()
+        try:
+            conn.autocommit(False)
+            self._tx_conn = conn
+            yield self
+            conn.commit()
+        except Exception:
+            with contextlib.suppress(Exception):
+                conn.rollback()
+            raise
+        finally:
+            self._tx_conn = None
+            with contextlib.suppress(Exception):
+                conn.autocommit(True)
+            self._release(conn, True)
 
     def health(self):
         try:
