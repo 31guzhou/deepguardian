@@ -43,6 +43,10 @@ def verify_bundle(bundle: Dict[str, Any], pubkey_pem: bytes = b"") -> Tuple[str,
         reasons.append("checkpoint_size_mismatch")
 
     pem = pubkey_pem or str(bundle.get("pubkey") or "").encode("utf-8")
+    if pubkey_pem:
+        embedded = str(bundle.get("pubkey") or "").strip()
+        if embedded and embedded.encode("utf-8") != pubkey_pem.strip():
+            reasons.append("bundle_pubkey_mismatch")
     if not ledger.verify_head(head, pem):
         reasons.append("checkpoint_signature_invalid")
 

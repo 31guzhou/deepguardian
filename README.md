@@ -75,7 +75,8 @@ inference/orchestrator/  pipeline + CRAF 装配(craf.py) + 路由(routing.py) + 
 gateway/       36 条路由的网关（index.js 自动选择真 Express 或零依赖实现）
 bench/         通道评测 / 内核评测 / 消融 / 合成集 / 决策表 / 结果（append-only CSV）
 web/           前端目标文件副本（src/ + 已构建 dist/ + 假数据校验脚本；自身不含构建配置）
-scripts/       smoke / http_e2e / env_check / init_db / migrate_db / measure_trad_baseline / verify_all / start_all
+scripts/       smoke / http_e2e / env_check / init_db / migrate_db / measure_trad_baseline / verify_all / start_all /
+               check_migrations / check_schema / rebuild_projection / replay_events / publish_pubkey
 var/           运行时数据（upload/evidence/objects），已 gitignore
 ```
 
@@ -203,7 +204,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 
 | 项 | 结果 |
 |---|---|
-| unittest | 497 tests, OK (skipped=5) |
+| unittest | 523 tests, OK (skipped=5) |
 | bench unittest | 25 tests, OK (skipped=3) |
 | smoke | 40/40（stub 后端；六件套/仲裁/报告链/四模态落库） |
 | HTTP e2e（经网关） | 35/35（含 readyz/metrics、P0-0 旁路回归、音频落库链、50 文件批量、20 次 /upload、CRAF 三源/evidence_graph 与 legacy 契约） |

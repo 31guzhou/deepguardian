@@ -19,12 +19,15 @@
 ```text
 备份 → python scripts/migrate_db.py --dry-run   # 看 SQL，不连库
      → python scripts/migrate_db.py --state     # 已应用/待应用
-     → 维护窗口 python scripts/migrate_db.py --apply
+     → 维护窗口 python scripts/migrate_db.py --baseline --through V2   # 老库只记 V1/V2
+     → python scripts/migrate_db.py --apply
+     → python scripts/check_schema.py           # 迁移齐全 + 表齐全才返回 0
      → 校验：表数/列数/索引数 + 关键查询
 ```
 
-- 新库：`init_db.py --create-db`（`schema.sql` 已是最终形态）→ `migrate_db.py --baseline`。
-- 旧库首次接入：先 `--baseline`，再 `--apply`。
+- 新库：`init_db.py --create-db`（`schema.sql` 已是最终形态）→ `migrate_db.py --baseline`（可省略 `--through`）。
+- 旧库首次接入：`--baseline --through V2`（表还是 V2 形态），再 `--apply` 补 V3+。
+  把 V3+ 也标成已应用会让 `--apply` 空转，列永远补不上。
 - MySQL DDL 隐式提交：失败不会自动回退，**备份是唯一回滚手段**。
 
 ## 3. Expand / Contract：三个版本
@@ -67,6 +70,7 @@
 | `V4__p1_ledger.sql` | `log_leaf` / `log_head` | expand | 否（新表） |
 | `V5__p2_log_subtree.sql` | `log_subtree` | expand | 否（新表） |
 | `V6__p2_report_projection.sql` | `report_projection` | expand | 否（新表） |
+| `V7__event_delivery.sql` | `event_delivery`（消费幂等） | expand | 否（新表） |
 
 到 v2.1 为止**没有任何 contract 阶段迁移**；`-- dg:contract` 尚未被使用。
 

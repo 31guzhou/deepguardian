@@ -126,6 +126,30 @@ class Cache:
     def events_len(self):
         return int(self.client().llen(self._k("events")))
 
+    def pop_event(self, timeout=1):
+        """消费者取一条事件（BRPOP 右端，与 relay 的 LPUSH 组成 FIFO）。"""
+        item = self.client().brpop(self._k("events"), timeout=max(1, int(timeout or 1)))
+        return None if not item else json.loads(item[1])
+
+    def requeue_event(self, body):
+        """死信重放：把原始事件体放回队列左端。"""
+        return self.client().lpush(self._k("events"), json.dumps(body, ensure_ascii=False))
+
+    def dead_event(self, body, reason):
+        row = dict(body or {})
+        row.update({"reason": str(reason or "")[:250], "at": int(time.time())})
+        return self.client().lpush(self._k("events:dead"), json.dumps(row, ensure_ascii=False))
+
+    def dead_event_len(self):
+        return int(self.client().llen(self._k("events:dead")))
+
+    def pop_dead_event(self):
+        item = self.client().rpop(self._k("events:dead"))
+        return None if item is None else json.loads(item)
+
+    def push_dead_event(self, body):
+        return self.client().lpush(self._k("events:dead"), json.dumps(body or {}, ensure_ascii=False))
+
     def queue_len(self): return int(self.client().llen(self._k("q:task")))
 
     def set_json(self, key, obj, ttl=None):
@@ -202,6 +226,7 @@ class MemoryCache(Cache):
         self._wip = {}
         self._dead = []
         self._events = []
+        self._events_dead = []
 
     def health(self):
         return {"driver": "memory", "ok": bool(self.ok), "instances": self.instances,
@@ -280,6 +305,35 @@ class MemoryCache(Cache):
     def events_len(self):
         with self._lock:
             return len(self._events)
+
+    def pop_event(self, timeout=1):
+        with self._lock:
+            return self._events.pop(0) if self._events else None
+
+    def requeue_event(self, body):
+        with self._lock:
+            self._events.append(dict(body or {}))
+            return len(self._events)
+
+    def dead_event(self, body, reason):
+        row = dict(body or {})
+        row.update({"reason": str(reason or "")[:250], "at": int(time.time())})
+        with self._lock:
+            self._events_dead.append(row)
+            return len(self._events_dead)
+
+    def dead_event_len(self):
+        with self._lock:
+            return len(self._events_dead)
+
+    def pop_dead_event(self):
+        with self._lock:
+            return self._events_dead.pop(0) if self._events_dead else None
+
+    def push_dead_event(self, body):
+        with self._lock:
+            self._events_dead.append(dict(body or {}))
+            return len(self._events_dead)
 
     def queue_len(self):
         with self._lock:

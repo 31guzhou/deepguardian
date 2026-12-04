@@ -1,7 +1,7 @@
 # DG 后端 v2 · 可验证取证内核（设计 + 实施状态）
 
 - 版本：v2.1（2026-12-05）
-- 状态：P0/P1/P2 + 异步/sequencer/relay 已落地；v2.1 演进纪律部分落地（policy+lint；flag/默认异步/事件消费者待做）
+- 状态：v2 全部落地；v2.1 P4（flag/迁移纪律）、P5（异步契约/投影重建）、P6（事件闭环/优雅停机）、P7（schema 前置/信任锚/迁移 apply）已完成，默认异步切换待前端轮询
 - 代码基线：分支 `feat/lead-fix-p0`，从 `0b99ffd` 切出
 - 依据：RQ / Trillian / immudb / OpenCTI 的源码级核验（`var/research/source-analysis/`）
 
@@ -102,7 +102,10 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 | P1 | Merkle 日志 → 签名检查点 → bundle → `dg-verify` | **已完成** |
 | P2 | 批量检查点/`log_subtree`、报告投影、DB 角色、指标 | **已完成** |
 | P3 | 报告/复验页 + 比赛 Demo + 开源包装 | 部分完成（Demo）；页面/包装未做 |
-| v2.1-P4 | forward-only 策略 + 迁移门禁 + 弃用双坐标 | **部分完成**（policy/lint；flag 待做） |
+| v2.1-P4 | forward-only 策略 + 迁移门禁 + 弃用双坐标 + flag 契约 | **已完成**（`docs/FLAGS.md`，默认关） |
+| v2.1-P5 | 202/`Location`、同步弃用头、投影新鲜度、重建脚本 | **已完成**（默认异步待前端） |
+| v2.1-P6 | 事件信封 v1、V7 幂等、webhook 消费者、死信重放、优雅停机 | **已完成**（需配 `DG_WEBHOOK_URL`） |
+| v2.1-P7 | schema 启动前置、`--trusted-key` 信任锚、V3–V7 apply | **已完成**（迁移已应用；前端复验页未做） |
 
 ## 10. 明确不做
 

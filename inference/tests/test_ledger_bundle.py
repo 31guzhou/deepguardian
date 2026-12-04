@@ -69,6 +69,20 @@ class BundleTest(unittest.TestCase):
         repo = MemoryRepo()
         self.assertIsNone(bundle_mod.build(repo, "no-such-task"))
 
+    def test_trusted_key_verifies(self):
+        repo, tid = self._repo()
+        bundle = bundle_mod.build(repo, tid)
+        status, reasons = verify_bundle(bundle, str(bundle["pubkey"]).encode("utf-8"))
+        self.assertEqual("VERIFIED", status, reasons)
+
+    def test_wrong_trusted_key_fails_even_if_pubkey_swapped(self):
+        repo, tid = self._repo()
+        bundle = bundle_mod.build(repo, tid)
+        status, reasons = verify_bundle(bundle, b"-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n")
+        self.assertEqual("FAILED", status)
+        self.assertIn("checkpoint_signature_invalid", reasons)
+        self.assertIn("bundle_pubkey_mismatch", reasons)
+
 
 if __name__ == "__main__":
     unittest.main()

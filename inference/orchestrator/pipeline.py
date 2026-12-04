@@ -24,6 +24,7 @@ from ..dgcommon import imaging
 from ..dgcommon.errors import DGError
 from ..dgcommon.logging import get_logger
 from ..dgcommon.types import DeepEvidence, TraditionalEvidence
+from ..events import event_envelope
 from ..observe.metrics import METRICS
 from .callback import RETRY_DELAYS, check_url, envelope, send_once, send_with_retry
 from .router import route_agents
@@ -484,8 +485,9 @@ def _persist_result(data: Dict[str, Any], tenant_id: str, api_key_id: Optional[s
             )
             repo.outbox_add(
                 "run.finished",
-                {"task_id": task_id, "report_id": report_id,
-                 "report_sha256": report_sha, "verdict": data.get("verdict")},
+                event_envelope("run.finished", tenant_id,
+                               {"task_id": task_id, "report_id": report_id,
+                                "report_sha256": report_sha, "verdict": data.get("verdict")}),
                 tenant_id=tenant_id,
             )
             ledger_meta = ledger.append(repo, {
@@ -782,8 +784,9 @@ def _persist_multimodal(
             )
             repo.outbox_add(
                 "run.finished",
-                {"task_id": task_id, "report_id": report_id,
-                 "report_sha256": report_sha, "verdict": data.get("verdict")},
+                event_envelope("run.finished", tenant_id,
+                               {"task_id": task_id, "report_id": report_id,
+                                "report_sha256": report_sha, "verdict": data.get("verdict")}),
                 tenant_id=tenant_id,
             )
             ledger_meta = ledger.append(repo, {

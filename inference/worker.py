@@ -14,6 +14,7 @@ GPU 并发固定为 1（8 GB 显存约束，B03 3.5）。
 from __future__ import annotations
 
 import argparse
+import signal
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -28,6 +29,20 @@ __all__ = ["main", "run_once", "run_forever"]
 
 _log = get_logger("worker")
 TZ = timezone(timedelta(hours=8))
+_STOP = threading.Event()
+
+
+def _install_stop_handlers() -> None:
+    """SIGTERM/SIGINT = 优雅停机：不再取新任务，在飞任务跑完并 ack 后退出。"""
+    def _stop(signum, frame):  # noqa: ARG001
+        _log.info("signal %s received, stopping after current task", signum)
+        _STOP.set()
+
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            signal.signal(sig, _stop)
+        except (ValueError, OSError):  # 非主线程/受限环境
+            _log.warning("cannot install handler for signal %s", sig)
 
 
 def _iso_after(seconds: int) -> str:
@@ -177,17 +192,19 @@ def _drain(cfg: Any, repo: Any, cache: Any) -> None:
         _log.warning("pump_callbacks failed: %s", exc)
 
 
-def run_forever(cfg: Any, repo: Any, cache: Any) -> None:
+def run_forever(cfg: Any, repo: Any, cache: Any, stop_event: threading.Event = None) -> None:
+    stop = stop_event or _STOP
     _log.info("worker started (concurrency=1)")
-    while True:
+    while not stop.is_set():
         try:
             worked = run_once(cfg, repo, cache, timeout=5)
         except KeyboardInterrupt:
-            _log.info("worker stopped")
-            return
+            stop.set()
+            break
         if not worked:
             _drain(cfg, repo, cache)
-            time.sleep(0.2)
+            stop.wait(0.2)
+    _log.info("worker stopped (graceful)")
 
 
 def main(argv: Any = None) -> int:
@@ -222,6 +239,7 @@ def main(argv: Any = None) -> int:
         return 0
     if args.concurrency > 1:
         _log.warning("concurrency=%s 被忽略：GPU 串行化要求 concurrency=1", args.concurrency)
+    _install_stop_handlers()
     run_forever(cfg, repo, cache)
     return 0
 

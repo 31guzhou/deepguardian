@@ -12,6 +12,7 @@ from ..dgcommon.logging import get_logger
 from ..dgcommon.response import ok
 from ..evidence import bundle as bundle_mod
 from ..evidence.verify import verify_bundle
+from .. import flags
 from ..orchestrator import pipeline
 from ..orchestrator.router import capabilities, not_implemented
 from . import deps
@@ -23,6 +24,49 @@ v1_bp = Blueprint("v1", __name__, url_prefix="/v1")
 _log = get_logger("api.v1")
 
 IMAGE_EXT = {"jpg", "jpeg", "png", "bmp", "webp", "tif", "tiff"}
+
+# 同步检测保留一版（v2.1 P5-3）：日期到点后由 flag 全量切异步，再删同步端点。
+_SYNC_SUNSET = "Sat, 01 Mar 2027 00:00:00 GMT"
+
+
+def _deprecate(resp):
+    resp.headers["Deprecation"] = "true"
+    resp.headers["Sunset"] = _SYNC_SUNSET
+    resp.headers["Link"] = '</v1/detect/image/async>; rel="successor-version"'
+    return resp
+
+
+def _accepted(data: Any):
+    body = ok(data, request_id=deps.request_id(), message="accepted")
+    resp = jsonify(body)
+    resp.status_code = 202
+    task_id = str(data.get("task_id") or "")
+    if task_id:
+        resp.headers["Location"] = "/v1/task/%s" % task_id
+    resp.headers["Retry-After"] = "1"
+    return resp
+
+
+def _async_accept(ctx: Any, idem: str):
+    """校验上传 → 建任务入队 → 202（检测由 worker 执行）。两个入口共用。"""
+    upload = request.files.get("file") or (request.files.getlist("files")[0] if request.files.getlist("files") else None)
+    if upload is None or not upload.filename:
+        raise DGError("invalid_request", "未上传文件（字段 file）")
+    ext = _ext(upload.filename)
+    if ext not in IMAGE_EXT:
+        raise DGError("unsupported_media", "不支持的图片扩展名: %s" % ext, details={"ext": ext})
+    if request.form.get("content_type", "image") != "image":
+        raise not_implemented(request.form.get("content_type"))
+    data = pipeline.run_single_async(
+        upload.read(), upload.filename, ctx.tenant_id, ctx.api_key_id,
+        request.form.get("scene", "free"), deps.repo(), deps.cache(), deps.cfg(),
+        deps.request_id(),
+    )
+    deps.audit(202)
+    body = ok(data, request_id=deps.request_id(), message="accepted")
+    if idem:
+        deps.repo().idem_put(ctx.tenant_id, idem, body)
+    return _accepted(data)
 
 
 def _json_ok(data: Any, status: int = 200, message: str = "ok"):
@@ -47,7 +91,9 @@ def detect_image():
     if idem:
         row = deps.repo().idem_get(ctx.tenant_id, idem)
         if row is not None:
-            return jsonify(row.get("response_json") or {}), 200
+            return _deprecate(jsonify(row.get("response_json") or {}))
+    if flags.enabled("async_default", ctx.tenant_id):
+        return _async_accept(ctx, idem)
     upload = request.files.get("file") or (request.files.getlist("files")[0] if request.files.getlist("files") else None)
     if upload is None or not upload.filename:
         raise DGError("invalid_request", "未上传文件（字段 file）")
@@ -73,7 +119,7 @@ def detect_image():
     body = ok(data, request_id=deps.request_id(), message="ok")
     if idem:
         deps.repo().idem_put(ctx.tenant_id, idem, body)
-    return jsonify(body), 200
+    return _deprecate(jsonify(body))
 
 
 @v1_bp.route("/detect/image/async", methods=["POST"])
@@ -84,25 +130,8 @@ def detect_image_async():
     if idem:
         row = deps.repo().idem_get(ctx.tenant_id, idem)
         if row is not None:
-            return jsonify(row.get("response_json") or {}), 200
-    upload = request.files.get("file") or (request.files.getlist("files")[0] if request.files.getlist("files") else None)
-    if upload is None or not upload.filename:
-        raise DGError("invalid_request", "未上传文件（字段 file）")
-    ext = _ext(upload.filename)
-    if ext not in IMAGE_EXT:
-        raise DGError("unsupported_media", "不支持的图片扩展名: %s" % ext, details={"ext": ext})
-    if request.form.get("content_type", "image") != "image":
-        raise not_implemented(request.form.get("content_type"))
-    data = pipeline.run_single_async(
-        upload.read(), upload.filename, ctx.tenant_id, ctx.api_key_id,
-        request.form.get("scene", "free"), deps.repo(), deps.cache(), deps.cfg(),
-        deps.request_id(),
-    )
-    deps.audit(202)
-    body = ok(data, request_id=deps.request_id(), message="accepted")
-    if idem:
-        deps.repo().idem_put(ctx.tenant_id, idem, body)
-    return jsonify(body), 202
+            return jsonify(row.get("response_json") or {})
+    return _async_accept(ctx, idem)
 
 
 @v1_bp.route("/detect/aigc", methods=["POST"])

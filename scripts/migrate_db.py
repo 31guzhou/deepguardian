@@ -42,6 +42,7 @@ __all__ = [
     "split_sql",
     "checksum",
     "discover",
+    "select_through",
     "plan_migrations",
     "ensure_table",
     "fetch_applied",
@@ -163,6 +164,14 @@ def _table_exists(conn: Any, table: str) -> bool:
     return bool(row and int(row[0]) > 0)
 
 
+def select_through(files: List[Dict[str, Any]], through: Optional[str] = None) -> List[Dict[str, Any]]:
+    """baseline 只记录到 through（含）：老库从 V2 起没有新列，不能把 V3+ 也标成已应用。"""
+    if not through:
+        return list(files)
+    limit = _version_key(str(through))
+    return [f for f in files if _version_key(f["version"]) <= limit]
+
+
 def _connect(cfg: Any) -> Any:
     """连接 MySQL；pymysql 缺失或连接失败返回 None（调用方打印 [待核查]）。"""
     try:
@@ -189,6 +198,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--state", action="store_true")
     parser.add_argument("--baseline", action="store_true")
+    parser.add_argument("--through", default=None,
+                        help="baseline 只记录到该版本（含），老库用 V2；新库省略")
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--dir", default=str(MIGRATIONS_DIR))
     args = parser.parse_args(argv)
@@ -237,8 +248,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             if applied:
                 print("已有迁移记录（%s），无需 baseline" % ", ".join(sorted(applied)))
                 return 0
-            count = baseline(conn, files)
-            print("baseline OK：标记 %d 个版本为已应用" % count)
+            count = baseline(conn, select_through(files, args.through))
+            print("baseline OK：标记 %d 个版本为已应用（through=%s）"
+                  % (count, args.through or "all"))
             return 0
         if not applied and _table_exists(conn, "task"):
             print("ERROR: 检测到已有表但无迁移记录：先运行 --baseline（禁止把已有库当空库重放 DDL）")

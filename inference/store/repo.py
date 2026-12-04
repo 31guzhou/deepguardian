@@ -47,10 +47,13 @@ TABLES: Dict[str, Tuple[str, ...]] = {
     "log_subtree": ("tree_id", "subtree_id", "nodes", "revision", "created_at"),
     "report_projection": ("report_id", "tenant_id", "task_id", "verdict", "confidence",
                           "is_tampered", "ledger_seq", "created_at"),
+    "event_delivery": ("event_id", "consumer", "status", "attempts", "last_error",
+                       "delivered_at", "created_at"),
 }
 PRIMARY_KEYS = {"tenant": "tenant_id", "api_key": "api_key_id", "task": "task_id",
                 "report": "report_id", "objection": "objection_id"}
-DT_COLS = {"created_at", "started_at", "finished_at", "handled_at", "lease_until", "published_at"}
+DT_COLS = {"created_at", "started_at", "finished_at", "handled_at", "lease_until", "published_at",
+           "delivered_at"}
 JSON_COLS = {"metrics_json", "evidence_json", "report_json", "chain_json", "payload", "response_json", "nodes"}
 FLOAT_COLS = {"confidence", "tampered_ratio"}
 
@@ -299,6 +302,60 @@ class Repo(ABC):
         if verdict:
             where["verdict"] = str(verdict)
         return self._all("report_projection", where, order="created_at", desc=True, limit=_limit(limit))
+
+    def reports_missing_projection(self, since=None, limit=100):
+        """投影重建用：找出还没有投影的报告（按 created_at 升序）。
+
+        shortcut: 应用层差集（MySQL 也是全表扫描），报告量大时改 LEFT JOIN + 索引。
+        """
+        reports = self._all("report", {}, order="created_at", desc=False)
+        existing = {str(r.get("report_id")) for r in self._all("report_projection", {}, order=None)}
+        out = []
+        for row in reports:
+            rid = str(row.get("report_id") or "")
+            if not rid or rid in existing:
+                continue
+            if since and str(row.get("created_at") or "") < str(since):
+                continue
+            out.append(row)
+            if len(out) >= _limit(limit, default=100, cap=1000):
+                break
+        return out
+
+    def upsert_report_projection(self, row):
+        """幂等写投影：存在则更新，不存在则插入（重建脚本用）。"""
+        rid = str((row or {}).get("report_id") or "")
+        if not rid:
+            raise ValueError("report_id required")
+        existing = self._one("report_projection", {"report_id": rid})
+        if existing is not None:
+            fields = {k: v for k, v in row.items() if k != "report_id"}
+            return self._update("report_projection", {"report_id": rid}, fields)
+        return self._insert("report_projection", row)
+
+    def event_delivery_get(self, event_id, consumer):
+        return self._one("event_delivery", {"event_id": str(event_id), "consumer": str(consumer)})
+
+    def event_delivery_claim(self, event_id, consumer):
+        """先占位再投递；已存在（含上次崩溃的 pending）返回既有行，由调用方决定重试。"""
+        existing = self.event_delivery_get(event_id, consumer)
+        if existing is not None:
+            return existing
+        try:
+            self._insert("event_delivery", {
+                "event_id": str(event_id), "consumer": str(consumer), "status": "pending",
+                "attempts": 0, "last_error": None, "delivered_at": None, "created_at": now_iso(),
+            })
+        except Exception:  # noqa: BLE001 - 并发 claim：以库内既有行为准
+            pass
+        return self.event_delivery_get(event_id, consumer)
+
+    def event_delivery_mark(self, event_id, consumer, status, attempts=0, error=None):
+        fields = {"status": str(status), "attempts": int(attempts or 0),
+                  "last_error": (str(error)[:250] if error else None)}
+        if str(status) == "delivered":
+            fields["delivered_at"] = now_iso()
+        return self._update("event_delivery", {"event_id": str(event_id), "consumer": str(consumer)}, fields)
 
     def add_evidence_files(self, task_id, items):
         for item in items or []:

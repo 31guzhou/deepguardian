@@ -25,7 +25,7 @@
 | # | 命令（DG 根目录） | 结果 |
 |---|---|---|
 | 1 | python -m compileall -q inference scripts bench | exit 0 |
-| 2 | python -m unittest discover -s inference/tests -t . | **497 tests, OK (skipped=5)** |
+| 2 | python -m unittest discover -s inference/tests -t . | **523 tests, OK (skipped=5)** |
 | 3 | python scripts/smoke.py | **40/40 PASS**（stub 后端 + 多模态合成输入，含四模态落库） |
 | 4 | node --test gateway/test/ | **46 tests, 46 pass, 0 fail**（38 原有 + 8 同源托管） |
 | 5 | node web/scripts/verify_no_fake.mjs | **9/9 PASS**（9 类假数据/过时口径计数均为 0） |
@@ -33,6 +33,7 @@
 | 7 | python scripts/http_e2e.py（需先起 8081/8080） | **35/35 PASS** |
 | 8 | python scripts/measure_trad_baseline.py | 4 图逐图 F1，E01 参数族 macro 0.0981（未标定，仅基线） |
 | 9 | python scripts/check_migrations.py | exit 0 PASS（forward-only；破坏性 DDL 需 `-- dg:contract`） |
+| 10 | python scripts/check_schema.py | exit 0 PASS（迁移 7 个 / 表 14 张；V3–V7 已应用） |
 
 ## 2. P0 基线稳定化
 

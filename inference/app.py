@@ -166,6 +166,19 @@ def _refresh_gauges(cache: Any, repo: Any) -> None:
                                   max(0.0, time.time() - created.timestamp()))
     except Exception:  # noqa: BLE001
         pass
+    # v2.1 P5-4：投影规模与新鲜度（列表读模型的"多旧"）
+    try:
+        from .store.repo import parse_iso
+
+        projections = repo._all("report_projection", {}, order=None)
+        METRICS.set_gauge("dg_report_projection_rows", float(len(projections)))
+        stamps = [parse_iso(p.get("created_at")) for p in projections]
+        stamps = [s for s in stamps if s is not None]
+        if stamps:
+            METRICS.set_gauge("dg_projection_age_seconds",
+                              max(0.0, time.time() - max(stamps).timestamp()))
+    except Exception:  # noqa: BLE001
+        pass
     for name, backend in (("dg_cache_up", cache), ("dg_store_up", repo)):
         try:
             ok = bool((backend.health() or {}).get("ok", True))
