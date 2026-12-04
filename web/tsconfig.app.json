@@ -24,7 +24,7 @@
     "noUncheckedSideEffectImports": true,
 
     /* Vite */
-    "types": ["vite/client"]
+    "types": ["vite/client", "node"]
   },
   "include": ["src"]
 }

@@ -1,0 +1,83 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "report.schema.json",
+  "title": "ReportPayload",
+  "description": "GET /v1/report/{id}?format=json 的 data 段（契约单一来源；由 gen_contracts.mjs 生成 TS/Zod）",
+  "type": "object",
+  "required": ["report_id", "task_id", "verdict", "confidence", "is_tampered", "tampered_ratio", "report_sha256", "created_at"],
+  "additionalProperties": true,
+  "properties": {
+    "report_id": { "type": "string" },
+    "task_id": { "type": "string" },
+    "verdict": { "enum": ["real", "fake", "suspicious", "undetermined"] },
+    "confidence": { "type": "number" },
+    "is_tampered": { "type": "boolean" },
+    "tampered_ratio": { "type": "number" },
+    "report_sha256": { "type": "string" },
+    "created_at": { "type": "string" },
+    "chain_json": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "step": { "type": "string" },
+          "at": { "type": "string" },
+          "sha256": { "type": "string" },
+          "report_sha256": { "type": "string" },
+          "stage": { "type": "string" },
+          "branch": { "type": "string" }
+        }
+      }
+    },
+    "report": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "task_id": { "type": "string" },
+        "content_type": { "type": "string" },
+        "scene": { "type": "string" },
+        "status": { "type": "string" },
+        "verdict": { "enum": ["real", "fake", "suspicious", "undetermined"] },
+        "confidence": { "type": "number" },
+        "is_tampered": { "type": "boolean" },
+        "tampered_ratio": { "type": "number" },
+        "filename": { "type": "string" },
+        "file_bytes": { "type": "number" },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "version": { "type": "string" },
+            "file": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "sha256": { "type": "string" },
+                "bytes": { "type": "number" },
+                "ext": { "type": "string" }
+              }
+            },
+            "fingerprint": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "phash64": { "type": "string" },
+                "algo": { "type": "string" }
+              }
+            },
+            "metadata": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "c2pa_present": { "type": "boolean" },
+                "c2pa_verification": { "type": "boolean" },
+                "exif_present": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

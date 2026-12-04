@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "stats.schema.json",
+  "title": "StatsPayload",
+  "description": "GET /v1/stats?range=30d 的 data 段",
+  "type": "object",
+  "required": ["range_days", "total", "success", "failed", "series"],
+  "additionalProperties": true,
+  "properties": {
+    "range_days": { "type": "number" },
+    "total": { "type": "number" },
+    "success": { "type": "number" },
+    "failed": { "type": "number" },
+    "success_rate": { "type": ["number", "null"] },
+    "avg_latency_ms": { "type": ["number", "null"] },
+    "series": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["date", "total", "success", "failed"],
+        "properties": {
+          "date": { "type": "string" },
+          "total": { "type": "number" },
+          "success": { "type": "number" },
+          "failed": { "type": "number" }
+        }
+      }
+    }
+  }
+}

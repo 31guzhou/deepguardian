@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "objection.schema.json",
+  "title": "ObjectionRow",
+  "description": "GET /v1/objections 与 GET/POST /v1/objection/{id} 的行（状态机：pending→processing→completed）",
+  "type": "object",
+  "required": ["objection_id", "report_id", "status"],
+  "additionalProperties": true,
+  "properties": {
+    "objection_id": { "type": "string" },
+    "report_id": { "type": "string" },
+    "contact_method": { "type": "string" },
+    "contact_info": { "type": "string" },
+    "reason": { "type": "string" },
+    "status": { "enum": ["pending", "processing", "completed"] },
+    "reply": { "type": ["string", "null"] },
+    "created_at": { "type": "string" },
+    "handled_at": { "type": ["string", "null"] }
+  }
+}

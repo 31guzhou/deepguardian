@@ -1,0 +1,37 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "capability.schema.json",
+  "title": "CapabilitiesPayload",
+  "description": "GET /v1/agent/capabilities 的 data 段；calibrated=false / cross_modal.mode=report_only 是 Claim Gate 的输入",
+  "type": "object",
+  "required": ["content_types"],
+  "additionalProperties": true,
+  "properties": {
+    "content_types": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "status": { "type": "string" },
+          "label": { "type": "string" },
+          "agents": { "type": "array", "items": { "type": "string" } },
+          "evidence": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "cross_modal": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "mode": { "enum": ["report_only", "adjudicate", "off"] },
+        "families": { "type": "array", "items": { "type": "string" } },
+        "calibration": { "type": "object", "additionalProperties": true },
+        "note": { "type": "string" }
+      }
+    },
+    "independent": { "type": "object", "additionalProperties": true },
+    "channels": { "type": "object", "additionalProperties": true },
+    "orchestrator": { "type": "object", "additionalProperties": true }
+  }
+}

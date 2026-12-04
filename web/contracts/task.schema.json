@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "task.schema.json",
+  "title": "TaskRow",
+  "description": "GET /v1/tasks 与 GET /v1/task/{id} 的行（契约单一来源）",
+  "type": "object",
+  "required": ["task_id", "status", "content_type"],
+  "additionalProperties": true,
+  "properties": {
+    "task_id": { "type": "string" },
+    "report_id": { "type": ["string", "null"] },
+    "status": { "enum": ["pending", "running", "done", "failed"] },
+    "content_type": { "type": "string" },
+    "scene": { "type": "string" },
+    "error_code": { "type": ["string", "null"] },
+    "created_at": { "type": "string" },
+    "started_at": { "type": ["string", "null"] },
+    "finished_at": { "type": ["string", "null"] },
+    "duration_ms": { "type": ["number", "null"] },
+    "metrics": { "type": ["object", "null"], "additionalProperties": true }
+  }
+}

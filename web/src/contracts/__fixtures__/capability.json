@@ -1,0 +1,15 @@
+{
+  "content_types": {
+    "image": { "status": "implemented", "label": "图像", "agents": ["image"], "evidence": ["provenance"] },
+    "audio": { "status": "implemented", "label": "音频（基线，未校准）", "agents": ["audio"] }
+  },
+  "cross_modal": {
+    "mode": "report_only",
+    "families": ["image", "face", "audio"],
+    "calibration": { "calibrated": false, "sample_n": 0 },
+    "note": "未标定即 report_only，不覆盖单路结论"
+  },
+  "independent": {},
+  "channels": {},
+  "orchestrator": { "mode": "planned_dispatch" }
+}

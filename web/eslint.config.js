@@ -10,7 +10,7 @@ import pluginReactRefresh from 'eslint-plugin-react-refresh';
 import pluginImport from 'eslint-plugin-import';
 
 export default [
-  { ignores: ['dist/', 'node_modules/', 'scripts/*.mjs'] },
+  { ignores: ['dist/', 'node_modules/', 'scripts/*.mjs', 'src/**/*.gen.ts'] },
 
   js.configs.recommended,
   ...tseslint.configs.recommended,
