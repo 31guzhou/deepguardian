@@ -266,3 +266,36 @@ rules: { 'boundaries/element-types': ['error', { default: 'disallow', rules: [
 3. 字体与图标（约 1.1 MB）是当前体积主因，达标前必须先做子集化，否则预算不可能通过。
 4. 团队若只有 1 人维护前端，P4 按 feature 迁移的收益需要 2–3 周后才显现，需接受短期减速。
 5. 网关当前无 CSP 与 client-error 端点，可观测性和安全项需要后端配合，属于跨端任务。
+
+## 附录 A：参考仓库源码核验（2026-12-05）
+
+本设计的每条“借什么”都做了源码级核验，副本在**仓库外** `D:\data\refs`（分支 tarball 快照，无 git 历史；
+第三方源码不提交进本仓库，避免体积与许可问题）。总计 9 个目录、约 157 MB、27 千余文件：
+
+| 目录 | 来源（分支） | 文件数/体积 | 关键核验点 |
+|---|---|---|---|
+| `bulletproof-react-master` | alan2207/bulletproof-react（master） | 535 / 2.5 MB | `apps/react-vite/src/{app,components,features,hooks,lib,types,utils,testing}`；`.eslintrc.cjs` 用 `import/no-restricted-paths` 同时禁跨 feature 与反向依赖；`docs/{project-structure,api-layer,error-handling,performance,security}.md`；最大组件 200 行 |
+| `query-main` | TanStack/query（main） | 5,582 / 34.8 MB | `packages/query-core`（queryClient/queryCache/mutation/retryer，框架无关）+ `packages/react-query`（useQuery/useMutation/QueryClientProvider/HydrationBoundary）；文档明说“server state 与 client state 不同” |
+| `router-main` | TanStack/router（main） | 12,598 / 43.6 MB | `packages/router-core`（path/location/history/manifest/load-client）+ `packages/react-router` 适配层；`RoutePaths<TRouter['routeTree']>` 类型化路由 |
+| `ui-main` | shadcn-ui/ui（main） | 6,580 / 50.1 MB | `templates/{vite-app,react-router-app,next-app,…}`；`packages/registry/src/{registry,schema,transformers}`（组件以 files+content 下发）；README 原话“Use this to build your own component library” |
+| `primitives-main` | radix-ui/primitives（main） | 703 / 4.0 MB | `packages/react` 下 59 个原语包；`dialog/src/dialog.tsx` 25 KB 实现 + `dialog.test.tsx` 40 KB 测试（可访问性成本证据） |
+| `zustand-main` | pmndrs/zustand（main） | 101 / 1.4 MB | `src/vanilla.ts`（StoreApi/setState/subscribe）+ `src/react.ts`（React 绑定）+ `src/middleware/*` + `tests/*.test.tsx` |
+| `zod-main` | colinhacks/zod（main） | 742 / 14.9 MB | `packages/zod`、`packages/mini`、`packages/bench`；schema-first 校验 |
+| `react-hook-form-master` | react-hook-form（master） | 517 / 6.0 MB | `src/{logic,utils,types}` + `src/form.tsx/useController.ts/fieldArray.tsx`；`__tests__/__typetest__` 并存 |
+| `trees` | 上述仓库的 Git Trees API 快照 | 6 / 7.8 MB | 用于确认目录结构，无需全量克隆 |
+
+**对设计的直接影响（证据 → 结论）：**
+
+1. 目录结构与依赖方向不是拍脑袋：bulletproof-react 的 `import/no-restricted-paths` 原文就是
+   “跨 feature 禁止互引 + 单向依赖 + 共享层不可反向引 app/features”，本文 §1/§15 直接对应。
+2. 服务端状态独立成层有出处：TanStack Query 把 `query-core` 与 React 适配层分离，
+   并在文档里把 “server state / client state” 分开论述，对应本文 §2 的状态分类。
+3. 组件“自有”模式可验证：shadcn 以 registry 下发 `files+content` 而不是发布运行时组件库，
+   Radix 一个 Dialog 就要 25 KB 实现 + 40 KB 测试，说明可访问性不值得自研，对应本文 §9。
+4. 轻客户端状态有实现依据：zustand 的 `vanilla.ts` 不依赖 React，`react.ts` 只做绑定，
+   对应本文“Zustand 只管 UI 状态、不塞服务端数据”。
+5. 体量差距是设计理由：参考实现最大组件 200 行；本项目最大页面 949 行（`p-free_detect`），
+   次大 803 行，证明“按 feature 拆分”不是风格偏好而是必要。
+
+**未做/边界**：本轮只做只读核验，未在参考仓库跑构建或测试；快照无提交历史，无法做版本演进对比；
+如后续要更严格，可对 `bulletproof-react` 的 lint 配置与 `shadcn` registry schema 做逐文件差异表。
