@@ -139,3 +139,18 @@
   3. 前端复验页代码：`web/src/pages/p-verify`（task_id → bundle → 在线复验 → 公钥指纹）、`/verify` 路由、
      `api.ts` 的 `getBundle/verifyBundle`；esbuild 语法解析通过，`verify_no_fake` 9/9 仍 PASS。
 - **未做**：`web/dist` 未重建（需在 app 仓库跑 `build_web.ps1`，本仓不越界覆盖 app 源码）；浏览器点击未验证。
+
+## 2026-12-05 16:06 · v2.2 收尾提交
+
+- **提交**：`cce74ce feat(v2.2): 事件延迟重试/位点/保留开关 + webhook 演练 + DB 分权 + 信任锚 + 前端复验页`
+  （21 文件，含 `keys/`、`scripts/webhook_sink.py`、`web/src/pages/p-verify/`）；哈希已回填 `BACKEND_V2 §12` 与 `HANDOVER §1`。
+- **门禁**：inference 547 OK(skipped=8)、bench 25、gateway 46/46、compile/audit/check_migrations/check_docs/check_schema 0、
+  demo/relay/sequencer/dg_verify 0。
+- **下一步**：接生产 webhook sink；把 `keys/SHA256SUMS` 指纹发到独立渠道；app 仓库跑 `build_web.ps1` 让 `/verify` 上线。
+
+## 2026-12-05 16:10 · 最终验收重跑（547）
+
+- **动作**：起 MySQL/Redis/SeaweedFS/8081/8080，重跑 `verify_all.ps1`；`docs/VERIFICATION.md` 重生成（`Generated at 2026-12-05 16:08`）。
+- **结果**：13 个执行块全部 `EXIT: 0`（含 live http e2e 35/35）；unittest 段 **Ran 547 tests**；无任何非 0 退出。
+- **清理**：第 6 段重写的 `bench/results/trad_baseline_real_cv2.csv` 已还原（环境噪声不当基线）；停掉 8081/8080/SeaweedFS，保留 MySQL/Redis 运行。
+- **注意**：按进程名清理 8081/8080 时，可能一并停掉了另一会话的 `inference.app`；需要时用 `scripts/start_all.ps1` 重启。

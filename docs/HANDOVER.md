@@ -26,7 +26,7 @@ DB 角色分权执行、事件总线保留/消费位点、消费者多副本租�
 |---|---|
 | worktree | `D:\work\dg-fix-p0`（**只改这里**；`D:\DG` 主工作树归其他会话） |
 | 分支 | `feat/lead-fix-p0` |
-| HEAD | `eb24133` `feat(v2.2): P1 架构补齐`（前序 `a546f0e`） |
+| HEAD | `cce74ce` `feat(v2.2): 事件延迟重试/位点/保留开关 + webhook 演练 + DB 分权 + 信任锚 + 前端复验页`（前序 `eb24133`、`ea2199e`） |
 | 基线 | `0b99ffd` 之后 **24 个提交**（含本轮） |
 | 合并 | `git -C D:\DG merge --no-ff feat/lead-fix-p0`（只快进/合并，不 rebase 已推历史） |
 | Python | `D:\DG\.venv\Scripts\python.exe`（3.12 / torch 2.11 cu128 / cv2 5.1）；worktree 内 `.venv` 是指向它的目录 junction（gitignored），否则 `verify_all.ps1` 会退回缺 `cryptography` 的内置 runtime |
