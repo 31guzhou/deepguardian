@@ -86,3 +86,11 @@
   本轮该文件已 `git checkout` 还原，不把环境噪声当基线。）
 - **未做（不掩饰）**：`dg:events` 保留/消费位点（Redis 清空后已 published 的 outbox 不重发）、消费者多副本租约与延迟重试、
   前端复验页（前端主仓）、LICENSE 选择。理由与决策点写在 `docs/HANDOVER.md` §3。
+
+## 2026-12-05 15:32 · v2.2 收口提交
+
+- **动作**：提交 `eb24133 feat(v2.2): P1 架构补齐`（30 文件：代码/测试/脚本/部署/文档 + 重生成的 VERIFICATION）；
+  随后把该哈希写回 `BACKEND_V2.md §12` 与 `HANDOVER.md §1`。
+- **结果**：inference 535 OK (skipped=8)、bench 25、gateway 46/46、compile/audit/check_migrations/check_docs/check_schema 全 0、
+  `verify_all.ps1` 12 段全 0（含 live http e2e 35/35）、真库 3 项 OK。
+- **下一步**：见 `docs/HANDOVER.md` §8（P0 运维动作 / 前端主仓 / P1-5 语义决策）。
