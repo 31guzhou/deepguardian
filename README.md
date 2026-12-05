@@ -62,6 +62,21 @@ Express / 零依赖网关 (:8080)  ── 体积/路径/限流/身份头白名�
 接口契约、15 个错误符号名与字段约定见 [docs/CONTRACT.md](docs/CONTRACT.md)、[docs/API.md](docs/API.md)；
 CRAF 的模块划分、参数来源表与实现偏差见 [docs/CRAF_DESIGN.md](docs/CRAF_DESIGN.md)。
 
+## 2.5 生态五仓（2026-12-06 起）
+
+分仓已落地：本仓是 **service**（平台/网关/存储/鉴权），算法内核与前端/交付/评测各有独立仓与独立版本轴。
+治理真源在 `31guzhou/deepguardian-docs`（`ECOSYSTEM.md` 宪法 + `adr/`），本仓不再重复裁决。
+
+| 仓 | 职责 | 发布物 | 本仓怎么用它 |
+|---|---|---|---|
+| `31guzhou/deepguardian`（本仓） | API/队列/事务/迁移/网关/契约源 | 镜像 `dg-*-1.0.0`、契约 `@dg/contracts` | — |
+| `31guzhou/deepguardian-core` | 仲裁/路由/指标/渲染/复验（零 I/O） | `dg-core`、`dg-verify` wheel | 镜像 `pip install`，不再 COPY 算法源 |
+| `31guzhou/deepguardian-web` | 前端控制台 | `web-1.0.x` bundle + sha256 | 交付由 deploy 打包 |
+| `31guzhou/deepguardian-deploy` | compose/BOM/离线包/升级回滚 | `dg-release-<ver>` + `release-manifest.json` | 交付形态与版本真源 |
+| `31guzhou/deepguardian-bench` | 评测/标定（可选仓） | `bench-0.1.0` | 装 `dg-core` wheel 复现 |
+
+落地过程、验证证据与未做项：**[docs/SPLIT_WORKLOG.md](docs/SPLIT_WORKLOG.md)**；方案档案：[docs/REPO_SPLIT.md](docs/REPO_SPLIT.md)。
+
 ## 3. 目录结构
 
 ```text
@@ -277,6 +292,8 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 - [docs/CRAF_PROGRESS.md](docs/CRAF_PROGRESS.md) —— 实施进度台账与已知缺陷编号（B1–B9）
 - [docs/HANDOVER.md](docs/HANDOVER.md) —— 后端交接：现状、未做 P0–P2、回滚、下一步
 - [docs/BACKEND_WORKLOG.md](docs/BACKEND_WORKLOG.md) —— 后端工作日志（append-only）
+- [docs/SPLIT_WORKLOG.md](docs/SPLIT_WORKLOG.md) —— 分仓落地日志（W0–W5、验证证据、未做项、下一步命令）
+- [docs/REPO_SPLIT.md](docs/REPO_SPLIT.md) —— 分仓方案档案（判据/测量/开源对照/迁移命令）
 - [docs/BACKEND_V2.md](docs/BACKEND_V2.md) —— 后端 v2/v2.1 设计与实施状态
 - [docs/ARCHITECTURE_DELTA.md](docs/ARCHITECTURE_DELTA.md) —— 目标架构 vs 现状对照
 - [docs/MIGRATION_POLICY.md](docs/MIGRATION_POLICY.md) —— forward-only / 三版本删列 / 弃用双坐标

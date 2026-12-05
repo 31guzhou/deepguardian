@@ -21,6 +21,12 @@
     python scripts/check_docs.py                            # 期望 exit 0 PASS（Windows 下需设 DG_NODE）
     python scripts/check_layering.py                        # 期望 LAYERING PASS：core 侧 0 处 I/O 依赖
 
+构建镜像前额外一步（W3 起服务不再 COPY 算法源，改装 core/verify wheel）：
+
+    pwsh -File scripts/stage_wheels.ps1                     # 暂存 deploy/wheels/*.whl（pin 与 Dockerfile 一致）；*.whl 不入库
+
+分仓现状与跨仓边界见 `docs/SPLIT_WORKLOG.md`；改 `inference/{dgcommon,channels,arbiter,evidence,ledger}` 等于改 core 仓，须同步到 `31guzhou/deepguardian-core`。
+
 文档里的测试计数必须与实跑一致（`scripts/check_docs.py` 会校验 README/ACCEPTANCE 的数字）。
 
 治理真源在独立仓：`31guzhou/deepguardian-docs`（L0 宪法 / ADR-0001 / 架构叙述 / 术语表）。业务仓只引 ADR 编号，不抄宪法正文。
