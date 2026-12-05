@@ -193,3 +193,11 @@ verify_no_fake          全 0
 - 真实 E2E 只有 1 条冒烟，其余仍是 stub；注册/忘记密码/咨询后端接口不存在（页面仍模拟提交）。
 - INP 仍是实验室代理，不是 field p98；Vitals 有采集器但未配上报端点。
 - 字体子集化 2% 收益不划算，未应用；视觉基线 8 页但绑定 win32。
+
+## 10. 2026-12-05 16:10 收尾（GitHub Actions 尝试 / CI 跳过策略）
+
+1. 实际创建 `.github/workflows/web.yml`（8 步 + Playwright），提交后推送被 GitHub 拒绝：
+   `refusing to allow an OAuth App to create or update workflow ... without workflow scope`。
+   已 `reset` 撤回提交并删除 workflow 文件，避免本地留下推不上去的提交。
+2. Linux/CI 没有 `win32` 视觉基线，给视觉用例加 `DG_VISUAL=0` 跳过；本机默认仍跑 8 页快照。
+3. 远端 `main = eee2ead`；GitHub Actions 只剩“用户提供带 `workflow` scope 的 token 或 UI 手工创建”这一步，代码侧 YAML 已备好。

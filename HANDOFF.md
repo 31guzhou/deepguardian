@@ -1,6 +1,6 @@
 # DeepGuardian — 交接（前端架构 v2 改造后）
 
-> 更新：2026-12-05 16:08（Asia/Shanghai）。代码状态：本地与远端 `main = 81762fe`，工作树干净。
+> 更新：2026-12-05 16:10（Asia/Shanghai）。代码状态：本地与远端 `main = eee2ead`，工作树干净。
 > 本轮做的是**架构/质量**（契约、状态、口径、预算、测试），不是视觉改版；视觉基线仍是 2026-11-30 的《鉴真档案》设计系统。
 
 ## 1. 一分钟上手
@@ -44,6 +44,7 @@ pwsh -File D:\DG\web\scripts\ci_gates.ps1   # 8 步全门禁（含 Playwright）
 | `263378e` | legacy 调色板并入 tokens：64 个色值 → `--dg-c-*`，Tailwind 任意 hex 清零；4 页视觉快照像素一致 |
 | `cfe6678` | 删除联调临时日志；Playwright 产物入 gitignore |
 | `81762fe` | 视觉基线扩到 8 页；登录提交动作搬入 `features/auth/useLogin` |
+| `eee2ead` | CI/Linux 无 win32 基线时 `DG_VISUAL=0` 跳过视觉快照；GitHub Actions workflow 尝试推送被拒（缺 workflow scope），未入库 |
 
 最终数字：入口 **98.9 KB gzip**、最大 chunk 42.2 KB、CSS **7.9 KB gzip**、页面 **17/17 ≤250**、vitest **54**、Playwright **23 条**（5 流 + 4 页 axe + LCP/CLS/INP/对比度 + **8 页视觉快照** + 1 条真实网关；无后端时 22 过 1 跳过）、axe **critical 0 / serious 0**、LCP **<2s**、CLS **<0.1**、INP 代理 **<200ms**（均实验室）、契约 **8 份 no drift**、`verify_no_fake` 全 0。
 
@@ -71,7 +72,7 @@ src/
 4. **后端无 OpenAPI**：8 份 schema 与 fixture 仍是人工审定，只能保证“schema ↔ 生成物”一致，不能保证与后端一致。
 
 **P1 外部阻塞/未验证**
-5. **GitHub Actions 未入库**：OAuth token 缺 `workflow` scope；替代是 `docs/CI.md` + `web/scripts/ci_gates.ps1`。**不能宣称 CI 已强制。**
+5. **GitHub Actions 仍未入库**：2026-12-05 16:07 实际创建 `.github/workflows/web.yml` 并推送，GitHub 仍以「without `workflow` scope」拒绝；workflow 已撤回。替代仍是 `docs/CI.md`（YAML 已按 8 步 + `DG_VISUAL=0` 更新）+ `web/scripts/ci_gates.ps1`。**不能宣称 CI 已强制。**
 6. **真实网关只做了 1 条冒烟**：`real-backend.spec.ts` 已跑通「能力接口 + 真实图像检测 → 报告页真实渲染」，但默认 CI 仍跳过；其余 16 条仍是 stub。真实联调暴露并修掉了 report 契约的两处漂移（`created_at/is_tampered` 位置、`provenance.version` 类型）。
 7. **INP 只测了实验室单次点击代理值（<200ms，非 p98）**；Web Vitals 采集器已接（LCP/CLS/INP 写入 `window.__dgVitals`），`/v1/client-error` 后端已实现且 `claim_blocked` 已接 `sendBeacon`，但 `VITE_VITALS_ENDPOINT` 仍未配置，**Vitals 没有真实上报**。
 8. **口径覆盖**：5 个 claim 已有“未满足不可见 / 满足可见”用例，`real-dataset` 交叉用例已补；`metrics.cross_modal_applied` 仍依赖后端未确认字段（恒 false，宁少断言）。
@@ -98,7 +99,7 @@ src/
 
 ## 6. 下一步第一步（建议顺序）
 
-1. 核对远端 `main = 81762fe`（已推送）。
+1. 核对远端 `main = eee2ead`（已推送）；GitHub Actions 需要用户用带 `workflow` scope 的 token 或 GitHub UI 手工创建。
 2. 把 `use-judicial` 及 constants/helpers/types 干净搬进 `features/`（先提 shared，再搬 hook）。
 3. 把其余 E2E 从 stub 迁到真实网关（先按 `docs/DEPLOY.md §1.1` 起 Flask+网关；本机已跑通 1 条真实图像链路）。
 4. P1 观测：`/v1/client-error` 已实现并接 `claim_blocked`；下一步配 `VITE_VITALS_ENDPOINT` 让 Vitals 真正落盘，并收 INP field。
