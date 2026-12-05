@@ -79,3 +79,55 @@ CI gates: PASS
 3. **E2E 只在 stub 下绿**：真实后端字段/时序（轮询、报告生成）未验证，接真后端时可能暴露契约不符。
 4. **口径层只完成一半**：最容易出事的“文案夸大”目前仍靠人；ClaimGate 不接线，这个风险仍在。
 5. **单机验证**：所有数字来自本机 Windows，Linux CI/低端机未测。
+
+## 7. 2026-12-05 下午续做（ClaimGate / features / Query / CLS）
+
+### 7.1 本轮提交
+
+| 提交 | 内容 |
+|---|---|
+| `314f37a` | ClaimGate 接线：`useClaimContext` 自动读 `/v1/agent/capabilities`；显式 context 保持纯函数；给了 fallback 即降级不抛错；about/tech 的 F1 断言入门禁；5 claim × 可见/不可见 + fallback + real-dataset 交叉用例 |
+| `f81d137` | `features/detect/useDetection`：免费检测的上传/拖拽/五模态检测/历史刷新/算法集成全部搬出页面；页面 239→94 行 |
+| `ac55fb2` | 个人中心 Query 化：tasks/stats/keys 三查询；新增 `contracts/key.schema.json`（第 7 份）；widget DTO 改吃生成类型，`submitTime` 假字段退役 |
+| `35827c3` | 图标去整包：10 个内联 SVG 替 `@fortawesome/fontawesome-free`；CSS gzip 29.4→7.6 KB，删 1.15 MB 字体文件 |
+| `f4810cb` | 司法检测 Query 化：`taskListWithDetailsQuery`（列表 + 活动行单条详情）；手写 5s 轮询改 `refetchInterval`；2 条查询测试 |
+| `ffe0c28` | API 管理 Query 化：keys/stats/logs 三查询；新增 `contracts/audit.schema.json`（第 8 份）；密钥创建/启停走缓存失效 |
+| `a872b4e` | CLS 门禁：4 页 LayoutShiftObserver 累计 <0.1；报告页加载态预留 `min-h-[1200px]`，修 0.425 布局偏移；E2E 12 条 |
+
+### 7.2 验证（本机）
+
+```text
+tsc -b                        0 error
+eslint src --max-warnings 0   0 error / 0 warning
+vitest                        54 passed（12 文件）
+契约                         8 份 no drift
+build/budget/size             PASS（entry 98.6 KB gzip、chunk 42.2、css 7.6、17/17 ≤250）
+Playwright                    12 passed（5 流 + 4 页 axe + LCP + CLS + 对比度）
+axe                           4 页 critical 0 / serious 0
+LCP / CLS                     4 页 <2s / <0.1（实验室，非 field）
+verify_no_fake                全 0
+```
+
+### 7.3 新踩坑与决策
+
+1. **ClaimGate 自动取数让单测没有 QueryClient**：拆成 `PureGate`（显式 context）与 `ConnectedGate`（自动 Query）两个组件，测试仍走 PureGate，避免在测试里造假 Provider。
+2. **fallback 语义**：条件不满足且调用点给了 fallback 时，dev 不抛错、渲染 fallback。否则每个页面在开发态都要先起后端；这等于把“逼改文案”变成“逼起服务”。
+3. **能力查询失败**不默认放行：`useClaimContext` 返回 `unavailable`，ClaimGate 渲染 fallback（无法证明即不展示断言），且不炸页面。
+4. **司法页轮询**：Query 的 `refetchInterval` 在 Tab 隐藏时自动暂停，比旧递归 `setTimeout` 少打请求；但“任务删除”仍无后端接口，改为本页隐藏 + 文案说明，不伪造删除。
+5. **Font Awesome 去整包**：全站实际只用 10 个图标；SVG 线宽/视角统一 24×24。`npm uninstall` 后 644 packages，`npm audit` 报 8 个历史漏洞（本轮未处理，非新增）。
+6. **报告页 CLS 0.425**：异步报告到达时把页脚整体下推；加载容器预留高度后复测通过。这是本轮唯一先红后绿的实测项，不是“本来就没问题”。
+7. **Perf 首跑假红**：vite dev 冷启动时首页 LCP 4.9s；单独重跑 `e2e/perf.spec.ts` 通过。结论：perf 测试必须预热或单跑，不能拿首跑数字下结论。
+8. **Windows `ReplaceFileW EIO (Win32 1175)`**：本轮又出现数次，重试即过；不是文件内容错误。
+
+### 7.4 远端状态
+
+- 已推：`f4810cb`（含之前 6 个提交）。
+- **未推**：`ffe0c28`、`a872b4e`。GitHub 连接两次失败（`Failed to connect` / `Connection was reset`）；网络恢复后重试 `git -c ... push origin main`。
+- 本地 `main = a872b4e`，工作树在更新本文档前是干净的。
+
+### 7.5 仍未做（与 HANDOFF §4 同步）
+
+- ClaimGate 只接了 about/tech 的 F1；报告页走 `presentVerdict`，定价页无强断言；`claim_blocked` 无落点。
+- `features/` 只有 detect 一个；司法 `use-judicial` 仍在 widgets。
+- 咨询/表单页未 Query 化（提交动作，不是缓存）；`services/api.ts` 检测 DTO 仍在。
+- Github Actions、真实后端 E2E、INP/Web Vitals、token 全量语义化、字体子集化、视觉回归仍未做。
