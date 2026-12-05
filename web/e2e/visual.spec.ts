@@ -26,10 +26,44 @@ async function stub(page: Page) {
     route.fulfill({ contentType: 'application/json', body: envelope({ items: objections, total: 1 }) }));
   await page.route('**/v1/report/**', (route) =>
     route.fulfill({ contentType: 'application/json', body: envelope(reportFixture) }));
+  await page.route('**/v1/tasks**', (route) =>
+    route.fulfill({ contentType: 'application/json', body: envelope({ items: [], total: 0 }) }));
+  await page.route('**/v1/stats**', (route) =>
+    route.fulfill({ contentType: 'application/json', body: envelope({ range_days: 30, total: 0, success: 0, failed: 0, success_rate: 0, avg_latency_ms: 0, series: [] }) }));
+  await page.route('**/v1/keys**', (route) =>
+    route.fulfill({ contentType: 'application/json', body: envelope({ items: [], total: 0 }) }));
 }
 
 /** 像素级回归：只覆盖两张稳定数据页；数据用固定 fixture，动画关闭。 */
 test.describe('视觉回归（像素快照，实验室）', () => {
+  test('首页', async ({ page }) => {
+    await page.goto('/home');
+    await expect(page.getByText('开始检测').first()).toBeVisible();
+    await expect(page).toHaveScreenshot('home.png', { animations: 'disabled', maxDiffPixelRatio: 0.02 });
+  });
+
+  test('API 文档', async ({ page }) => {
+    await page.goto('/api-doc');
+    await expect(page.getByText('API 文档').first()).toBeVisible();
+    await expect(page).toHaveScreenshot('api-doc.png', { animations: 'disabled', maxDiffPixelRatio: 0.02 });
+  });
+
+  test('司法检测', async ({ page }) => {
+    await stub(page);
+    await page.goto('/judicial-detect');
+    await expect(page.getByText('司法检测').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await expect(page).toHaveScreenshot('judicial-detect.png', { animations: 'disabled', maxDiffPixelRatio: 0.02 });
+  });
+
+  test('用户中心', async ({ page }) => {
+    await stub(page);
+    await page.goto('/user-center');
+    await expect(page.getByText('个人中心').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await expect(page).toHaveScreenshot('user-center.png', { animations: 'disabled', maxDiffPixelRatio: 0.02 });
+  });
+
   test('登录页', async ({ page }) => {
     await page.goto('/login');
     await expect(page.getByPlaceholder('用户名、邮箱或手机号')).toBeVisible();

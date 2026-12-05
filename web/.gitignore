@@ -3,6 +3,7 @@ coverage/
 .vite/
 dist/
 *.log
-*.tsbuildinfotest-results/
+*.tsbuildinfo
+test-results/
 playwright-report/
 *.err

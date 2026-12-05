@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { login, setToken, ApiError } from '../../services/api';
+import { ApiError } from '../../services/api';
+import { useLogin } from '../../features/auth/useLogin';
 import LoginBrandAside from '../../widgets/login/BrandAside';
 import LoginForm from '../../widgets/login/LoginForm';
 import type { LoginFormData } from '../../widgets/login/types';
@@ -12,6 +13,7 @@ interface ValidationResult {
 
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const loginMutation = useLogin();
 
   // 表单状态
   const [formData, setFormData] = useState<LoginFormData>({
@@ -153,18 +155,11 @@ const LoginPage: React.FC = () => {
 
     setIsLoading(true);
     try {
-      const result = await login(formData.username, formData.password);
-      setToken(result.token);
-
-      if (typeof window !== 'undefined') {
-        if (formData.rememberMe) {
-          localStorage.setItem('rememberMe', 'true');
-          localStorage.setItem('username', formData.username);
-        } else {
-          localStorage.removeItem('rememberMe');
-          localStorage.removeItem('username');
-        }
-      }
+      await loginMutation.mutateAsync({
+        username: formData.username,
+        password: formData.password,
+        rememberMe: formData.rememberMe,
+      });
 
       showLoginMessage('登录成功，正在跳转…', true);
       setTimeout(() => {
