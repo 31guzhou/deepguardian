@@ -1,4 +1,5 @@
-import type { ApiKeyRow, StatsPayload } from '../../../services/api';
+import type { ApiKeyRow } from '../../../entities/key/types.gen';
+import type { StatsPayload } from '../../../entities/stats/types.gen';
 import { cellLine } from '../shared';
 
 interface Props {
@@ -8,7 +9,7 @@ interface Props {
 }
 
 export default function ApiManageStatsCard({ stats, keys, statsError }: Props) {
-  const successRate = stats && stats.success_rate !== null ? stats.success_rate * 100 : null;
+  const successRate = stats && typeof stats.success_rate === 'number' ? stats.success_rate * 100 : null;
   const activeKeyCount = keys === null ? null : keys.filter((key) => key.status === 'active').length;
 
   const metricCells: Array<[string, string, string]> = [
@@ -16,7 +17,7 @@ export default function ApiManageStatsCard({ stats, keys, statsError }: Props) {
     [stats && stats.series.length > 0 ? String(stats.series[stats.series.length - 1].total) : '—', '最近一日调用', 'series 末点（仅有调用的日期）'],
     [successRate === null ? '—' : successRate.toFixed(1) + '%', '成功率', 'success_rate = success / (success + failed)'],
     [stats ? String(stats.failed) : '—', '失败次数', 'stats.failed'],
-    [stats && stats.avg_latency_ms !== null ? Math.round(stats.avg_latency_ms) + ' ms' : '—', '平均耗时', 'stats.avg_latency_ms'],
+    [stats && typeof stats.avg_latency_ms === 'number' ? Math.round(stats.avg_latency_ms) + ' ms' : '—', '平均耗时', 'stats.avg_latency_ms'],
     [activeKeyCount === null ? '—' : String(activeKeyCount) + ' / ' + String(keys ? keys.length : 0), '可用密钥', 'GET /v1/keys · status=active'],
   ];
 
@@ -48,3 +49,4 @@ export default function ApiManageStatsCard({ stats, keys, statsError }: Props) {
     </section>
   );
 }
+

@@ -1,5 +1,5 @@
 import { Btn, Pill } from '../../../design/ui';
-import type { ApiKeyRow } from '../../../services/api';
+import type { ApiKeyRow } from '../../../entities/key/types.gen';
 import { ROLE_LABEL, cellLine, formatTime } from '../shared';
 
 const KEY_GRID = 'grid grid-cols-[minmax(190px,1.4fr)_104px_118px_88px_168px_150px] items-center gap-4';

@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DeskShell } from '../../components/AppShell';
 import { Btn } from '../../design/ui';
-import { ApiError, createKey, getStats, listKeys, request } from '../../services/api';
-import type { ApiKeyCreated, ApiKeyRow, StatsPayload } from '../../services/api';
+import { ApiError, request } from '../../services/api';
+import { keysQuery, useCreateKey } from '../../entities/key/queries';
+import { statsQuery } from '../../entities/stats/queries';
+import { logsQuery } from '../../entities/audit/queries';
+import type { ApiKeyRow } from '../../entities/key/types.gen';
+import type { ApiKeyCreated } from '../../entities/key/types';
 import ApiManageStatsCard from '../../widgets/api-manage/stats-card';
 import ApiManageKeysTable from '../../widgets/api-manage/keys-table';
 import ApiManageUsageCharts from '../../widgets/api-manage/usage-charts';
@@ -21,19 +26,23 @@ const describeError = (error: unknown): string =>
 
 export default function ApiManagePage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const createKeyMutation = useCreateKey();
 
-  // 密钥 / 统计 / 日志：全部来自现有接口
-  const [keys, setKeys] = useState<ApiKeyRow[] | null>(null);
-  const [keysLoading, setKeysLoading] = useState(true);
-  const [keysError, setKeysError] = useState('');
+  // 密钥 / 统计 / 日志：全部走 Query（与个人中心共用缓存）
+  const keysResult = useQuery(keysQuery());
+  const statsResult = useQuery(statsQuery(30));
+  const logsResult = useQuery(logsQuery(100));
+  const keys = keysResult.data ?? null;
+  const stats = statsResult.data ?? null;
+  const logs = logsResult.data ?? null;
+  const keysLoading = keysResult.isPending;
+  const logsLoading = logsResult.isPending;
+  const keysError = keysResult.isError ? '密钥读取失败：' + describeError(keysResult.error) : '';
+  const statsError = statsResult.isError ? '统计加载失败：' + describeError(statsResult.error) : '';
+  const logsError = logsResult.isError ? '日志读取失败：' + describeError(logsResult.error) : '';
+
   const [keyBusy, setKeyBusy] = useState('');
-
-  const [stats, setStats] = useState<StatsPayload | null>(null);
-  const [statsError, setStatsError] = useState('');
-
-  const [logs, setLogs] = useState<AuditRow[] | null>(null);
-  const [logsLoading, setLogsLoading] = useState(true);
-  const [logsError, setLogsError] = useState('');
   const [logStatusFilter, setLogStatusFilter] = useState('');
   const [logApiFilter, setLogApiFilter] = useState('');
   const [logPage, setLogPage] = useState(1);
@@ -54,55 +63,8 @@ export default function ApiManagePage() {
     return () => { document.title = originalTitle; };
   }, []);
 
-  const loadStats = async () => {
-    try {
-      const data = await getStats(30);
-      setStats(data);
-      setStatsError('');
-    } catch (error) {
-      setStats(null);
-      setStatsError('统计加载失败：' + describeError(error));
-    }
-  };
-
-  const loadKeys = async () => {
-    setKeysLoading(true);
-    try {
-      const res = await listKeys();
-      setKeys(res.items);
-      setKeysError('');
-    } catch (error) {
-      setKeys(null);
-      setKeysError('密钥读取失败：' + describeError(error));
-    } finally {
-      setKeysLoading(false);
-    }
-  };
-
-  const loadLogs = async () => {
-    setLogsLoading(true);
-    try {
-      const res = await request<{ items: AuditRow[]; total: number }>('/v1/logs?limit=100');
-      setLogs(res.items);
-      setLogsError('');
-    } catch (error) {
-      setLogs(null);
-      setLogsError('日志读取失败：' + describeError(error));
-    } finally {
-      setLogsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadStats();
-    loadKeys();
-    loadLogs();
-  }, []);
-
   const handleRefresh = () => {
-    loadStats();
-    loadKeys();
-    loadLogs();
+    void Promise.all([statsResult.refetch(), keysResult.refetch(), logsResult.refetch()]);
   };
 
   const openGenerateModal = () => {
@@ -121,9 +83,8 @@ export default function ApiManagePage() {
     if (creating) return;
     setCreating(true);
     try {
-      const created = await createKey(keyRole, Number(keyQuota));
+      const created = await createKeyMutation.mutateAsync({ role: keyRole, quotaMonth: Number(keyQuota) });
       setCreatedKey(created);
-      await loadKeys();
     } catch (error) {
       alert('生成失败：' + describeError(error));
     } finally {
@@ -156,7 +117,7 @@ export default function ApiManagePage() {
       } else {
         await request('/v1/keys/' + encodeURIComponent(keyId), { method: 'POST', json: { status: action } });
       }
-      await loadKeys();
+      await queryClient.invalidateQueries({ queryKey: ['keys'] });
     } catch (error) {
       alert(actionText + '失败：' + describeError(error));
     } finally {
@@ -165,7 +126,7 @@ export default function ApiManagePage() {
   };
 
   const handleLogFilter = () => {
-    loadLogs();
+    void logsResult.refetch();
   };
 
   const handleLogout = () => {

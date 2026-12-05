@@ -1,4 +1,4 @@
-import type { ApiKeyCreated } from '../../../services/api';
+import type { ApiKeyCreated } from '../../../entities/key/types';
 import { ROLE_LABEL, cellLine } from '../shared';
 
 interface Props {

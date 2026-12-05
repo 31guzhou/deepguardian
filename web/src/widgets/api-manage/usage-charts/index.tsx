@@ -1,4 +1,4 @@
-import type { StatsPayload } from '../../../services/api';
+import type { StatsPayload } from '../../../entities/stats/types.gen';
 import { cellLine } from '../shared';
 
 interface Props {
@@ -6,7 +6,7 @@ interface Props {
 }
 
 export default function ApiManageUsageCharts({ stats }: Props) {
-  const successRate = stats && stats.success_rate !== null ? stats.success_rate * 100 : null;
+  const successRate = stats && typeof stats.success_rate === 'number' ? stats.success_rate * 100 : null;
   const series = stats?.series ?? [];
   const maxTotal = series.reduce((max, point) => Math.max(max, point.total), 0);
   const splitTotal = (stats?.success ?? 0) + (stats?.failed ?? 0);
@@ -89,7 +89,7 @@ export default function ApiManageUsageCharts({ stats }: Props) {
           {[
             ['完成样本', splitTotal > 0 ? String(splitTotal) : '—', 'status=done|failed'],
             ['调用总量', stats ? String(stats.total) : '—', '含未完成'],
-            ['平均耗时', stats && stats.avg_latency_ms !== null ? Math.round(stats.avg_latency_ms) + ' ms' : '—', 'started_at → finished_at'],
+            ['平均耗时', stats && typeof stats.avg_latency_ms === 'number' ? Math.round(stats.avg_latency_ms) + ' ms' : '—', 'started_at → finished_at'],
           ].map(([label, value, note]) => (
             <div key={label} className="flex items-baseline justify-between gap-3 border-t py-2.5 first:border-t-0" style={cellLine}>
               <dt className="text-[12px]" style={{ color: 'var(--dg-desk-text-2)' }}>{label}</dt>
@@ -105,3 +105,4 @@ export default function ApiManageUsageCharts({ stats }: Props) {
     </div>
   );
 }
+

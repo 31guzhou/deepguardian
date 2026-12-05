@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { request } from '../../shared/api/http';
 import { ApiKeyRowSchema } from './schema.gen';
 import type { ApiKeyRow } from './types.gen';
+import type { ApiKeyCreated } from './types';
 
 const ApiKeyListSchema = z.object({
   items: z.array(ApiKeyRowSchema),
@@ -27,13 +28,13 @@ export interface CreateKeyInput {
 export function useCreateKey() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: CreateKeyInput): Promise<ApiKeyRow & { api_key: string }> =>
+    mutationFn: async (input: CreateKeyInput): Promise<ApiKeyCreated> =>
       ApiKeyRowSchema.parse(await request<unknown>('/v1/keys', {
         method: 'POST',
         json: input.quotaMonth === undefined
           ? { role: input.role }
           : { role: input.role, quota_month: input.quotaMonth },
-      })) as ApiKeyRow & { api_key: string },
+      })) as ApiKeyCreated,
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['keys'] }),
   });
 }

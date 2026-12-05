@@ -1,4 +1,4 @@
-import type { ApiKeyRow } from '../../../services/api';
+import type { ApiKeyRow } from '../../../entities/key/types.gen';
 import { ROLE_LABEL, cellLine, formatTime } from '../shared';
 
 interface Props {

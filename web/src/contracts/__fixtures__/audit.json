@@ -1,0 +1,12 @@
+{
+  "id": 1,
+  "tenant_id": "tn_demo",
+  "api_key_id": "key_20261205_demo0001",
+  "method": "POST",
+  "path": "/v1/detect/image",
+  "status_code": 200,
+  "ip": "127.0.0.1",
+  "ms": 1234,
+  "request_id": "req_demo0001",
+  "created_at": "2026-12-05T02:00:00Z"
+}
