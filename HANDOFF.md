@@ -1,6 +1,6 @@
 # DeepGuardian — 交接（前端架构 v2 改造后）
 
-> 更新：2026-12-05 15:15（Asia/Shanghai）。代码状态：本地 `main = a872b4e`，工作树干净；`ffe0c28`、`a872b4e` 两次提交因 GitHub 网络中断**尚未推送**（此前已推到 `f4810cb`）。
+> 更新：2026-12-05 15:22（Asia/Shanghai）。代码状态：本地与远端 `main = 043dbab`，工作树干净。
 > 本轮做的是**架构/质量**（契约、状态、口径、预算、测试），不是视觉改版；视觉基线仍是 2026-11-30 的《鉴真档案》设计系统。
 
 ## 1. 一分钟上手
@@ -93,7 +93,7 @@ src/
 
 ## 6. 下一步第一步（建议顺序）
 
-1. 网络恢复后先 push `ffe0c28`、`a872b4e`，核对远端 `main`。
+1. 核对远端 `main = 043dbab`（已推送）；如 GitHub DNS 再次解析到不可达 IP，用工作日志 §7.4 的临时代理办法。
 2. 把 `use-judicial` 及 constants/helpers/types 干净搬进 `features/`（先提 shared，再搬 hook）。
 3. 接真实网关跑一次 12 条 E2E（先按 `docs/DEPLOY.md §1.1` 起服务），把 stub 换成真实响应 fixture。
 4. P1 观测：后端补 `/v1/client-error` 后接 `claim_blocked` 与 Web Vitals（INP/CLS field）。

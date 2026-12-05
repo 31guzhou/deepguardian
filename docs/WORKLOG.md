@@ -122,8 +122,8 @@ verify_no_fake                全 0
 ### 7.4 远端状态
 
 - 已推：`f4810cb`（含之前 6 个提交）。
-- **未推**：`ffe0c28`、`a872b4e`。GitHub 连接两次失败（`Failed to connect` / `Connection was reset`）；网络恢复后重试 `git -c ... push origin main`。
-- 本地 `main = a872b4e`，工作树在更新本文档前是干净的。
+- `ffe0c28`、`a872b4e`、`043dbab` 在 15:22 推送成功。当时 `github.com` 被 DNS 解析到 20.205.243.166（连接超时），而 140.82.112.4:443 可达；用 20 行 Node CONNECT 代理把 `github.com:443` 固定转发到该 IP，`git -c http.proxy=http://127.0.0.1:7899 push` 成功。代理进程已停、脚本已删。
+- 远端 `main = 043dbab`，工作树干净。
 
 ### 7.5 仍未做（与 HANDOFF §4 同步）
 
