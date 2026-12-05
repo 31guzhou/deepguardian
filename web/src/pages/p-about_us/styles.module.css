@@ -2,8 +2,8 @@
 
 /* 页面包装器样式 - 来自body标签 */
 .pageWrapper {
-  background-color: #F8FAFC; /* bg-bg-primary */
-  color: #1F2937; /* text-text-primary */
+  background-color: var(--dg-c-f8fafc); /* bg-bg-primary */
+  color: var(--dg-c-1f2937); /* text-text-primary */
 }
 
 /* 动画定义 */
@@ -34,7 +34,7 @@
 
 /* 自定义样式类 */
 .gradientBg {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--dg-c-667eea) 0%, var(--dg-c-764ba2) 100%);
 }
 
 .glassEffect {
@@ -49,12 +49,12 @@
 }
 
 .navLink:hover {
-  color: #3B82F6; /* theme('colors.primary') */
+  color: var(--dg-c-3b82f6); /* theme('colors.primary') */
   transition: color 0.2s ease;
 }
 
 .btnPrimary {
-  background: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%);
+  background: linear-gradient(135deg, var(--dg-c-3b82f6) 0%, var(--dg-c-1d4ed8) 100%);
   transition: all 0.3s ease;
 }
 
@@ -64,7 +64,7 @@
 }
 
 .btnSecondary {
-  background: linear-gradient(135deg, #8B5CF6 0%, #7C3AED 100%);
+  background: linear-gradient(135deg, var(--dg-c-8b5cf6) 0%, var(--dg-c-7c3aed) 100%);
   transition: all 0.3s ease;
 }
 

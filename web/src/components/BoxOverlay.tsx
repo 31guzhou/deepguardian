@@ -48,16 +48,16 @@ const BoxOverlay: React.FC<BoxOverlayProps> = ({ boxes, onSelect }) => {
               width={box.w}
               height={box.h}
               fill={isActive ? 'rgba(245, 158, 11, 0.15)' : 'transparent'}
-              stroke={isActive ? '#f59e0b' : '#ef4444'}
+              stroke={isActive ? 'var(--dg-c-f59e0b)' : 'var(--dg-c-ef4444)'}
               strokeWidth={2}
               vectorEffect="non-scaling-stroke"
             />
             <text
               x={box.x}
               y={Math.max(box.y - 0.012, 0.03)}
-              fill="#ffffff"
+              fill="var(--dg-c-ffffff)"
               fontSize={0.035}
-              stroke="#000000"
+              stroke="var(--dg-c-000000)"
               strokeWidth={0.002}
               paintOrder="stroke"
             >

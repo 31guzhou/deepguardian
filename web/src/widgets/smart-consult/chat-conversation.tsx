@@ -110,7 +110,7 @@ export default function ChatConversation({
               <div
                 className="max-w-[76%] px-4 py-3 text-[14px] leading-[1.7]"
                 style={isUser
-                  ? { background: 'var(--dg-ink)', color: '#fff', borderRadius: 2 }
+                  ? { background: 'var(--dg-ink)', color: 'var(--dg-c-fff)', borderRadius: 2 }
                   : { background: 'var(--dg-surface)', border: '1px solid var(--dg-line)', borderRadius: 2 }}
               >
                 {message.attachment ? (
@@ -130,7 +130,7 @@ export default function ChatConversation({
                           borderRadius: 2,
                         }}
                       >
-                        <span className="dg-num text-[10px]" style={{ color: isUser ? '#cfd3d9' : 'var(--dg-ink-3)' }}>
+                        <span className="dg-num text-[10px]" style={{ color: isUser ? 'var(--dg-c-cfd3d9)' : 'var(--dg-ink-3)' }}>
                           {message.attachment.mimeType === 'application/pdf' ? 'PDF' : 'DOC'}
                         </span>
                         <span className="dg-num truncate text-[11.5px]">{message.attachment.name}</span>

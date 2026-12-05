@@ -51,17 +51,17 @@ export default function HomeHero({ dark }: HomeHeroProps) {
               <span className="dg-num text-[11px]" style={{ color: 'var(--dg-desk-text-2)' }}>c1ec7475 · 图像</span>
             </div>
 
-            <div className="relative" style={{ background: '#fff', borderRadius: 2 }}>
-              <div className="flex items-start justify-between px-4 py-3.5" style={{ background: 'var(--dg-forged-soft)', borderBottom: '1px solid #e6ccc6' }}>
+            <div className="relative" style={{ background: 'var(--dg-c-fff)', borderRadius: 2 }}>
+              <div className="flex items-start justify-between px-4 py-3.5" style={{ background: 'var(--dg-forged-soft)', borderBottom: '1px solid var(--dg-c-e6ccc6)' }}>
                 <div>
                   <div className="text-[14px] font-semibold" style={{ color: 'var(--dg-forged)' }}>检测到篡改痕迹</div>
-                  <div className="dg-num mt-1 text-[10.5px]" style={{ color: '#8a5a52' }}>
+                  <div className="dg-num mt-1 text-[10.5px]" style={{ color: 'var(--dg-c-8a5a52)' }}>
                     区域占比 0.041　分支 weighted_fusion　阶段 一致
                   </div>
                 </div>
                 <div className="text-right">
                   <div className="dg-num text-[24px] font-semibold leading-none" style={{ color: 'var(--dg-forged)' }}>1.00</div>
-                  <div className="dg-label mt-1" style={{ color: '#8a5a52' }}>置信度</div>
+                  <div className="dg-label mt-1" style={{ color: 'var(--dg-c-8a5a52)' }}>置信度</div>
                 </div>
               </div>
 
@@ -70,7 +70,7 @@ export default function HomeHero({ dark }: HomeHeroProps) {
                   { src: originalImg, t: '01 原始材料' },
                   { src: overlayImg, t: '03 区域叠加' },
                 ].map((g) => (
-                  <div key={g.t} style={{ background: '#fff' }}>
+                  <div key={g.t} style={{ background: 'var(--dg-c-fff)' }}>
                     <img src={g.src} alt={g.t} className="dg-shot-img" style={{ aspectRatio: '4 / 3' }} />
                     <div className="flex items-center justify-between px-3 py-1.5">
                       <span className="dg-num text-[10px]" style={{ color: 'var(--dg-ink-3)' }}>{g.t}</span>

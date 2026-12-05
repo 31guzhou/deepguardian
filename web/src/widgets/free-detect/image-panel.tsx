@@ -29,8 +29,8 @@ export default function ImagePanel({
 }: ImagePanelProps) {
   return (
     <div className="dg-card  p-8">
-      <h3 className="text-xl font-bold text-[#14181d] mb-6">图片检测</h3>
-      <p className="text-[#6d757e] mb-6">支持JPG、PNG、WEBP等格式，检测AI生成、PS篡改、图像拼接等伪造痕迹</p>
+      <h3 className="text-xl font-bold text-c-14181d mb-6">图片检测</h3>
+      <p className="text-c-6d757e mb-6">支持JPG、PNG、WEBP等格式，检测AI生成、PS篡改、图像拼接等伪造痕迹</p>
 
       {/* 上传区域 */}
       <div
@@ -55,8 +55,8 @@ export default function ImagePanel({
               </svg>
             </div>
             <div>
-              <p className="text-lg font-medium text-[#14181d] mb-2">拖拽图片到此处或点击上传</p>
-              <p className="text-sm text-[#6d757e]">支持 JPG、PNG、WEBP 格式，最大 10MB</p>
+              <p className="text-lg font-medium text-c-14181d mb-2">拖拽图片到此处或点击上传</p>
+              <p className="text-sm text-c-6d757e">支持 JPG、PNG、WEBP 格式，最大 10MB</p>
             </div>
             <button
               onClick={() => inputRef.current?.click()}
@@ -73,10 +73,10 @@ export default function ImagePanel({
               className="max-w-md mx-auto rounded-lg shadow-sm"
             />
             <div className="mt-4">
-              <p className="text-sm text-[#6d757e]">{file.name}</p>
+              <p className="text-sm text-c-6d757e">{file.name}</p>
               <button
                 onClick={onRemove}
-                className="text-[#ad3529] hover:underline mt-2"
+                className="text-c-ad3529 hover:underline mt-2"
               >
                 移除图片
               </button>

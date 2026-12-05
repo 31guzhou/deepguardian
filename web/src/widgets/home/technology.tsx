@@ -24,12 +24,12 @@ export default function HomeTechnology() {
           </div>
           <div className="dg-crop dg-card p-6" style={{ color: 'var(--dg-ink-3)' }}>
             <div className="grid grid-cols-2 gap-px" style={{ background: 'var(--dg-line)' }}>
-              <div style={{ background: '#fff', padding: 14 }}>
+              <div style={{ background: 'var(--dg-c-fff)', padding: 14 }}>
                 <div className="dg-label">通道 A</div>
                 <div className="mt-1 text-[13.5px] font-medium">深度通道</div>
                 <div className="dg-small mt-1">MVSS-Net + ResFCN 加权融合</div>
               </div>
-              <div style={{ background: '#fff', padding: 14 }}>
+              <div style={{ background: 'var(--dg-c-fff)', padding: 14 }}>
                 <div className="dg-label">通道 B</div>
                 <div className="mt-1 text-[13.5px] font-medium">传统通道</div>
                 <div className="dg-small mt-1">TS + VCS 稀疏匹配与谱聚类</div>

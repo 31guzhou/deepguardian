@@ -21,7 +21,7 @@ export default function DocMobileNav({ apiDetails, activeApiId, onSelect }: Prop
               border: '1px solid ' + (on ? 'var(--dg-ink)' : 'var(--dg-line)'),
               borderRadius: 'var(--dg-r)',
               background: on ? 'var(--dg-ink)' : 'transparent',
-              color: on ? '#fff' : 'var(--dg-ink-2)',
+              color: on ? 'var(--dg-c-fff)' : 'var(--dg-ink-2)',
             }}
           >
             {api.title}

@@ -47,7 +47,7 @@ export default function RightRail({
                   border: '1px solid ' + (index === safeExampleIndex ? 'var(--dg-ink)' : 'var(--dg-line)'),
                   borderRadius: 'var(--dg-r)',
                   background: index === safeExampleIndex ? 'var(--dg-ink)' : 'transparent',
-                  color: index === safeExampleIndex ? '#fff' : 'var(--dg-ink-2)',
+                  color: index === safeExampleIndex ? 'var(--dg-c-fff)' : 'var(--dg-ink-2)',
                 }}
               >
                 {ex.language}

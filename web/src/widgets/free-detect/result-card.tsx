@@ -32,9 +32,9 @@ export default function ResultCard({ detectionData, resultCardClassName, onClose
     crossModalApplied: detectionData.metrics?.cross_modal_applied === true,
   });
   const tone = presentation.tone;
-  const toneBg = tone === 'green' ? 'bg-[#e9f2ef]' : tone === 'amber' ? 'bg-[#fbf3e3]' : tone === 'red' ? 'bg-[#f8ebe8]' : 'bg-[#f1f2f4]';
+  const toneBg = tone === 'green' ? 'bg-c-e9f2ef' : tone === 'amber' ? 'bg-c-fbf3e3' : tone === 'red' ? 'bg-c-f8ebe8' : 'bg-c-f1f2f4';
   const toneIcon: IconName = tone === 'green' ? 'check' : tone === 'amber' ? 'alert-circle' : tone === 'red' ? 'alert-triangle' : 'minus';
-  const toneText = tone === 'green' ? 'text-[#1d6152]' : tone === 'amber' ? 'text-[#b07d1a]' : tone === 'red' ? 'text-[#ad3529]' : 'text-[#6d757e]';
+  const toneText = tone === 'green' ? 'text-c-1d6152' : tone === 'amber' ? 'text-c-b07d1a' : tone === 'red' ? 'text-c-ad3529' : 'text-c-6d757e';
   const evidenceImages: Record<string, EvidenceImage> = detectionData.evidence?.images || {};
   const evidenceBoxes: Box[] = detectionData.evidence?.boxes || [];
   const overlayImage = evidenceImages.deep_heatmap?.url || evidenceImages.deep_overlay?.url;
@@ -46,10 +46,10 @@ export default function ResultCard({ detectionData, resultCardClassName, onClose
     <div>
       <div className="dg-card  p-8">
         <div className="flex items-center justify-between mb-6">
-          <h3 className="text-xl font-bold text-[#14181d]">检测结果</h3>
+          <h3 className="text-xl font-bold text-c-14181d">检测结果</h3>
           <button
             onClick={onClose}
-            className="text-[#6d757e] text-[#14181d]:text-[#ad3529] transition-colors"
+            className="text-c-6d757e text-c-14181d:text-c-ad3529 transition-colors"
           >
           </button>
         </div>
@@ -60,11 +60,11 @@ export default function ResultCard({ detectionData, resultCardClassName, onClose
               <Icon name={toneIcon} className={`${toneText} text-2xl`} />
             </div>
             <div>
-              <h4 className="text-xl font-bold text-[#14181d]">{presentation.label || '—'}</h4>
+              <h4 className="text-xl font-bold text-c-14181d">{presentation.label || '—'}</h4>
               {presentation.caveat ? (
-                <p className="text-[12px] text-[#6d757e]">{presentation.caveat}</p>
+                <p className="text-[12px] text-c-6d757e">{presentation.caveat}</p>
               ) : null}
-              <p className="text-[#6d757e]">
+              <p className="text-c-6d757e">
                 {detectionData.metrics?.method
                   ? `方法：${String(detectionData.metrics.method)}${calibrated ? '' : '（阈值未校准）'}`
                   : '检测结果来自后端接口'}
@@ -77,21 +77,21 @@ export default function ResultCard({ detectionData, resultCardClassName, onClose
               <div className={`text-3xl font-bold ${toneText} mb-1`}>
                 {confidenceText}
               </div>
-              <div className="text-sm text-[#6d757e]">置信度{calibrated ? '' : '（未校准）'}</div>
+              <div className="text-sm text-c-6d757e">置信度{calibrated ? '' : '（未校准）'}</div>
             </div>
             <div className="text-center">
-              <div className="text-3xl font-bold text-[#14181d] mb-1">{timeText}</div>
-              <div className="text-sm text-[#6d757e]">检测时间</div>
+              <div className="text-3xl font-bold text-c-14181d mb-1">{timeText}</div>
+              <div className="text-sm text-c-6d757e">检测时间</div>
             </div>
             <div className="text-center">
-              <div className="text-3xl font-bold text-[#6d757e] mb-1">{agentsText}</div>
-              <div className="text-sm text-[#6d757e]">智能体数量</div>
+              <div className="text-3xl font-bold text-c-6d757e mb-1">{agentsText}</div>
+              <div className="text-sm text-c-6d757e">智能体数量</div>
             </div>
           </div>
 
-          <div className="bg-[#ece8e1] rounded-lg p-4">
-            <h5 className="font-medium text-[#14181d] mb-3">检测分析摘要</h5>
-            <p className="text-[#6d757e]">
+          <div className="bg-c-ece8e1 rounded-lg p-4">
+            <h5 className="font-medium text-c-14181d mb-3">检测分析摘要</h5>
+            <p className="text-c-6d757e">
               {analysisText}
             </p>
           </div>
@@ -108,7 +108,7 @@ export default function ResultCard({ detectionData, resultCardClassName, onClose
               showBoxes={true}
             />
           ) : (
-            <div className="bg-[#ece8e1] rounded-[2px] p-6 text-sm text-[#6d757e] flex items-center">
+            <div className="bg-c-ece8e1 rounded-[2px] p-6 text-sm text-c-6d757e flex items-center">
               该模态无图像证据图；判定依据与指标见右侧。
             </div>
           )}
@@ -129,11 +129,11 @@ export default function ResultCard({ detectionData, resultCardClassName, onClose
               查看详细报告
             </Link>
           ) : (
-            <span className="text-sm text-[#6d757e] self-center">本次未生成报告（report_id=null）</span>
+            <span className="text-sm text-c-6d757e self-center">本次未生成报告（report_id=null）</span>
           )}
           <button
             onClick={onStartNew}
-            className="border-2 border-[#14181d] text-[#14181d] px-6 py-3 rounded-lg font-medium text-[#14181d]:bg-[#14181d] text-[#14181d]:text-white transition-colors text-center"
+            className="border-2 border-c-14181d text-c-14181d px-6 py-3 rounded-lg font-medium text-c-14181d:bg-c-14181d text-c-14181d:text-white transition-colors text-center"
           >
             开始新的检测
           </button>

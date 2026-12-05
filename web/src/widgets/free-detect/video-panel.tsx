@@ -23,8 +23,8 @@ export default function VideoPanel({
 }: VideoPanelProps) {
   return (
     <div className="dg-card  p-8">
-      <h3 className="text-xl font-bold text-[#14181d] mb-6">视频检测</h3>
-      <p className="text-[#6d757e] mb-6">
+      <h3 className="text-xl font-bold text-c-14181d mb-6">视频检测</h3>
+      <p className="text-c-6d757e mb-6">
         支持 MP4、AVI、MOV 等格式（本机 cv2 解码）；按 1fps 最多抽 6 帧复用图像通道（基线，未校准），不覆盖时序拼接/帧率异常。
       </p>
 
@@ -46,8 +46,8 @@ export default function VideoPanel({
               </svg>
             </div>
             <div>
-              <p className="text-lg font-medium text-[#14181d] mb-2">拖拽视频到此处或点击上传</p>
-              <p className="text-sm text-[#6d757e]">支持 MP4、AVI、MOV 格式，最大 200MB</p>
+              <p className="text-lg font-medium text-c-14181d mb-2">拖拽视频到此处或点击上传</p>
+              <p className="text-sm text-c-6d757e">支持 MP4、AVI、MOV 格式，最大 200MB</p>
             </div>
             <button
               onClick={() => inputRef.current?.click()}
@@ -66,10 +66,10 @@ export default function VideoPanel({
               />
             </div>
             <div className="mt-4">
-              <p className="text-sm text-[#6d757e]">{file.name}</p>
+              <p className="text-sm text-c-6d757e">{file.name}</p>
               <button
                 onClick={onRemove}
-                className="text-[#ad3529] hover:underline mt-2"
+                className="text-c-ad3529 hover:underline mt-2"
               >
                 移除视频
               </button>

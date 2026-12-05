@@ -166,7 +166,7 @@ export function SpineRow({
 export function Honesty({ children }: { children: ReactNode }) {
   return (
     <div className="border-l-2 py-1 pl-4" style={{ borderColor: 'var(--dg-suspect)', background: 'var(--dg-suspect-soft)' }}>
-      <p className="text-[13px]" style={{ color: '#6b4d16' }}>{children}</p>
+      <p className="text-[13px]" style={{ color: 'var(--dg-c-6b4d16)' }}>{children}</p>
     </div>
   );
 }

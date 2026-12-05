@@ -30,8 +30,8 @@ export default function ErrorPage() {
     justifyContent: 'center',
     height: '100vh',
     fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif",
-    background: 'linear-gradient(180deg, #f3f5ff 0%, #ffffff 100%)',
-    color: '#2d3748',
+    background: 'linear-gradient(180deg, var(--dg-c-f3f5ff) 0%, var(--dg-c-ffffff) 100%)',
+    color: 'var(--dg-c-2d3748)',
     textAlign: 'center',
     padding: '1rem',
   };
@@ -40,7 +40,7 @@ export default function ErrorPage() {
     fontSize: '8rem',
     fontWeight: '900',
     margin: '0',
-    color: '#4a5568',
+    color: 'var(--dg-c-4a5568)',
     textShadow: '0 4px 8px rgba(0,0,0,0.05)',
   };
 
@@ -49,12 +49,12 @@ export default function ErrorPage() {
     fontWeight: '500',
     marginTop: '-1rem',
     marginBottom: '1rem',
-    color: '#4a5568',
+    color: 'var(--dg-c-4a5568)',
   };
 
   const subTextStyle: CSSProperties = {
     fontSize: '1rem',
-    color: '#718096',
+    color: 'var(--dg-c-718096)',
     marginBottom: '2rem',
     maxWidth: '400px',
   };
@@ -63,8 +63,8 @@ export default function ErrorPage() {
     padding: '12px 24px',
     fontSize: '1rem',
     fontWeight: '600',
-    color: '#ffffff',
-    backgroundColor: '#6366f1',
+    color: 'var(--dg-c-ffffff)',
+    backgroundColor: 'var(--dg-c-6366f1)',
     border: 'none',
     borderRadius: '9999px',
     cursor: 'pointer',

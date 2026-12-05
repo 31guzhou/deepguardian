@@ -24,8 +24,8 @@ export default function AudioPanel({
 }: AudioPanelProps) {
   return (
     <div className="dg-card  p-8">
-      <h3 className="text-xl font-bold text-[#14181d] mb-6">音频检测</h3>
-      <p className="text-[#6d757e] mb-6">
+      <h3 className="text-xl font-bold text-c-14181d mb-6">音频检测</h3>
+      <p className="text-c-6d757e mb-6">
         仅支持 WAV PCM（无 ffmpeg，MP3/FLAC 请先转 WAV）；检测复制段与拼接突变（基线，阈值未校准）。
       </p>
 
@@ -40,11 +40,11 @@ export default function AudioPanel({
         />
         {!file ? (
           <div className="space-y-4">
-            <div className="w-16 h-16 bg-[#14181d]/10 rounded-full flex items-center justify-center mx-auto">
+            <div className="w-16 h-16 bg-c-14181d/10 rounded-full flex items-center justify-center mx-auto">
             </div>
             <div>
-              <p className="text-lg font-medium text-[#14181d] mb-2">拖拽音频到此处或点击上传</p>
-              <p className="text-sm text-[#6d757e]">仅 WAV PCM，最大 50MB</p>
+              <p className="text-lg font-medium text-c-14181d mb-2">拖拽音频到此处或点击上传</p>
+              <p className="text-sm text-c-6d757e">仅 WAV PCM，最大 50MB</p>
             </div>
             <button
               onClick={() => inputRef.current?.click()}
@@ -55,20 +55,20 @@ export default function AudioPanel({
           </div>
         ) : (
           <div>
-            <div className="bg-[#ece8e1] rounded-lg p-4 max-w-md mx-auto">
+            <div className="bg-c-ece8e1 rounded-lg p-4 max-w-md mx-auto">
               <div className="flex items-center space-x-4">
-                <div className="w-12 h-12 bg-[#14181d]/10 rounded-lg flex items-center justify-center">
+                <div className="w-12 h-12 bg-c-14181d/10 rounded-lg flex items-center justify-center">
                 </div>
                 <div className="flex-1 text-left">
-                  <p className="font-medium text-[#14181d]">{file.name}</p>
-                  <p className="text-sm text-[#6d757e]">{formatFileSize(file.size)}</p>
+                  <p className="font-medium text-c-14181d">{file.name}</p>
+                  <p className="text-sm text-c-6d757e">{formatFileSize(file.size)}</p>
                 </div>
               </div>
             </div>
             <div className="mt-4">
               <button
                 onClick={onRemove}
-                className="text-[#ad3529] hover:underline"
+                className="text-c-ad3529 hover:underline"
               >
                 移除音频
               </button>

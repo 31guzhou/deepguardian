@@ -21,39 +21,39 @@ export default function HistoryTable({ tasks, error }: HistoryTableProps) {
     <div className="mt-8">
       <div className="dg-card  p-8">
         <div className="flex items-center justify-between mb-6">
-          <h3 className="text-xl font-bold text-[#14181d]">检测历史</h3>
-          <Link to="/user-center" className="text-[#14181d] text-[#14181d]:text-[#14181d]/80 text-sm font-medium">
+          <h3 className="text-xl font-bold text-c-14181d">检测历史</h3>
+          <Link to="/user-center" className="text-c-14181d text-c-14181d:text-c-14181d/80 text-sm font-medium">
             查看全部 </Link>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="border-b border-[#ddd8d0]">
-                <th className="text-left py-3 px-4 font-medium text-[#6d757e]">内容类型</th>
-                <th className="text-left py-3 px-4 font-medium text-[#6d757e]">提交时间</th>
-                <th className="text-left py-3 px-4 font-medium text-[#6d757e]">检测结果</th>
-                <th className="text-left py-3 px-4 font-medium text-[#6d757e]">操作</th>
+              <tr className="border-b border-c-ddd8d0">
+                <th className="text-left py-3 px-4 font-medium text-c-6d757e">内容类型</th>
+                <th className="text-left py-3 px-4 font-medium text-c-6d757e">提交时间</th>
+                <th className="text-left py-3 px-4 font-medium text-c-6d757e">检测结果</th>
+                <th className="text-left py-3 px-4 font-medium text-c-6d757e">操作</th>
               </tr>
             </thead>
             <tbody>
               {tasks.map((task) => (
-                <tr key={task.id} className="border-b border-[#ddd8d0] text-[#14181d]:bg-[#ece8e1]/50 transition-colors">
+                <tr key={task.id} className="border-b border-c-ddd8d0 text-c-14181d:bg-c-ece8e1/50 transition-colors">
                   <td className="py-3 px-4">
                     <div className="flex items-center space-x-2">
-                      <Icon name={contentTypeIcon(task.contentType)} className="text-[#14181d]" />
+                      <Icon name={contentTypeIcon(task.contentType)} className="text-c-14181d" />
                       <span>{contentTypeLabel(task.contentType)}</span>
                     </div>
                   </td>
-                  <td className="py-3 px-4 text-[#6d757e]">{task.submitTime || '—'}</td>
+                  <td className="py-3 px-4 text-c-6d757e">{task.submitTime || '—'}</td>
                   <td className="py-3 px-4">
                     <span
                       className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                         task.status === 'done'
-                          ? 'bg-[#1d6152]/10 text-[#1d6152]'
+                          ? 'bg-c-1d6152/10 text-c-1d6152'
                           : task.status === 'failed'
-                            ? 'bg-[#ad3529]/10 text-[#ad3529]'
-                            : 'bg-[#ece8e1] text-[#6d757e]'
+                            ? 'bg-c-ad3529/10 text-c-ad3529'
+                            : 'bg-c-ece8e1 text-c-6d757e'
                       }`}
                     >
                       {task.status === 'done'
@@ -67,19 +67,19 @@ export default function HistoryTable({ tasks, error }: HistoryTableProps) {
                     {task.reportId ? (
                       <Link
                         to={`/report-detail?report_id=${task.reportId}`}
-                        className="text-[#14181d] text-[#14181d]:text-[#14181d]/80 text-sm font-medium"
+                        className="text-c-14181d text-c-14181d:text-c-14181d/80 text-sm font-medium"
                       >
                         查看报告
                       </Link>
                     ) : (
-                      <span className="text-sm text-[#6d757e]">—</span>
+                      <span className="text-sm text-c-6d757e">—</span>
                     )}
                   </td>
                 </tr>
               ))}
               {tasks.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="py-8 text-center text-[#6d757e]">
+                  <td colSpan={4} className="py-8 text-center text-c-6d757e">
                     {error || '暂无检测记录（登录后检测会写入 /v1/tasks）'}
                   </td>
                 </tr>

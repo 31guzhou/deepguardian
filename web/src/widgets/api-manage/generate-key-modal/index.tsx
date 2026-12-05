@@ -78,7 +78,7 @@ export default function ApiManageGenerateKeyModal({
                 type="button"
                 onClick={onClose}
                 className="h-8 px-3 text-[12px]"
-                style={{ background: '#fff', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk)' }}
+                style={{ background: 'var(--dg-c-fff)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk)' }}
               >
                 完成
               </button>
@@ -130,7 +130,7 @@ export default function ApiManageGenerateKeyModal({
                 onClick={onGenerate}
                 disabled={creating}
                 className="h-8 px-3 text-[12px] disabled:opacity-40"
-                style={{ background: '#fff', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk)' }}
+                style={{ background: 'var(--dg-c-fff)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk)' }}
               >
                 {creating ? '生成中…' : '生成密钥'}
               </button>

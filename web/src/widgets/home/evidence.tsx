@@ -27,7 +27,7 @@ export default function HomeEvidence() {
             { src: heatImg, t: '03 风险热力图', n: 'deep_heatmap' },
             { src: linesImg, t: '04 匹配线图', n: 'trad_lines' },
           ].map((g) => (
-            <figure key={g.t} style={{ background: '#fff' }}>
+            <figure key={g.t} style={{ background: 'var(--dg-c-fff)' }}>
               <img src={g.src} alt={g.t} className="dg-shot-img" style={{ aspectRatio: '6 / 5' }} />
               <figcaption className="flex items-center justify-between px-3.5 py-2.5 border-t" style={{ borderColor: 'var(--dg-line)' }}>
                 <span className="text-[12px]" style={{ color: 'var(--dg-ink-2)' }}>{g.t}</span>

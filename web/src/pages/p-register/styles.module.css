@@ -1,7 +1,7 @@
 
 
 .pageWrapper {
-  background-color: #F8FAFC;
+  background-color: var(--dg-c-f8fafc);
   min-height: 100vh;
   display: flex;
   align-items: center;
@@ -35,17 +35,17 @@
 }
 
 .gradientBg {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--dg-c-667eea) 0%, var(--dg-c-764ba2) 100%);
 }
 
 .formInputFocus:focus {
   outline: none;
-  border-color: #3B82F6;
+  border-color: var(--dg-c-3b82f6);
   box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
 }
 
 .btnPrimary {
-  background: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%);
+  background: linear-gradient(135deg, var(--dg-c-3b82f6) 0%, var(--dg-c-1d4ed8) 100%);
   transition: all 0.3s ease;
 }
 
@@ -62,20 +62,20 @@
 }
 
 .errorMessage {
-  color: #EF4444;
+  color: var(--dg-c-ef4444);
   font-size: 0.875rem;
   margin-top: 0.25rem;
 }
 
 .successMessage {
-  color: #10B981;
+  color: var(--dg-c-10b981);
   font-size: 0.875rem;
   margin-top: 0.25rem;
 }
 
 .loadingSpinner {
-  border: 2px solid #f3f3f3;
-  border-top: 2px solid #3B82F6;
+  border: 2px solid var(--dg-c-f3f3f3);
+  border-top: 2px solid var(--dg-c-3b82f6);
   border-radius: 50%;
   width: 16px;
   height: 16px;

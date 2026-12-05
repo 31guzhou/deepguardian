@@ -29,7 +29,7 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div role="alert" style={{ maxWidth: 560, margin: '80px auto', padding: 24 }}>
           <h1 style={{ fontSize: 20, marginBottom: 8 }}>页面遇到错误</h1>
-          <p style={{ color: '#6B7280', marginBottom: 16 }}>
+          <p style={{ color: 'var(--dg-c-6b7280)', marginBottom: 16 }}>
             {this.state.error?.message || '未知错误'}
           </p>
           <button
