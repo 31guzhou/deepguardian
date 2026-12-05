@@ -402,15 +402,15 @@ CI 等价脚本 `web/scripts/ci_gates.ps1` 已跑通；GitHub Actions 未接入�
 
 | 优先级 | 项 | 说明 |
 |---|---|---|
-| P0 | ClaimGate 接线 | **已接关于页/技术优势页的 F1 断言**（2A.4）；报告页继续走 `presentVerdict` caveat；定价页只有免责声明，无强断言可挂。仍缺 `claim_blocked` 上报（后端 `/v1/client-error` 未实现） |
+| P0 | ClaimGate 接线 | **已接关于页/技术优势页的 F1 断言**（2A.4）；报告页继续走 `presentVerdict` caveat；定价页只有免责声明，无强断言可挂。`claim_blocked` 上报已实现（匿名 `POST /v1/client-error`，见 §7） |
 | P0 | `features/` 能力层 | **四个动作域已落地**：detect / judicial / objection / api-manage；咨询与登录/注册提交仍在页面 |
-| P0 | 其余页面 Query 化 | **四个数据页已 Query 化**；登录提交动作已搬 `features/auth`；注册/忘记密码/咨询是**模拟提交**（后端无接口）；`services/api.ts` DTO 仍在检测函数使用 |
-| P1 | GitHub Actions | 需要 `workflow` scope 的 token（或 GitHub UI 手工建），YAML 见 `docs/CI.md` |
+| P0 | 其余页面 Query 化 | **四个数据页已 Query 化**；登录提交动作已搬 `features/auth`；注册/忘记密码/企业咨询是**模拟提交**（后端无接口，未搬成假 feature）；智能咨询已改同源 `/v1/consult`，后端未接时明确禁用；`services/api.ts` 报告 DTO 已收敛到契约生成物（§8），检测 DTO 仍手写 |
+| ~~P1~~ | ~~GitHub Actions~~ | **决定不接入**：本地 `web/scripts/ci_gates.ps1` 已覆盖同样 8 步；单人私仓无 PR 流程；且远端跑不了 win32 视觉基线（Linux 上 `DG_VISUAL=0` 跳过）。YAML 留在 `docs/CI.md` 备查 |
 | P1 | 真实后端 E2E | 已跑通 1 条真实链路（能力→图像检测→报告页）；其余 22 条仍为 stub，默认跳过真实用例 |
 | P1 | 观测 | CLS、INP 实验室代理、Vitals 采集器已做；`/v1/client-error` 已实现并接 `claim_blocked`；Vitals 仍未配端点 |
 | P2 | W6 余项 | ~~token 全量语义化~~ 已完成（64 色 → `--dg-c-*`）；字体子集化实测仅省 2% 未应用；组件文档搬进应用内页面 |
 | P2 | 视觉回归 | 8 页有像素基线（win32）；Linux CI 需重建 |
-| P2 | 契约真源 | 后端导出 OpenAPI 后切换自动生成，删除人工 schema 副本 |
+| P2 | 契约真源 | **报告链已收敛**（见 §8）：`contracts/report.schema.json` 补全 evidence/rationale/metrics/craf，`services/api.ts` 的 11 个手写 DTO 改为再导出生成物；检测响应 `DetectionData` 仍手写（`/v1/detect/*` 尚无 schema）；后端导出 OpenAPI 后再切换自动生成 |
 
 ## 6. 2026-12-05 15:35 追加（features 扩展 / Vitals / 视觉回归）
 
@@ -439,4 +439,20 @@ CI 等价脚本 `web/scripts/ci_gates.ps1` 已跑通；GitHub Actions 未接入�
 | 登录 feature | `features/auth/useLogin.ts` | 真实 `POST /v1/auth/login` + token/记住账号移出页面 |
 
 门禁：tsc/lint 0、vitest 54、Playwright 23 条（无后端时 22 过 1 跳过）、build/budget/size/契约 no drift/verify_no_fake 全 PASS。字体子集化实测仅 2% 收益，未应用。
+
+## 8. 2026-12-05 17:10 追加（N1–N7 收口）
+
+| 项 | 文件 | 说明 |
+|---|---|---|
+| N1 智能咨询收口 | `services/llm.ts`、`types/llm.ts`、`vite-env.d.ts`、`pages/p-smart_consult`、`widgets/smart-consult/*` | 原来是**浏览器直连 LLM**：`fetch(${VITE_LLM_API_BASE_URL}/chat/completions)` + `Authorization: Bearer ${VITE_LLM_API_KEY}`，而 VITE_ 变量会原样打进 dist（等于公开密钥），还把 key 前 10 位 `console.log`。改为同源 `POST apiUrl('/v1/consult')` + `X-Request-Id`，无任何密钥；404/501 时页面显示「后端未接入」并禁用发送/快捷问题（重试可解除），不再给人“发成功”的错觉 |
+| N3 CSP | `vite.config.ts`、`scripts/verify_dist.mjs` | 仅**生产构建**注入 meta CSP（dev 不注入，否则 HMR inline script 会破）；`script-src 'self'` 不给 unsafe-inline（实测注入的内联 script 被拦），`style-src` 允许 unsafe-inline（React style 属性 + Radix 动态样式）；`connect-src` 默认 `'self'`，构建期 `VITE_API_BASE_URL` 是绝对地址时自动追加其 origin；不含 `frame-ancestors`（meta 传递时浏览器忽略且打 error 日志，应由部署层响应头发）。`verify_dist` 加 4 条断言：缺 meta / 缺 script-src / script-src 含 unsafe-inline / 缺 connect-src 均 FAIL |
+| N2 契约真源 | `contracts/report.schema.json`、`entities/report/*.gen.ts`、`services/api.ts`、report widgets | `report` 段补全报告页真正读的嵌套字段（`evidence.images/boxes/timings`、`rationale`、`metrics`、`craf`、`provenance` 细节），用 `definitions` 让生成物导出 `Box/EvidenceImage/Timings/RationaleItem/Metrics/ChainStep/CrafPayload/EvidenceGraph*`；`services/api.ts` 12 个手写 DTO 改为再导出生成物，**删掉旧的 `ReportPayload`**（它把 `created_at/is_tampered` 写成顶层必填，与真实响应不符）。widgets 里两处 `as unknown` 强转随之删除；新增 `report.full.json` 完整样例进契约测试。注意：生成器对 `$ref` 生成的 Zod 是 `z.any()`，嵌套结构运行时校验变松（顶层 report 字段仍校验） |
+| N4 a11y | `e2e/api-stubs.ts`、`e2e/a11y.spec.ts` | 4 → **17 页**，每页先断言该页独有文案（防被重定向到 /login 空过）再跑 axe，仍只看 critical、color-contrast 禁用；首轮抓到 2 个 critical 并最小修复：Radix `Tabs.Trigger` 的 `aria-controls` 指向不存在面板（置 `undefined`）、个人中心类型筛选 `select` 缺 accessible name（加 `aria-label`） |
+| N5 跨浏览器 | `playwright.config.ts`、`package.json`、`e2e/perf.spec.ts` | chromium（默认门禁）/firefox/webkit 三个 project；ff/webkit `testIgnore` 视觉快照（只有 chromium 基线），并 pin `snapshotPathTemplate` 保住已有 `*-win32.png` 名字；`npm run e2e` 固定 `--project=chromium`，新增 `e2e:cross`。perf 断言 scope 到 chromium，理由写在代码注释里：Firefox 不产生 EventTiming（INP 恒 0）、LCP 语义不同（单跑 2.2s+）、ff/webkit 无 `layout-shift`（CLS 恒 0 是**假通过**） |
+| N6 文档漂移 | 本文件 §5、`FRONTEND_COMPONENTS.md §5`、`CI.md` | 改掉已过期的说法：token 未全量替换（已做完）、图标未子集化（已按需引入）、`/v1/client-error` 未实现（已实现）、GitHub Actions 待接（**决定不接**） |
+| N7 env | `.env.example` | 补 `VITE_VITALS_ENDPOINT`（留空=只写 `window.__dgVitals`）与“智能咨询不再使用 VITE_LLM_*”的说明 |
+
+门禁（`pwsh -File web/scripts/ci_gates.ps1`）：tsc/lint 0、vitest **55**、Playwright chromium **36 条（35 过 1 跳过）**、`e2e:cross` **79 过 / 13 跳过 / 0 失败**、entry **98.9 KB gzip**、最大 chunk 42.3 KB、CSS 7.9 KB、页面 **17/17 ≤250**、契约 8 份 no drift、`verify_dist`（含 CSP）PASS、`verify_no_fake` 全 0。
+
+仍未做：真实 E2E 仍只有 1 条（其余 stub）；后端 `/v1/consult`、注册/忘记密码/企业咨询接口不存在；CSP 的 `frame-ancestors` 需部署层响应头；`DetectionData` 仍手写（`/v1/detect/*` 无 schema）；Vitals 未配端点；视觉基线仍 win32 专用。
 

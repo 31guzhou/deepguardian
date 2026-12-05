@@ -310,8 +310,8 @@ interface Claim {
 | 字体/图标占 1.1 MB | 预算不可能达标 | W0 先做子集化与按需图标，再谈 180 KB |
 | 单人维护 | W4 短期减速 | 按"页面价值"排序（报告/异议优先），W4 可拉长 |
 | dist 已入库 | 发布流程耦合 | W0 定策略，过渡期夜间一致性校验 |
-| CSP 需 inline style | 安全打折 | 记录妥协；后续把 inline style 收敛到 CSS 变量/类 |
-| 后端 `client-error` 未实现 | 观测缺口 | 列为跨团队依赖，未实现前不宣称 |
+| CSP 需 inline style | 安全打折 | **已落地（2026-12-05）**：生产构建注入 meta CSP，`script-src` 只 `'self'`（不给 unsafe-inline），`style-src` 保留 unsafe-inline 给 React/Radix inline style；dev 不注入。`frame-ancestors` 由 meta 传递无效，留给部署层响应头 |
+| 后端 `client-error` 未实现 | 观测缺口 | **已实现**（匿名 `POST /v1/client-error`，202，固定字段日志），ClaimGate 阻断时 `sendBeacon` 上报 |
 
 ## 14. 验收清单（重构完成的定义）
 

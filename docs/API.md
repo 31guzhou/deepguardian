@@ -47,6 +47,7 @@
 | GET | /v1/objection/{objection_id} | 同上 | 已实现（2026-12-05） | 单条；跨租户 403、不存在 404 |
 | POST | /v1/objection/{objection_id} | admin | 已实现（2026-12-05） | 处置 {status: processing\|completed, reply}；pending→processing→completed，completed 必须给 reply，非法流转 409 |
 | POST | /v1/trace | 同上 | 已实现（2026-12-05，证据级） | multipart file → 来源线索（EXIF/XMP/AI 标记、C2PA 仅探测存在**未验签**）+ phash64 + 本租户同 sha/近似件；不判真伪 |
+| POST | /v1/client-error | 无（匿名） | 已实现（2026-12-05） | 前端口径阻断/渲染 fallback 回报；`{kind, claim, path}` 各截断，只写固定字段 warning 日志，202，不落库 |
 | GET | /v1/stats?range=30d | admin | 已实现 | series[]/success_rate/avg_latency_ms；无数据为空 |
 | GET | /v1/logs?limit=100 | admin | 已实现 | 审计日志 |
 | GET | /v1/keys | admin | 已实现 | 列表：api_key_id/key_prefix/role/quota_month/status/created_at |
