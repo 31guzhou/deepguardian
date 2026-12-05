@@ -1,7 +1,10 @@
-# DG 网关镜像（Phase B；零依赖 server.js，本机无 Docker/registry，未构建验证 —— 标“待核查”）
+# DG 网关镜像（Phase B；零依赖 server.js）
+# 2026-12-06：WSL Docker 实构建 + 起容器验证（/ 200、/healthz 200、/readyz 503 无上游）；
+# DG_GATEWAY_HOST=0.0.0.0 是必需项：默认 127.0.0.1 会让容器端口不可达（实测 connection reset）。
 FROM node:22-slim
 
-ENV NODE_ENV=production
+ENV NODE_ENV=production \
+    DG_GATEWAY_HOST=0.0.0.0
 
 WORKDIR /app
 COPY gateway/package.json /app/package.json

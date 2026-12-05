@@ -1,9 +1,11 @@
-# DG 推理服务/worker 镜像（Phase B；本机无 Docker/registry，未构建验证 —— 标“待核查”）
+# DG 推理服务/worker 镜像（Phase B）
+# 2026-12-06：WSL Docker 29.10.1 实构建（dg-inference:test）；本文件曾标“未构建验证”。
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    DG_HOST=0.0.0.0
 
 WORKDIR /app
 COPY inference/requirements.txt /app/inference/requirements.txt
