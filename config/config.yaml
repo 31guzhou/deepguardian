@@ -265,6 +265,11 @@ store:
     bucket_upload: dg-upload
     bucket_evidence: dg-evidence
     enabled: true
+    # 对象保留期（天）：>0 时 PUT 带 COMPLIANCE object-lock 头；桶未开 object-lock 会写失败。
+    object_lock_days: 0
+  # WORM：true 时同内容重复写幂等、不同内容拒绝覆盖、拒绝删除（本地/对象存储同一语义）。
+  # 默认 false 以保持既有重跑/重建流程；生产证据桶建议 true。
+  worm: false
   local_fallback: true            # MySQL/Redis/MinIO 不可用时回退本地实现
 
 

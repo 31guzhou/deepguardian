@@ -1,13 +1,16 @@
 """对象存储（CONTRACT 4.8；方案 4.5「内容与证据分桶」）：MinIO 两桶 + 本地兜底。
 
-- 两桶：dg-upload（原图/上传件）、dg-evidence（六件套证据图）；
+- 两桶：dg-upload（原图/上传件）、dg-evidence（六件图证据）；
 - LocalObjectStore：写 <app.data_dir>/objects/<bucket>/<key>，无外部依赖；
 - MinioObjectStore：minio 延迟 import，桶不存在时自动创建；
+- WORM（`store.worm=true`）：同内容重复写幂等、不同内容拒绝覆盖、拒绝删除；
+  MinIO 另按 `store.minio.object_lock_days` 追加 COMPLIANCE 保留期（需桶开 object-lock）；
 - get_objects(cfg)：进程内单例；MinIO 不可用且 store.local_fallback=true 时回退本地并标待核查。
 """
 from __future__ import annotations
 
 import contextlib
+import datetime
 import hashlib
 import threading
 from io import BytesIO
@@ -40,6 +43,21 @@ def _truthy(value, default=True):
     return value.strip().lower() in ("1", "true", "yes", "on") if isinstance(value, str) else bool(value)
 
 
+def _worm(cfg) -> bool:
+    return _truthy(cfg.get("store.worm", False) if cfg is not None else None, False)
+
+
+def _lock_days(cfg) -> int:
+    try:
+        return max(0, int(cfg.get("store.minio.object_lock_days", 0) or 0)) if cfg is not None else 0
+    except (TypeError, ValueError):
+        return 0
+
+
+def _same_bytes(a: bytes, b: bytes) -> bool:
+    return hashlib.sha256(a).hexdigest() == hashlib.sha256(b).hexdigest()
+
+
 class LocalObjectStore:
     """本地对象存储 <data_dir>/objects/<bucket>/<key>（无外部依赖，可离线跑通）。"""
 
@@ -49,6 +67,7 @@ class LocalObjectStore:
         base = (cfg.get("app.data_dir", "var") if cfg is not None else "var") or "var"
         self.root = Path(str(base)) / "objects"
         self.detail = detail
+        self.worm = _worm(cfg)
 
     def _bucket_dir(self, bucket):
         return self.root / _safe_part(bucket)
@@ -65,8 +84,15 @@ class LocalObjectStore:
 
     def put_bytes(self, bucket, key, data, content_type=None):
         path = self._path(bucket, key)
-        path.parent.mkdir(parents=True, exist_ok=True)
         blob = bytes(data or b"")
+        if self.worm and path.is_file():
+            existing = path.read_bytes()
+            if _same_bytes(existing, blob):
+                return {"bucket": str(bucket), "key": str(key), "path": str(path),
+                        "bytes": len(existing), "sha256": hashlib.sha256(existing).hexdigest(),
+                        "idempotent": True}
+            raise DGError("conflict", "WORM 内容已存在且不同，拒绝覆盖: %s/%s" % (bucket, key))
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(blob)
         return {"bucket": str(bucket), "key": str(key), "path": str(path), "bytes": len(blob),
                 "sha256": hashlib.sha256(blob).hexdigest()}
@@ -78,6 +104,8 @@ class LocalObjectStore:
         return path.read_bytes()
 
     def delete(self, bucket, key):
+        if self.worm:
+            raise DGError("forbidden", "WORM 已启用，拒绝删除: %s/%s" % (bucket, key))
         with contextlib.suppress(FileNotFoundError):
             self._path(bucket, key).unlink()
 
@@ -98,6 +126,8 @@ class MinioObjectStore:
         self._lock = threading.Lock()
         self.upload_bucket = str(cfg.get("store.minio.bucket_upload", BUCKET_UPLOAD) or BUCKET_UPLOAD)
         self.evidence_bucket = str(cfg.get("store.minio.bucket_evidence", BUCKET_EVIDENCE) or BUCKET_EVIDENCE)
+        self.worm = _worm(cfg)
+        self.lock_days = _lock_days(cfg)
 
     def client(self):
         if self._conn is None:
@@ -119,10 +149,31 @@ class MinioObjectStore:
             result[name] = {"exists": exists, "created": not exists}
         return result
 
+    def _exists(self, bucket, key):
+        try:
+            self.client().stat_object(str(bucket), str(key))
+            return True
+        except Exception:  # noqa: BLE001 - 不存在（NoSuchKey）/ 权限错误都按不存在处理，覆盖由 WORM 兜底
+            return False
+
     def put_bytes(self, bucket, key, data, content_type=None):
         blob = bytes(data or b"")
+        if self.worm and self._exists(bucket, key):
+            existing = self.get_bytes(bucket, key)
+            if _same_bytes(existing, blob):
+                return {"bucket": str(bucket), "key": str(key), "path": "%s/%s" % (bucket, key),
+                        "bytes": len(existing), "sha256": hashlib.sha256(existing).hexdigest(),
+                        "idempotent": True}
+            raise DGError("conflict", "WORM 内容已存在且不同，拒绝覆盖: %s/%s" % (bucket, key))
+        extra = {}
+        if self.lock_days > 0:
+            from minio.commonconfig import COMPLIANCE
+            from minio.retention import Retention
+
+            extra["retention"] = Retention(
+                COMPLIANCE, datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=self.lock_days))
         self.client().put_object(str(bucket), str(key), BytesIO(blob), len(blob),
-                                 content_type=content_type or "application/octet-stream")
+                                 content_type=content_type or "application/octet-stream", **extra)
         return {"bucket": str(bucket), "key": str(key), "path": "%s/%s" % (bucket, key),
                 "bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
 
@@ -135,6 +186,8 @@ class MinioObjectStore:
             response.release_conn()
 
     def delete(self, bucket, key):
+        if self.worm:
+            raise DGError("forbidden", "WORM 已启用，拒绝删除: %s/%s" % (bucket, key))
         self.client().remove_object(str(bucket), str(key))
 
     def health(self):

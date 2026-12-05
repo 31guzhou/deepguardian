@@ -30,6 +30,8 @@ _ENV_MAP = {
     "DG_MINIO_ACCESS_KEY": "store.minio.access_key",
     "DG_MINIO_SECRET_KEY": "store.minio.secret_key",
     "DG_MINIO_ENABLED": "store.minio.enabled",
+    "DG_OBJECT_LOCK_DAYS": "store.minio.object_lock_days",
+    "DG_WORM": "store.worm",
     "DG_STORE_DRIVER": "store.driver",
     "DG_JWT_SECRET": "api.jwt_secret",
     "DG_DEEP_BACKEND": "deep.backend",
