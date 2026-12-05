@@ -2,6 +2,7 @@ import { Honesty } from '../../design/ui';
 
 interface Props {
   onQuickQuestion: (question: string) => void;
+  disabled?: boolean;
 }
 
 const QUICK = [
@@ -11,7 +12,7 @@ const QUICK = [
   '如何防范AI换脸诈骗？',
 ];
 
-export default function ConsultAside({ onQuickQuestion }: Props) {
+export default function ConsultAside({ onQuickQuestion, disabled = false }: Props) {
   return (
     <aside>
       <div className="dg-label">这个助手能回答什么</div>
@@ -36,6 +37,7 @@ export default function ConsultAside({ onQuickQuestion }: Props) {
             key={q}
             type="button"
             onClick={() => onQuickQuestion(q)}
+            disabled={disabled}
             className="border px-3 py-2 text-left text-[12.5px] transition-colors"
             style={{ borderColor: 'var(--dg-line)', borderRadius: 2, color: 'var(--dg-ink-2)' }}
           >

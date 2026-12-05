@@ -12,10 +12,10 @@ import { loadCachedMessages, saveMessagesToCache, WELCOME } from '../../widgets/
 import type { Attachment, Message } from '../../widgets/smart-consult/types';
 
 export default function SmartConsultPage() {
-  // 聊天状态 - 从缓存加载初始消息
   const [chatMessages, setChatMessages] = useState<Message[]>(loadCachedMessages());
   const [chatInput, setChatInput] = useState('');
   const [isChatLoading, setIsChatLoading] = useState(false);
+  const [consultUnavailable, setConsultUnavailable] = useState(false);
   const chatMessagesRef = useRef<HTMLDivElement>(null);
 
   // 文件上传状态
@@ -23,7 +23,6 @@ export default function SmartConsultPage() {
   const [isDragOver, setIsDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // 设置页面标题
   useEffect(() => {
     const originalTitle = document.title;
     document.title = '智能咨询 - DeepGuardian';
@@ -102,6 +101,7 @@ export default function SmartConsultPage() {
   // 聊天功能
   const handleSendMessage = async () => {
     const message = chatInput.trim();
+    if (consultUnavailable) return;
     if ((message || pendingAttachment) && !isChatLoading) {
       // 构建消息内容：如果没有文字但有附件，自动填充描述
       let messageContent = message;
@@ -181,6 +181,7 @@ export default function SmartConsultPage() {
         console.log('✅ LLM 调用成功，回复长度:', fullResponse.length);
       } catch (error) {
         console.error('❌ LLM 调用失败:', error);
+        setConsultUnavailable(true);
         const errorMessage = error instanceof Error ? error.message : '未知错误';
         setChatMessages(prev =>
           prev.map(msg =>
@@ -217,10 +218,8 @@ export default function SmartConsultPage() {
   return (
     <PublicShell>
       <ConsultHero />
-
       <Section>
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1.62fr)_minmax(0,0.78fr)] lg:items-start">
-          {/* 左：对话 */}
           <ChatConversation
             messages={chatMessages}
             messagesRef={chatMessagesRef}
@@ -229,6 +228,8 @@ export default function SmartConsultPage() {
             isDragOver={isDragOver}
             chatInput={chatInput}
             isChatLoading={isChatLoading}
+            consultUnavailable={consultUnavailable}
+            onRetry={() => { setConsultUnavailable(false); }}
             fileInputRef={fileInputRef}
             onUploadClick={handleUploadClick}
             onFileInputChange={handleFileInputChange}
@@ -240,9 +241,7 @@ export default function SmartConsultPage() {
             onKeyPress={handleChatKeyPress}
             onSend={handleSendMessage}
           />
-
-          {/* 右：说明 */}
-          <ConsultAside onQuickQuestion={handleQuickQuestion} />
+          <ConsultAside onQuickQuestion={handleQuickQuestion} disabled={consultUnavailable} />
         </div>
       </Section>
     </PublicShell>

@@ -1,155 +1,142 @@
 /**
- * LLM 服务封装
- * 支持 OpenAI 兼容格式的 API 调用
+ * 智能咨询 LLM 服务封装。
+ * 前端不直连第三方模型：统一 POST 同源 /v1/consult，密钥留在网关侧。
+ * （VITE_ 变量会原样打进 dist，因此这里不读取任何 VITE_LLM_*。）
  */
 
-import type { ChatMessage, LLMConfig, LLMResponse, StreamChunk } from '../types/llm';
+import { apiUrl, newRequestId } from '../shared/api/http';
+import type { ChatMessage } from '../types/llm';
+
+interface ConsultConfig {
+  model: string;
+  temperature?: number;
+  maxTokens?: number;
+}
+
+interface ConsultBody {
+  model: string;
+  messages: ChatMessage[];
+  temperature: number;
+  max_tokens: number;
+  stream: boolean;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null;
+}
+
+function readString(record: Record<string, unknown> | null, key: string): string | null {
+  const value = record?.[key];
+  return typeof value === 'string' ? value : null;
+}
+
+/** 兼容 {code,data:{content}} 与 OpenAI choices[0].delta / choices[0].message.content。 */
+function extractContent(raw: unknown): string | null {
+  const root = asRecord(raw);
+  if (!root) return null;
+  const wrapped = readString(asRecord(root.data), 'content');
+  if (wrapped !== null) return wrapped;
+  const choices = root.choices;
+  const first = asRecord(Array.isArray(choices) ? choices[0] : null);
+  if (!first) return null;
+  return readString(asRecord(first.delta), 'content') ?? readString(asRecord(first.message), 'content');
+}
 
 class LLMService {
-  private config: LLMConfig;
+  private readonly config: Required<ConsultConfig>;
 
-  constructor(config: LLMConfig) {
+  constructor(config: ConsultConfig) {
     this.config = {
-      temperature: 0.7,
-      maxTokens: 2000,
-      stream: false,
-      ...config,
+      model: config.model,
+      temperature: config.temperature ?? 0.7,
+      maxTokens: config.maxTokens ?? 2000,
     };
   }
 
-  /**
-   * 发送聊天请求（非流式）
-   */
-  async chat(messages: ChatMessage[]): Promise<string> {
-    try {
-      const response = await fetch(`${this.config.baseURL}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.config.apiKey}`,
-        },
-        body: JSON.stringify({
-          model: this.config.model,
-          messages,
-          temperature: this.config.temperature,
-          max_tokens: this.config.maxTokens,
-          stream: false,
-        }),
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`LLM API 请求失败: ${response.status} ${errorText}`);
-      }
-
-      const data: LLMResponse = await response.json();
-      
-      if (!data.choices || data.choices.length === 0) {
-        throw new Error('LLM API 返回数据格式错误');
-      }
-
-      return data.choices[0].message.content;
-    } catch (error) {
-      console.error('LLM 调用错误:', error);
-      throw error;
+  private async post(messages: ChatMessage[], stream: boolean): Promise<Response> {
+    const body: ConsultBody = {
+      model: this.config.model,
+      messages,
+      temperature: this.config.temperature,
+      max_tokens: this.config.maxTokens,
+      stream,
+    };
+    const response = await fetch(apiUrl('/v1/consult'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Request-Id': newRequestId(),
+      },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw new Error(
+        response.status === 404 || response.status === 501
+          ? `智能咨询后端未接入（POST /v1/consult 返回 ${response.status}）`
+          : `智能咨询请求失败（HTTP ${response.status}）`,
+      );
     }
+    return response;
   }
 
-  /**
-   * 发送聊天请求（流式）
-   */
-  async *chatStream(messages: ChatMessage[]): AsyncGenerator<string, void, unknown> {
+  /** 非流式：兼容 {code,data:{content}} 与 OpenAI choices[0].message.content。 */
+  async chat(messages: ChatMessage[]): Promise<string> {
+    const response = await this.post(messages, false);
+    const text = await response.text();
+    let parsed: unknown;
     try {
-      console.log('📡 发起流式请求...');
-      
-      const response = await fetch(`${this.config.baseURL}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.config.apiKey}`,
-        },
-        body: JSON.stringify({
-          model: this.config.model,
-          messages,
-          temperature: this.config.temperature,
-          max_tokens: this.config.maxTokens,
-          stream: true,
-        }),
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`LLM API 请求失败: ${response.status} ${errorText}`);
-      }
-
-      console.log('✅ 流式连接建立成功');
-
-      const reader = response.body?.getReader();
-      if (!reader) {
-        throw new Error('无法读取响应流');
-      }
-
-      const decoder = new TextDecoder();
-      let buffer = '';
-      let chunkCount = 0;
-
-      while (true) {
-        const { done, value } = await reader.read();
-        
-        if (done) {
-          console.log(`📊 流式响应完成，共收到 ${chunkCount} 个数据块`);
-          break;
-        }
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-
-        for (const line of lines) {
-          const trimmedLine = line.trim();
-          if (!trimmedLine || trimmedLine === 'data: [DONE]') continue;
-          
-          if (trimmedLine.startsWith('data: ')) {
-            try {
-              const jsonStr = trimmedLine.slice(6);
-              const chunk: StreamChunk = JSON.parse(jsonStr);
-              
-              if (chunk.choices && chunk.choices[0]?.delta?.content) {
-                const content = chunk.choices[0].delta.content;
-                chunkCount++;
-                console.log(`✨ [${chunkCount}] 收到内容:`, content);
-                yield content;
-              }
-            } catch (e) {
-              console.warn('⚠️ 解析流式响应失败:', trimmedLine, e);
-            }
-          }
-        }
-      }
-    } catch (error) {
-      console.error('❌ LLM 流式调用错误:', error);
-      throw error;
+      parsed = JSON.parse(text);
+    } catch {
+      throw new Error('智能咨询返回非 JSON');
     }
+    const content = extractContent(parsed);
+    if (content === null) throw new Error('智能咨询返回数据格式错误');
+    return content;
+  }
+
+  /** 流式：SSE `data: {...}` 逐块；也接受整段 JSON 包裹 {code,data:{content}}。 */
+  async *chatStream(messages: ChatMessage[]): AsyncGenerator<string, void, unknown> {
+    const response = await this.post(messages, true);
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error('智能咨询响应流不可读');
+
+    const decoder = new TextDecoder();
+    let buffer = '';
+    const consume = (line: string): string | null => {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed === 'data: [DONE]') return null;
+      const payload = trimmed.startsWith('data:') ? trimmed.slice(5).trim() : trimmed;
+      if (!payload.startsWith('{')) return null;
+      try {
+        return extractContent(JSON.parse(payload) as unknown);
+      } catch (error) {
+        console.warn('智能咨询流式响应解析失败:', trimmed, error);
+        return null;
+      }
+    };
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      for (const line of lines) {
+        const content = consume(line);
+        if (content !== null) yield content;
+      }
+    }
+    const tail = consume(buffer);
+    if (tail !== null) yield tail;
   }
 }
 
-// 创建默认实例
-const config = {
-  apiKey: import.meta.env.VITE_LLM_API_KEY || '',
-  baseURL: import.meta.env.VITE_LLM_API_BASE_URL || '',
-  model: import.meta.env.VITE_LLM_MODEL || 'qwen3-32b',
+// 默认实例：模型名由前端固定声明，实际路由与密钥都在网关侧。
+const llmService = new LLMService({
+  model: 'qwen3-32b',
   temperature: 0.7,
   maxTokens: 2000,
-};
-
-// 调试日志
-console.log('🤖 LLM Service 配置:', {
-  apiKey: config.apiKey ? `${config.apiKey.slice(0, 10)}...` : '未配置',
-  baseURL: config.baseURL || '未配置',
-  model: config.model,
 });
-
-const llmService = new LLMService(config);
 
 export default llmService;
 export { LLMService };

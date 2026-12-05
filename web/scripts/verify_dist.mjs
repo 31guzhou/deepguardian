@@ -23,6 +23,17 @@ if (!fs.existsSync(indexPath)) {
   if (!css) fail('index.html 未引用 assets/index-*.css');
   if (assets.length === 0) fail('assets 目录为空');
   if (/localhost:5173|127\.0\.0\.1:5173/.test(html)) fail('index.html 仍指向 5173 开发服务器');
+  const cspMeta = html.match(/<meta[^>]*http-equiv="Content-Security-Policy"[^>]*>/i);
+  if (!cspMeta) {
+    fail('index.html 缺少 CSP meta（http-equiv="Content-Security-Policy"）');
+  } else {
+    const csp = (cspMeta[0].match(/content="([^"]*)"/i) || [])[1] || '';
+    if (!/\bscript-src\s+[^;]*'self'/.test(csp)) fail("CSP 缺少 script-src 'self'");
+    if (!/\bconnect-src\s+[^;]*'self'/.test(csp)) fail("CSP 缺少 connect-src 'self'");
+    const scriptSrc = (csp.match(/(?:^|;)\s*script-src([^;]*)/i) || [])[1] || '';
+    if (scriptSrc.includes("'unsafe-inline'")) fail("CSP 的 script-src 含 'unsafe-inline'");
+    if (!process.exitCode) console.log('csp=on');
+  }
   console.log('index.html bytes=' + Buffer.byteLength(html));
   if (entry) console.log('entry=' + entry[0]);
   console.log('assets files=' + assets.length);

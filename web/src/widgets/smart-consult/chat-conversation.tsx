@@ -12,6 +12,8 @@ interface Props {
   isDragOver: boolean;
   chatInput: string;
   isChatLoading: boolean;
+  consultUnavailable: boolean;
+  onRetry: () => void;
   fileInputRef: RefObject<HTMLInputElement | null>;
   onUploadClick: () => void;
   onFileInputChange: (e: ChangeEvent<HTMLInputElement>) => void;
@@ -58,6 +60,8 @@ export default function ChatConversation({
   isDragOver,
   chatInput,
   isChatLoading,
+  consultUnavailable,
+  onRetry,
   fileInputRef,
   onUploadClick,
   onFileInputChange,
@@ -162,6 +166,24 @@ export default function ChatConversation({
       </div>
 
       <div className="border-t px-5 py-4" style={{ borderColor: 'var(--dg-line)' }}>
+        {consultUnavailable ? (
+          <div
+            role="status"
+            className="mb-3 flex items-center justify-between gap-3 border px-3 py-2 text-[12.5px]"
+            style={{ borderColor: 'var(--dg-line-2)', background: 'var(--dg-surface-2)', borderRadius: 2 }}
+          >
+            <span>智能咨询后端未接入（/v1/consult 未实现）：消息不会发送给任何第三方。</span>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="shrink-0 text-[12px]"
+              style={{ color: 'var(--dg-ink-3)' }}
+            >
+              重试
+            </button>
+          </div>
+        ) : null}
+
         {pendingAttachment ? (
           <div
             className="mb-3 flex items-center justify-between gap-3 border px-3 py-2"
@@ -217,12 +239,13 @@ export default function ChatConversation({
             onChange={(e) => onInputChange(e.target.value)}
             onKeyPress={onKeyPress}
             placeholder={isDragOver ? '松开鼠标上传文件...' : '请输入您的问题...'}
+            disabled={consultUnavailable}
             className="w-full flex-1 border bg-white px-3 py-2.5 text-[14px] outline-none"
             style={{ borderColor: 'var(--dg-line-2)', borderRadius: 2 }}
           />
           <Btn
             onClick={onSend}
-            disabled={(!chatInput.trim() && !pendingAttachment) || isChatLoading}
+            disabled={(!chatInput.trim() && !pendingAttachment) || isChatLoading || consultUnavailable}
             size="sm"
             className="shrink-0"
           >
