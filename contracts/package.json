@@ -1,0 +1,14 @@
+{
+  "name": "@dg/contracts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "DG API 契约真源：JSON Schema（report/task/provenance/capability/objection/audit/stats/key）。消费方只能使用已发布版本，不得在本包外新增字段。",
+  "files": [
+    "*.schema.json",
+    "README.md"
+  ],
+  "scripts": {
+    "pack-check": "npm pack --dry-run"
+  }
+}

@@ -299,6 +299,8 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 - [docs/REVIEW_2026-12-05.md](docs/REVIEW_2026-12-05.md) —— 全项目复核（能力/缺陷/控制面 vs 接线/密钥漂移实测）
 - [docs/REPO_SPLIT.md](docs/REPO_SPLIT.md) —— **分仓完整方案**：判据与测绘、5 仓设计、独立迭代与 BOM、契约治理、迁移 W0–W5、L0 宪法草案、叙述层与术语表
 - [bench/RESULTS.md](bench/RESULTS.md) —— 评测记录（只追加）
+- 生态治理真源（独立仓）[31guzhou/deepguardian-docs](https://github.com/31guzhou/deepguardian-docs) —— L0 宪法 / ADR-0001 分仓裁决 / 架构叙述 / 术语表
+- 契约真源 [contracts/README.md](contracts/README.md) —— 8 份 JSON Schema；`npm pack` 发 `@dg/contracts` 资产（`contracts/package.json`）
 - [gateway/README.md](gateway/README.md)、[web/README.md](web/README.md)
 
 外部方案文档（不在本仓库）：41 号《B 线与 A 线代码补齐技术方案》、42 号《对齐复核缺口补齐实施方案》，
