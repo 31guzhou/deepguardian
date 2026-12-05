@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "key.schema.json",
+  "title": "ApiKeyRow",
+  "description": "GET /v1/keys 与 POST /v1/keys 的行（不含一次性明文 api_key）",
+  "type": "object",
+  "required": ["api_key_id", "key_prefix", "role", "quota_month", "status", "created_at"],
+  "additionalProperties": true,
+  "properties": {
+    "api_key_id": { "type": "string" },
+    "key_prefix": { "type": "string" },
+    "role": { "type": "string" },
+    "quota_month": { "type": "number" },
+    "status": { "type": "string" },
+    "created_at": { "type": "string" }
+  }
+}

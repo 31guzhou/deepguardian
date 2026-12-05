@@ -76,10 +76,10 @@ CI: node scripts/gen_contracts.mjs --check → 有漂移 exit 1
 
 | 项 | 文件 | 说明 |
 |---|---|---|
-| 6 份 schema | `web/contracts/{report,task,objection,provenance,capability,stats}.schema.json` | 单一来源；人工按后端实际 DTO 审定（后端无 OpenAPI） |
+| 7 份 schema | `web/contracts/{report,task,objection,provenance,capability,stats,key}.schema.json` | 单一来源；人工按后端实际 DTO 审定（后端无 OpenAPI）。W1 为 6 份，2026-12-05 补 `key` |
 | 生成器 | `web/scripts/gen_contracts.mjs` | 同时产出 TS 类型与 Zod；`--check` 比对不写盘；文件头标 GENERATED |
 | 生成物 | `web/src/entities/*/{types.gen.ts,schema.gen.ts}` | 12 个文件；ESLint 忽略生成物，tsc 仍严格检查 |
-| 契约测试 | `web/src/contracts/contracts.test.ts` | 6 份 fixture + 1 条缺必填用例；删字段/改类型红，新增可选字段允许 |
+| 契约测试 | `web/src/contracts/contracts.test.ts` | 7 份 fixture + 1 条缺必填用例；删字段/改类型红，新增可选字段允许 |
 | HTTP 出口 | `web/src/shared/api/http.ts` | `X-Request-Id`、30s 超时、Abort、`ApiError`、GET 502/503/504 重试≤2、检测 POST 不重试、XHR 上传进度/取消 |
 | HTTP 测试 | `web/src/shared/api/http.test.ts` | 解包/错误保留 requestId/POST 不重试/GET 重试/非 JSON，5 条 |
 
@@ -94,7 +94,7 @@ CI: node scripts/gen_contracts.mjs --check → 有漂移 exit 1
 ### 2.3 门禁结果（本机）
 
 ```text
-node scripts/gen_contracts.mjs --check  → 6 份 schema 生成物一致（no drift）
+node scripts/gen_contracts.mjs --check  → 7 份 schema 生成物一致（no drift）
 npm test                                → 13 passed（契约 7 + ErrorBoundary 1 + http 5）
 tsc -b / eslint                         → 0 error / 0 warning
 ```
@@ -122,7 +122,7 @@ tsc -b / eslint                         → 0 error / 0 warning
 ### 2A.3 门禁结果（本机）
 
 ```text
-npm test  → 48 passed（契约 7 + http 5 + report 5 + objection 4 + capability 5 + ClaimGate 14 + ErrorBoundary 1 + 页面 3 + queries 4）
+npm test  → 51 passed（契约 8 + http 5 + report 5 + objection 4 + capability 5 + ClaimGate 14 + ErrorBoundary 1 + 页面 3 + queries 4 + feature 2）
 tsc -b    → 0 error
 eslint    → 0 error / 0 warning
 ```
@@ -214,6 +214,18 @@ eslint    → 0 error / 0 warning
 | 测试 | `src/features/detect/useDetection.test.tsx` | 2 条：自定义算法直接 501 不发请求；文本检测成功写结果并刷新历史 |
 
 门禁：50 passed、tsc/lint 0、build/budget/size PASS；E2E 首跑 LCP 因 vite dev 冷启动 4924ms 失败，单独重跑 `e2e/perf.spec.ts` 2/2 通过（实验室值，非 field）。
+
+## 2B-补3. 个人中心 Query 化 + key 契约（2026-12-05）
+
+| 项 | 文件 | 说明 |
+|---|---|---|
+| 任务列表 | `entities/task/queries.ts`（复用 `tasksQuery(50)`） | 页面 `listTasks(50)` + `useEffect` + `alive` 标志删除 |
+| 统计 | `entities/stats/queries.ts` | `statsQuery(30)` + `StatsPayloadSchema.parse`，30s staleTime |
+| 密钥 | `contracts/key.schema.json`、`entities/key/queries.ts` | 新增第 7 份契约（fixture + 契约测试）；`keysQuery()`/`useCreateKey()`，`quota_month` 等字段由生成类型约束 |
+| 页面 | `pages/p-user_center/index.tsx` | 6 份 `useState`（tasks/stats/keys 及三组 error/loading）收敛为 3 个 `useQuery`；列表筛选/分页仍是本地 UI 状态 |
+| Widget DTO 收窄 | `widgets/user-center/*` | `ProfileCard/QuotaCard/TaskHistory` 改吃 `entities/{key,stats,task}/types.gen`，`task.submitTime` 假字段退役 |
+
+门禁：`51 passed`、tsc/lint 0、build/budget/size/契约 no drift 全 PASS。未做：`p-api_manage`/`p-judicial_detect` 仍是旧缓存；`services/api.ts` 的 DTO 仍有页面在用。
 
 ## 2D. W4b 行数门禁（完成）
 
@@ -332,7 +344,7 @@ cd web
 npm run typecheck        # tsc -b
 npm run lint             # eslint src --max-warnings 0（I1 边界 + I5 反模式）
 npm run verify:contracts # 契约生成物无漂移
-npm test                 # vitest run（36 用例）
+npm test                 # vitest run（51 用例）
 npm run build            # tsc -b && vite build
 npm run budget           # --enforce：entry≤180/chunk≤60/css≤40 KB gzip
 npm run check:size       # 页面行数：17/17 ≤250，新增超限即失败
@@ -352,7 +364,7 @@ CI 等价脚本 `web/scripts/ci_gates.ps1` 已跑通；GitHub Actions 未接入�
 |---|---|---|
 | P0 | ClaimGate 接线 | **已接关于页/技术优势页的 F1 断言**（2A.4）；报告页继续走 `presentVerdict` caveat；定价页只有免责声明，无强断言可挂。仍缺 `claim_blocked` 上报（后端 `/v1/client-error` 未实现） |
 | P0 | `features/` 能力层 | **已建并落地首个 feature**：`features/detect/useDetection`（2B-补2）；其余动作层（异议提交/管理操作/咨询）仍散在页面 |
-| P0 | 其余页面 Query 化 | 仅报告/异议页用 Query；用户中心/API 管理/司法/自由检测仍 `useEffect+useState`；`services/api.ts` DTO 未退役 |
+| P0 | 其余页面 Query 化 | **个人中心/自由检测已 Query 化**（2B-补2/补3）；API 管理、司法检测、咨询/表单页仍 `useEffect+useState`；`services/api.ts` DTO 仍在部分页面使用 |
 | P1 | GitHub Actions | 需要 `workflow` scope 的 token（或 GitHub UI 手工建），YAML 见 `docs/CI.md` |
 | P1 | 真实后端 E2E | 当前 11 条 Playwright 全用 `page.route` stub；未对真实网关跑 |
 | P1 | 观测 | Web Vitals（INP/CLS）采集上报、`/v1/client-error` 后端接口 |

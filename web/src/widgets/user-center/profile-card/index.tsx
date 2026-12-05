@@ -1,5 +1,5 @@
 import { Pill } from '../../../design/ui';
-import type { ApiKeyRow } from '../../../services/api';
+import type { ApiKeyRow } from '../../../entities/key/types.gen';
 
 const cellLine = { borderColor: 'var(--dg-desk-line)' } as const;
 

@@ -1,16 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { DeskShell } from '../../components/AppShell';
 import { Btn } from '../../design/ui';
-import {
-  ApiError,
-  getApiKey,
-  getStats,
-  getToken,
-  listKeys,
-  listTasks,
-} from '../../services/api';
-import type { ApiKeyRow, StatsPayload, TaskRow } from '../../services/api';
+import { ApiError, getApiKey, getToken } from '../../services/api';
+import { tasksQuery } from '../../entities/task/queries';
+import { statsQuery } from '../../entities/stats/queries';
+import { keysQuery } from '../../entities/key/queries';
 import ProfileCard from '../../widgets/user-center/profile-card';
 import QuotaCard from '../../widgets/user-center/quota-card';
 import TaskHistory from '../../widgets/user-center/task-history';
@@ -18,17 +14,15 @@ import type { TaskSortKey } from '../../widgets/user-center/types';
 
 const pageSize = 8;
 
+const describeError = (error: unknown): string =>
+  error instanceof ApiError ? error.message + '（' + error.code + '）' : '网络错误：无法连接网关';
+
 const UserCenter: React.FC = () => {
   const navigate = useNavigate();
 
-  // 检测记录 / 统计 / 密钥：全部来自现有接口
-  const [tasks, setTasks] = useState<TaskRow[]>([]);
-  const [tasksLoading, setTasksLoading] = useState(true);
-  const [tasksError, setTasksError] = useState('');
-  const [stats, setStats] = useState<StatsPayload | null>(null);
-  const [statsError, setStatsError] = useState('');
-  const [keys, setKeys] = useState<ApiKeyRow[] | null>(null);
-  const [keysError, setKeysError] = useState('');
+  const tasksResult = useQuery(tasksQuery(50));
+  const statsResult = useQuery(statsQuery(30));
+  const keysResult = useQuery(keysQuery());
 
   // 列表 UI 状态
   const [historySearchTerm, setHistorySearchTerm] = useState('');
@@ -43,46 +37,15 @@ const UserCenter: React.FC = () => {
     return () => { document.title = originalTitle; };
   }, []);
 
-  useEffect(() => {
-    let alive = true;
-
-    const load = async () => {
-      try {
-        const res = await listTasks(50);
-        if (alive) setTasks(res.items);
-      } catch (error) {
-        if (alive) {
-          setTasksError(error instanceof ApiError ? error.message + '（' + error.code + '）' : '网络错误：无法连接网关');
-        }
-      } finally {
-        if (alive) setTasksLoading(false);
-      }
-
-      try {
-        const data = await getStats(30);
-        if (alive) setStats(data);
-      } catch (error) {
-        if (alive) {
-          setStatsError(error instanceof ApiError ? error.message + '（' + error.code + '）' : '网络错误');
-        }
-      }
-
-      try {
-        const res = await listKeys();
-        if (alive) setKeys(res.items);
-      } catch (error) {
-        if (alive) {
-          setKeysError(error instanceof ApiError ? error.message + '（' + error.code + '）' : '网络错误');
-        }
-      }
-    };
-
-    load();
-    return () => { alive = false; };
-  }, []);
-
   const hasToken = Boolean(getToken());
   const hasApiKey = Boolean(getApiKey());
+  const tasks = tasksResult.data ?? [];
+  const stats = statsResult.data ?? null;
+  const keys = keysResult.data ?? null;
+  const tasksLoading = tasksResult.isPending;
+  const tasksError = tasksResult.isError ? describeError(tasksResult.error) : '';
+  const statsError = statsResult.isError ? describeError(statsResult.error) : '';
+  const keysError = keysResult.isError ? describeError(keysResult.error) : '';
 
   const filteredTasks = useMemo(() => {
     const q = historySearchTerm.trim().toLowerCase();
@@ -97,7 +60,7 @@ const UserCenter: React.FC = () => {
     sorted.sort((a, b) => {
       if (sortKey === 'type') return a.content_type.localeCompare(b.content_type);
       if (sortKey === 'status') return a.status.localeCompare(b.status);
-      return (b.created_at ?? b.submitTime ?? '').localeCompare(a.created_at ?? a.submitTime ?? '');
+      return (b.created_at ?? '').localeCompare(a.created_at ?? '');
     });
     return sorted;
   }, [tasks, historySearchTerm, historyFilter, sortKey]);

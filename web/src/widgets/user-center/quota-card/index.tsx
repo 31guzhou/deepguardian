@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import type { ApiKeyRow, StatsPayload } from '../../../services/api';
+import type { ApiKeyRow } from '../../../entities/key/types.gen';
+import type { StatsPayload } from '../../../entities/stats/types.gen';
 
 interface QuotaCardProps {
   stats: StatsPayload | null;
@@ -19,7 +20,7 @@ export default function QuotaCard({ stats, keys, statsError, keysError }: QuotaC
     ['成功', stats ? String(stats.success) : '—', 'success'],
     ['失败', stats ? String(stats.failed) : '—', 'failed'],
     ['成功率', successRate === null ? '—' : successRate.toFixed(1) + '%', 'success / total'],
-    ['平均耗时', stats && stats.avg_latency_ms !== null ? Math.round(stats.avg_latency_ms) + ' ms' : '—', 'avg_latency_ms'],
+    ['平均耗时', stats && typeof stats.avg_latency_ms === 'number' ? Math.round(stats.avg_latency_ms) + ' ms' : '—', 'avg_latency_ms'],
     ['月配额合计', quotaTotal === null ? '—' : quotaTotal.toLocaleString(), 'Σ quota_month'],
   ];
 

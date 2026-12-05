@@ -8,6 +8,7 @@ import { ObjectionRowSchema } from '../entities/objection/schema.gen';
 import { TraceResultSchema } from '../entities/provenance/schema.gen';
 import { CapabilitiesPayloadSchema } from '../entities/capability/schema.gen';
 import { StatsPayloadSchema } from '../entities/stats/schema.gen';
+import { ApiKeyRowSchema } from '../entities/key/schema.gen';
 
 const FIXTURES = join(process.cwd(), 'src', 'contracts', '__fixtures__');
 const CASES = [
@@ -17,6 +18,7 @@ const CASES = [
   ['provenance', TraceResultSchema],
   ['capability', CapabilitiesPayloadSchema],
   ['stats', StatsPayloadSchema],
+  ['key', ApiKeyRowSchema],
 ] as const;
 
 describe('契约 fixture（schema.parse 必须过）', () => {

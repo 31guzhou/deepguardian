@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Btn, Pill } from '../../../design/ui';
-import type { TaskRow } from '../../../services/api';
+import type { TaskRow } from '../../../entities/task/types.gen';
 import type { TaskSortKey } from '../types';
 
 type Tone = 'forged' | 'suspect' | 'clear' | 'muted';
@@ -147,7 +147,7 @@ export default function TaskHistory({
                 style={cellLine}
               >
                 <span className="dg-num" style={{ color: 'var(--dg-desk-text-2)' }}>
-                  {formatTime(task.created_at ?? task.submitTime)}
+                  {formatTime(task.created_at)}
                 </span>
                 <span style={{ color: 'var(--dg-desk-text)' }}>{TYPE_LABEL[task.content_type] ?? task.content_type}</span>
                 <span className="dg-num min-w-0 truncate" title={task.task_id} style={{ color: 'var(--dg-desk-text)' }}>
