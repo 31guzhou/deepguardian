@@ -86,6 +86,29 @@ test.describe('CLS（本机 headless Chromium，实验室值，非 field）', ()
   });
 });
 
+test.describe('Web Vitals 采集', () => {
+  test('LCP/CLS/INP 底座写入 window.__dgVitals', async ({ page }) => {
+    await stubCommon(page);
+    await page.goto('/home');
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(300);
+    const vitals = await page.evaluate(() => (window as unknown as { __dgVitals?: { lcp: number; cls: number } }).__dgVitals);
+    expect(vitals).toBeTruthy();
+    expect(vitals!.lcp).toBeGreaterThan(0);
+    expect(vitals!.cls).toBeGreaterThanOrEqual(0);
+  });
+
+  test('登录页一次点击的 INP 代理值 < 200ms（实验室，非 p98）', async ({ page }) => {
+    await page.goto('/login');
+    await expect(page.getByPlaceholder('用户名、邮箱或手机号')).toBeVisible();
+    await page.getByRole('button', { name: '显示' }).click();
+    await page.waitForTimeout(200);
+    const inp = await page.evaluate(() => (window as unknown as { __dgVitals?: { inp: number } }).__dgVitals?.inp ?? 0);
+    expect(inp, `INP proxy=${inp.toFixed(0)}ms`).toBeGreaterThan(0);
+    expect(inp).toBeLessThan(200);
+  });
+});
+
 test.describe('颜色对比度（axe color-contrast 开启）', () => {
   test('4 主页面 critical=0；serious 数量记录在断言消息', async ({ page }) => {
     await stubCommon(page);

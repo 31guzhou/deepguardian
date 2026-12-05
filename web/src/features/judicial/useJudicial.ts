@@ -12,9 +12,9 @@ import {
   getReport,
 } from '../../services/api';
 import { taskListWithDetailsQuery } from '../../entities/task/queries';
-import { AUDIO_EXT, IMAGE_EXT, MAX_FILES, TEXT_EXT, VIDEO_EXT } from './constants';
-import { contentTypeLabel, mapStatus } from './helpers';
-import type { FileUpload, Task } from './types';
+import { AUDIO_EXT, IMAGE_EXT, MAX_FILES, TEXT_EXT, VIDEO_EXT } from '../../shared/lib/judicial';
+import { contentTypeLabel, mapStatus } from '../../shared/lib/judicial';
+import type { FileUpload, Task } from '../../shared/types/judicial';
 
 export interface UseJudicialResult {
   selectedFiles: FileUpload[];

@@ -2,7 +2,7 @@ import { useState, useEffect, type FormEvent } from 'react';
 import { Btn } from '../../design/ui';
 import { FIELD, OPTION } from '../../shared/ui/field';
 import { CONTACT_OPTIONS } from '../../entities/objection/view';
-import type { SubmitObjectionInput } from '../../entities/objection/queries';
+import type { SubmitObjectionInput } from '../../entities/objection/types';
 
 interface Props {
   reportIdParam: string;

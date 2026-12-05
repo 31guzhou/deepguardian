@@ -1,7 +1,7 @@
 import React from 'react';
 import { DeskShell } from '../../components/AppShell';
 import { Btn } from '../../design/ui';
-import { useJudicial } from '../../widgets/judicial-detect/use-judicial';
+import { useJudicial } from '../../features/judicial/useJudicial';
 import { SubmitPanel } from '../../widgets/judicial-detect/submit-panel';
 import { TaskList } from '../../widgets/judicial-detect/task-list';
 import { ReviewModal } from '../../widgets/judicial-detect/review-modal';

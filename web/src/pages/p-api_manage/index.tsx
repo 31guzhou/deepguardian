@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { DeskShell } from '../../components/AppShell';
 import { Btn } from '../../design/ui';
-import { ApiError, request } from '../../services/api';
-import { keysQuery, useCreateKey } from '../../entities/key/queries';
+import { ApiError } from '../../services/api';
+import { keysQuery } from '../../entities/key/queries';
+import { useApiKeyAction, useCreateApiKey } from '../../features/api-manage/useApiKeys';
 import { statsQuery } from '../../entities/stats/queries';
 import { logsQuery } from '../../entities/audit/queries';
 import type { ApiKeyRow } from '../../entities/key/types.gen';
@@ -26,8 +27,8 @@ const describeError = (error: unknown): string =>
 
 export default function ApiManagePage() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const createKeyMutation = useCreateKey();
+  const createKeyMutation = useCreateApiKey();
+  const keyActionMutation = useApiKeyAction();
 
   // 密钥 / 统计 / 日志：全部走 Query（与个人中心共用缓存）
   const keysResult = useQuery(keysQuery());
@@ -112,12 +113,7 @@ export default function ApiManagePage() {
     }
     setKeyBusy(keyId);
     try {
-      if (action === 'delete') {
-        await request('/v1/keys/' + encodeURIComponent(keyId), { method: 'DELETE' });
-      } else {
-        await request('/v1/keys/' + encodeURIComponent(keyId), { method: 'POST', json: { status: action } });
-      }
-      await queryClient.invalidateQueries({ queryKey: ['keys'] });
+      await keyActionMutation.mutateAsync({ action, keyId });
     } catch (error) {
       alert(actionText + '失败：' + describeError(error));
     } finally {
