@@ -1,6 +1,6 @@
 # DeepGuardian — 交接（前端架构 v2 改造后）
 
-> 更新：2026-12-05 15:22（Asia/Shanghai）。代码状态：本地与远端 `main = 043dbab`，工作树干净。
+> 更新：2026-12-05 15:35（Asia/Shanghai）。代码状态：本地 `main = 766eb0a`（待推送）；已推远端 `043dbab`。
 > 本轮做的是**架构/质量**（契约、状态、口径、预算、测试），不是视觉改版；视觉基线仍是 2026-11-30 的《鉴真档案》设计系统。
 
 ## 1. 一分钟上手
@@ -39,8 +39,9 @@ pwsh -File D:\DG\web\scripts\ci_gates.ps1   # 8 步全门禁（含 Playwright）
 | `f4810cb` | 司法检测 Query 化：列表+活动行详情、5s 轮询交给 `refetchInterval`；2 条任务查询测试 |
 | `ffe0c28` | API 管理 Query 化：keys/stats/logs 三查询；新增第 8 份 `audit` 契约；密钥创建/启停走缓存失效 |
 | `a872b4e` | CLS 门禁：4 页 <0.1；报告页加载态预留高度修 0.425 布局偏移；E2E 12 条 |
+| `766eb0a` | features 扩到司法/异议/API 管理写动作（judicial 从 widgets 搬出）；视觉回归 2 页 PNG 基线；Web Vitals 采集 + INP 实验室代理；E2E 16 条 |
 
-最终数字：入口 **98.6 KB gzip**、最大 chunk 42.2 KB、CSS **7.6 KB gzip**、页面 **17/17 ≤250**、vitest **54**、Playwright **12**（5 流 + 4 页 axe + LCP + CLS + 对比度）、axe **critical 0 / serious 0**、LCP **<2s**、CLS **<0.1**（均实验室）、契约 **8 份 no drift**、`verify_no_fake` 全 0。
+最终数字：入口 **98.6 KB gzip**、最大 chunk 42.2 KB、CSS **7.6 KB gzip**、页面 **17/17 ≤250**、vitest **54**、Playwright **16**（5 流 + 4 页 axe + LCP/CLS/INP/对比度 + 2 页视觉快照）、axe **critical 0 / serious 0**、LCP **<2s**、CLS **<0.1**、INP 代理 **<200ms**（均实验室）、契约 **8 份 no drift**、`verify_no_fake` 全 0。
 
 ## 3. 现在的架构（实际，不是设计稿）
 
@@ -49,7 +50,7 @@ src/
   app/         providers/QueryProvider（TanStack Query，唯一服务端缓存）
   pages/       17 页，全部 ≤250 行，只做数据+布局+交互组合
   widgets/     页面级展示组件（objection-*/report-*/home/…/free-detect/judicial-detect/…）
-  features/    detect/useDetection（免费检测的用户动作层）
+  features/    detect/useDetection、judicial/useJudicial、objection/useObjectionMutations、api-manage/useApiKeys
   entities/    report/task/objection/provenance/capability/stats/key/audit
                （types.gen.ts + schema.gen.ts 由契约生成；model.ts 规则；queries.ts 查询）
   claims/      registry.ts + ClaimGate.tsx + useClaimContext.ts（口径门控）
@@ -61,20 +62,20 @@ src/
 
 **P0 架构半成品**
 1. **ClaimGate 只接了部分**：关于页/技术优势页的 F1 数字已入门禁；报告页继续走 `presentVerdict` caveat；定价页只有免责声明，没有强断言可挂。`claim_blocked` 仍未上报——后端 `/v1/client-error` 不存在。
-2. **`features/` 只有首个 feature**：免费检测动作已搬；异议提交、API 管理动作、咨询提交等仍在页面/widget。司法检测的 `use-judicial.ts` 仍是 409 行 widget 级 hook（依赖 widgets 的 constants/helpers/types，搬迁前要先把这些提到 shared）。
+2. **`features/` 已覆盖四个动作域**（检测/司法/异议/API 管理）；咨询与登录/注册/忘记密码仍是页面内提交逻辑，尚未搬。共享的司法常量/helpers/types 已提到 `shared/lib|types/judicial.ts`。
 3. **四个数据页已 Query 化**（个人中心/自由检测/司法检测/API 管理）；咨询页与登录/注册/忘记密码仍是 `useEffect + useState` 的提交动作（不是服务端缓存）。`services/api.ts` 仍留检测函数与旧 DTO。
 4. **后端无 OpenAPI**：8 份 schema 与 fixture 仍是人工审定，只能保证“schema ↔ 生成物”一致，不能保证与后端一致。
 
 **P1 外部阻塞/未验证**
 5. **GitHub Actions 未入库**：OAuth token 缺 `workflow` scope；替代是 `docs/CI.md` + `web/scripts/ci_gates.ps1`。**不能宣称 CI 已强制。**
 6. **E2E 全用 route stub**：12 条 Playwright 未对真实网关跑；真实后端联调一次都没做。
-7. **INP 未测、Web Vitals 未上报**；CLS 已用实验室 LayoutShiftObserver 测（4 页 <0.1）；后端 `/v1/client-error` 不存在。
+7. **INP 只测了实验室单次点击代理值（<200ms，非 p98）**；Web Vitals 采集器已接（LCP/CLS/INP 写入 `window.__dgVitals`），但 `VITE_VITALS_ENDPOINT` 未配置、后端 `/v1/client-error` 不存在，**没有真实上报**。
 8. **口径覆盖**：5 个 claim 已有“未满足不可见 / 满足可见”用例，`real-dataset` 交叉用例已补；`metrics.cross_modal_applied` 仍依赖后端未确认字段（恒 false，宁少断言）。
 
 **P2 打磨**
 9. token 全量语义化未完成：存量页面（尤其登录/注册/API 文档）仍有 `#14181d`、`#3b82f6` 等硬编码；Legacy Tailwind 调色板未并入 design tokens。
-10. 字体未子集化：图标已去整包，但 `dgsans.woff2`/`dgserif.woff2` 仍约 0.7 MB；本机无 fontTools，需先装工具再子集化。
-11. 视觉回归无像素基线；拆页等价性靠逐字搬运 + 旧构建产物比对，未截图。
+10. 字体未子集化：已装 fontTools 并实测，按全站字符子集只从 710 KB 降到 697 KB（字体本身只含 ~1065 个常用字），收益不足且会丢动态中文覆盖，**本轮不应用**。
+11. 视觉回归已有 **2 页**（报告/异议）像素基线，但基线是 `win32` 平台专用；Linux CI 需重新生成，其他页面未覆盖。
 12. `dist` 退库后，全新 clone 必须先 `npm ci && npm run build` 才能出页面。
 
 ## 5. 硬约束（别踩）

@@ -403,13 +403,26 @@ CI 等价脚本 `web/scripts/ci_gates.ps1` 已跑通；GitHub Actions 未接入�
 | 优先级 | 项 | 说明 |
 |---|---|---|
 | P0 | ClaimGate 接线 | **已接关于页/技术优势页的 F1 断言**（2A.4）；报告页继续走 `presentVerdict` caveat；定价页只有免责声明，无强断言可挂。仍缺 `claim_blocked` 上报（后端 `/v1/client-error` 未实现） |
-| P0 | `features/` 能力层 | **已建并落地首个 feature**：`features/detect/useDetection`（2B-补2）；其余动作层（异议提交/管理操作/咨询）仍散在页面 |
+| P0 | `features/` 能力层 | **四个动作域已落地**：detect / judicial / objection / api-manage；咨询与登录/注册提交仍在页面 |
 | P0 | 其余页面 Query 化 | **四个数据页已 Query 化**（个人中心/自由检测/司法检测/API 管理，2B-补2~补5）；咨询与表单页仍是提交动作（不是服务端缓存）；`services/api.ts` DTO 仍在检测函数与少数页面使用 |
 | P1 | GitHub Actions | 需要 `workflow` scope 的 token（或 GitHub UI 手工建），YAML 见 `docs/CI.md` |
 | P1 | 真实后端 E2E | 当前 11 条 Playwright 全用 `page.route` stub；未对真实网关跑 |
-| P1 | 观测 | CLS 已测（2F-补）；INP 与 Web Vitals 上报未做，后端 `/v1/client-error` 不存在 |
-| P2 | W6 余项 | token 全量语义化（存量硬编码色值）、字体子集化（~0.7 MB，图标已去整包）、组件文档搬进应用内页面 |
-| P2 | 视觉回归 | Playwright 截图快照（需基线，当前未做） |
+| P1 | 观测 | CLS、INP 实验室代理、Web Vitals 采集器已做（2F-补2）；`VITE_VITALS_ENDPOINT` 未配、后端 `/v1/client-error` 不存在，无真实上报 |
+| P2 | W6 余项 | token 全量语义化（存量硬编码色值）、字体子集化（实测仅省 2%，未应用）、组件文档搬进应用内页面 |
+| P2 | 视觉回归 | 报告/异议 2 页有像素基线（win32）；Linux CI 需重建，其他页未覆盖 |
 | P2 | 契约真源 | 后端导出 OpenAPI 后切换自动生成，删除人工 schema 副本 |
 
+## 6. 2026-12-05 15:35 追加（features 扩展 / Vitals / 视觉回归）
+
+| 项 | 文件 | 说明 |
+|---|---|---|
+| features/judicial | `features/judicial/useJudicial.ts`、`shared/lib/judicial.ts`、`shared/types/judicial.ts` | 司法动作从 widget 搬到能力层；widget 的 constants/helpers/types 改为 shared 门面，避免 features→widgets 反向依赖 |
+| features/objection | `features/objection/useObjectionMutations.ts`、`entities/objection/types.ts` | 提交/处置 mutation 从实体层移到能力层；实体层只留查询；输入类型放 entities（widget 可安全 import） |
+| features/api-manage | `features/api-manage/useApiKeys.ts` | 密钥创建/启停/删除 mutation 与 `['keys']` 失效移出页面 |
+| Web Vitals | `shared/lib/vitals.ts`、`main.tsx` | LCP/CLS/INP 观察器写入 `window.__dgVitals`；`VITE_VITALS_ENDPOINT` 配置时才 `sendBeacon`（默认无端点） |
+| INP 代理 | `e2e/perf.spec.ts` | 登录页一次点击的 EventTiming duration < 200ms；EventTiming 默认 `durationThreshold=104ms`，观察器需显式设 16ms，否则测不到快速交互 |
+| 视觉回归 | `e2e/visual.spec.ts` + `e2e/visual.spec.ts-snapshots/*.png` | 报告/异议 2 页，固定 fixture、动画关闭、2% 像素容差；基线文件名带 win32，Linux 需自行生成 |
+| 字体子集化 | 未应用 | 已装 fontTools + brotli 实测：全站字符集子集后 710→697 KB（-2%），字体本身只有 ~1065 常用字；不抵消动态中文缺字风险，放弃 |
+
+门禁：tsc/lint 0、vitest 54、Playwright **16 passed**、build/budget/size/契约 no drift/verify_no_fake 全 PASS。
 

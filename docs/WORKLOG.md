@@ -131,3 +131,31 @@ verify_no_fake                全 0
 - `features/` 只有 detect 一个；司法 `use-judicial` 仍在 widgets。
 - 咨询/表单页未 Query 化（提交动作，不是缓存）；`services/api.ts` 检测 DTO 仍在。
 - Github Actions、真实后端 E2E、INP/Web Vitals、token 全量语义化、字体子集化、视觉回归仍未做。
+
+## 8. 2026-12-05 15:35 续做（features 扩展 / Vitals / 视觉回归）
+
+### 8.1 提交
+
+| 提交 | 内容 |
+|---|---|
+| `766eb0a` | features 扩到 judicial/objection/api-manage（写动作与缓存失效）；司法常量/类型提 shared；视觉回归 2 页；Web Vitals 采集 + INP 实验室代理；E2E 16 |
+
+### 8.2 验证
+
+```text
+tsc/lint                0
+vitest                  54 passed
+Playwright              16 passed（5 流 + 4 axe + LCP + CLS + Vitals + INP 代理 + 对比度 + 2 视觉快照）
+build/budget/size       PASS（entry 98.6 KB gzip、css 7.6 KB、17/17 ≤250）
+契约                    8 份 no drift
+verify_no_fake          全 0
+```
+
+### 8.3 新踩坑
+
+1. **features→widgets 反向依赖**：司法 hook 依赖 widgets 下的 constants/helpers/types。先把它提到 `shared/lib|types/judicial.ts`，widgets 改成门面 re-export，再把 hook 搬进 features，才不违反分层。
+2. **异议输入类型**：widget 不能 import features，于是把 `SubmitObjectionInput`/`HandleObjectionInput` 放 `entities/objection/types.ts`；features 与 widget 都向下依赖实体层。
+3. **EventTiming 默认阈值 104ms**：INP 观察器不加 `durationThreshold: 16` 时，快速点击根本不进 entry，测出来恒 0。TS 的 `PerformanceObserverInit` 没有该字段，需交叉类型断言。
+4. **fontTools 子集化收益低**：字体本身只含 ~1065 常用字，全站字符集（含 3500 常用兜底）约 1172 个，子集后仅 -2%。放弃，避免动态中文缺字。
+5. **视觉快照平台绑定**：`toHaveScreenshot` 默认文件名带 `win32`，Linux CI 会找不到基线；本轮只在本机生成 2 页基线并提交，CI 跨平台需各自生成。
+6. **`ReplaceFileW EIO (Win32 1175)` 依旧偶发**，重试即过。
