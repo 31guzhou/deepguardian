@@ -76,7 +76,7 @@ export default function ReportDetailPage() {
   const boxes: Box[] = report?.evidence?.boxes || [];
   const metrics = report?.metrics;
   const rationale = report?.rationale || [];
-  const isTampered = (payload as unknown as { is_tampered?: boolean })?.is_tampered ?? (report as unknown as { is_tampered?: boolean })?.is_tampered;
+  const isTampered = payload?.is_tampered ?? report?.is_tampered;
   // 结论呈现单一出口（v2 §4.3）：页面不再自己决定颜色/文案。
   const presentation = payload
     ? presentVerdict({

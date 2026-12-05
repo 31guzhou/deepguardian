@@ -37,7 +37,7 @@ export default function ReportBanner({ payload, report, metrics, presentation, v
           <div className="mt-6 flex flex-wrap gap-6">
             {[
               ['置信度', (typeof payload.confidence === 'number' ? payload.confidence : 0).toFixed(2)],
-              ['篡改区域占比', num(payload.tampered_ratio ?? (report as unknown as { tampered_ratio?: number })?.tampered_ratio, 3)],
+              ['篡改区域占比', num(payload.tampered_ratio ?? report?.tampered_ratio, 3)],
               ['通道分支', metrics?.branch || '—'],
               ['阶段', metrics?.stage || '—'],
             ].map(([k, v]) => (

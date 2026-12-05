@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "report.schema.json",
   "title": "ReportPayload",
-  "description": "GET /v1/report/{id}?format=json 的 data 段（2026-12-05 按真实网关联调修正：created_at/is_tampered/tampered_ratio 在 report 内）",
+  "description": "GET /v1/report/{id}?format=json 的 data 段。report 段 = 落库的检测结果（docs/API.md §4.12 形状）。2026-12-05 联调修正：created_at/is_tampered/tampered_ratio 在 report 内；2026-12-05 补全报告页渲染所需的 evidence/rationale/metrics/craf。注：definitions 被引用处生成的 Zod 为 z.any()（生成器限制），运行时强校验仍覆盖本文件顶层的 report 对象与基础字段。",
   "type": "object",
   "required": [
     "report_id",
@@ -13,6 +13,371 @@
     "chain_json"
   ],
   "additionalProperties": true,
+  "definitions": {
+    "Box": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h",
+        "score"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        },
+        "h": {
+          "type": "number"
+        },
+        "score": {
+          "type": "number"
+        },
+        "area": {
+          "type": "number"
+        }
+      }
+    },
+    "EvidenceImage": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "url",
+        "w",
+        "h"
+      ],
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "w": {
+          "type": "number"
+        },
+        "h": {
+          "type": "number"
+        },
+        "bytes": {
+          "type": "number"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      }
+    },
+    "Timings": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "pre_ms": {
+          "type": "number"
+        },
+        "deep_ms": {
+          "type": "number"
+        },
+        "trad_ms": {
+          "type": "number"
+        },
+        "arb_ms": {
+          "type": "number"
+        },
+        "evi_ms": {
+          "type": "number"
+        },
+        "total_ms": {
+          "type": "number"
+        }
+      }
+    },
+    "RationaleItem": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "code",
+        "text"
+      ],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "inputs": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "Metrics": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "calibrated": {
+          "type": "boolean"
+        },
+        "device": {
+          "type": "string"
+        },
+        "backend": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "cross_modal_applied": {
+          "type": "boolean"
+        },
+        "s1": {
+          "type": "number"
+        },
+        "s2": {
+          "type": "number"
+        },
+        "divergence": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        },
+        "stage": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "need_review": {
+          "type": "boolean"
+        },
+        "pair_count": {
+          "type": "number"
+        },
+        "cluster_count": {
+          "type": "number"
+        },
+        "cluster_area_ratio": {
+          "type": "number"
+        },
+        "pixel_cov_deep": {
+          "type": "number"
+        },
+        "peak": {
+          "type": "number"
+        },
+        "decision": {
+          "type": "string"
+        },
+        "craf_mode": {
+          "type": "string"
+        },
+        "craf_sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ChainStep": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "step"
+      ],
+      "properties": {
+        "step": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "report_sha256": {
+          "type": "string"
+        },
+        "model_ver": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "device": {
+          "type": "string"
+        },
+        "backend": {
+          "type": "string"
+        },
+        "s1": {
+          "type": "number"
+        },
+        "s2": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        },
+        "stage": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        }
+      }
+    },
+    "EvidenceGraphNode": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "id",
+        "kind",
+        "label",
+        "source"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "quality | routing | kernel | evidence | verdict"
+        },
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "source": {
+          "type": "string"
+        }
+      }
+    },
+    "EvidenceGraphEdge": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "from",
+        "to",
+        "why"
+      ],
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      }
+    },
+    "EvidenceGraph": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "nodes"
+      ],
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/EvidenceGraphNode"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/EvidenceGraphEdge"
+          }
+        }
+      }
+    },
+    "CrafPayload": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "description": "unified | legacy"
+        },
+        "plan": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "kernels": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "dense": {
+              "type": "boolean"
+            },
+            "upscale": {
+              "type": "boolean"
+            },
+            "blocks": {
+              "type": "number"
+            },
+            "weights_hint": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        },
+        "quality": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "source_scores": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "kernels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "evidence_graph": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/EvidenceGraph"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  },
   "properties": {
     "report_id": {
       "type": "string"
@@ -46,28 +411,7 @@
     "chain_json": {
       "type": "array",
       "items": {
-        "type": "object",
-        "additionalProperties": true,
-        "properties": {
-          "step": {
-            "type": "string"
-          },
-          "at": {
-            "type": "string"
-          },
-          "sha256": {
-            "type": "string"
-          },
-          "report_sha256": {
-            "type": "string"
-          },
-          "stage": {
-            "type": "string"
-          },
-          "branch": {
-            "type": "string"
-          }
-        }
+        "$ref": "#/definitions/ChainStep"
       }
     },
     "report": {
@@ -86,6 +430,14 @@
         "status": {
           "type": "string"
         },
+        "result": {
+          "enum": [
+            "real",
+            "fake",
+            "suspicious",
+            "undetermined"
+          ]
+        },
         "verdict": {
           "enum": [
             "real",
@@ -103,11 +455,83 @@
         "tampered_ratio": {
           "type": "number"
         },
+        "max_score": {
+          "type": "number"
+        },
         "filename": {
           "type": "string"
         },
         "file_bytes": {
           "type": "number"
+        },
+        "file_sha256": {
+          "type": "string"
+        },
+        "image": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "w": {
+              "type": "number"
+            },
+            "h": {
+              "type": "number"
+            }
+          }
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "degraded": {
+          "type": "boolean"
+        },
+        "degraded_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "metrics": {
+          "$ref": "#/definitions/Metrics"
+        },
+        "rationale": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RationaleItem"
+          }
+        },
+        "evidence": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "images": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/definitions/EvidenceImage"
+              }
+            },
+            "boxes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Box"
+              }
+            },
+            "timings": {
+              "$ref": "#/definitions/Timings"
+            }
+          }
+        },
+        "craf": {
+          "$ref": "#/definitions/CrafPayload"
+        },
+        "chain_json": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ChainStep"
+          }
         },
         "provenance": {
           "type": "object",
@@ -118,6 +542,9 @@
                 "string",
                 "number"
               ]
+            },
+            "note": {
+              "type": "string"
             },
             "file": {
               "type": "object",
@@ -139,7 +566,10 @@
               "additionalProperties": true,
               "properties": {
                 "phash64": {
-                  "type": "string"
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "algo": {
                   "type": "string"
@@ -158,6 +588,21 @@
                 },
                 "exif_present": {
                   "type": "boolean"
+                },
+                "camera_make": {
+                  "type": "string"
+                },
+                "camera_model": {
+                  "type": "string"
+                },
+                "software": {
+                  "type": "string"
+                },
+                "ai_generator_hints": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               }
             }

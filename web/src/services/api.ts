@@ -20,61 +20,39 @@ declare global {
 
 /* ---------------------------------------------------------------- 类型 */
 
+/* 报告/证据相关 DTO 的唯一真源：contracts/report.schema.json → entities/report/types.gen.ts（v2 I3）。
+   本文件只保留「尚未建契约」的检测响应 DTO；这些类型改为再导出，避免两套定义各自漂移。 */
+import type {
+  Box,
+  ChainStep,
+  CrafPayload,
+  EvidenceGraph,
+  EvidenceGraphEdge,
+  EvidenceGraphNode,
+  EvidenceImage,
+  Metrics,
+  RationaleItem,
+  ReportPayload,
+  Timings,
+} from '../entities/report/types.gen';
+
+export type {
+  Box,
+  ChainStep,
+  CrafPayload,
+  EvidenceGraph,
+  EvidenceGraphEdge,
+  EvidenceGraphNode,
+  EvidenceImage,
+  Metrics,
+  RationaleItem,
+  ReportPayload,
+  Timings,
+};
+
 export type Verdict = 'real' | 'fake' | 'suspicious' | 'undetermined';
 
-export interface EvidenceImage {
-  url: string;
-  w: number;
-  h: number;
-  bytes?: number;
-  sha256?: string;
-}
 
-/** 归一化到 0-1 的边界框（后端 evidence.boxes 原样）。 */
-export interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  score: number;
-  area?: number;
-}
-
-export interface RationaleItem {
-  code: string;
-  text: string;
-  inputs?: Record<string, unknown>;
-}
-
-export interface Timings {
-  pre_ms: number;
-  deep_ms: number;
-  trad_ms: number;
-  arb_ms: number;
-  evi_ms: number;
-  total_ms: number;
-}
-
-export interface Metrics {
-  calibrated: boolean;
-  device?: string;
-  backend?: string;
-  s1: number;
-  s2: number;
-  divergence: number;
-  w: number;
-  stage: string;
-  branch?: string;
-  need_review?: boolean;
-  pair_count?: number;
-  cluster_count?: number;
-  cluster_area_ratio?: number;
-  pixel_cov_deep?: number;
-  peak?: number;
-  decision?: string;
-  notes?: string[];
-  [key: string]: unknown;
-}
 
 export interface TraditionalData {
   status: string;
@@ -86,37 +64,7 @@ export interface TraditionalData {
 }
 
 /** POST /v1/detect/image 的 data 段（契约 4.12 / 6）。 */
-/** CRAF 证据图谱节点（后端 craf.evidence_graph.nodes[i] 原样）。 */
-export interface EvidenceGraphNode {
-  id: string;
-  kind: 'quality' | 'routing' | 'kernel' | 'evidence' | 'verdict' | string;
-  label: string;
-  value: Record<string, unknown>;
-  source: string;
-}
 
-/** CRAF 证据图谱边（why 为后端给出的中文理由）。 */
-export interface EvidenceGraphEdge {
-  from: string;
-  to: string;
-  why: string;
-}
-
-export interface EvidenceGraph {
-  nodes: EvidenceGraphNode[];
-  edges?: EvidenceGraphEdge[];
-}
-
-/** CRAF 载荷（report.craf；legacy 路径下为 null）。 */
-export interface CrafPayload {
-  plan?: { kernels?: string[]; dense?: boolean; upscale?: boolean };
-  quality?: Record<string, unknown> | null;
-  sources?: string[];
-  source_scores?: Record<string, number>;
-  kernels?: Array<Record<string, unknown>>;
-  evidence_graph?: EvidenceGraph | null;
-  [key: string]: unknown;
-}
 
 export interface DetectionData {
   task_id: string;
@@ -182,34 +130,7 @@ export interface TaskRow {
   evidence?: DetectionData['evidence'] | null;
 }
 
-export interface ChainStep {
-  step: string;
-  at?: string;
-  sha256?: string;
-  report_sha256?: string;
-  model_ver?: Record<string, unknown>;
-  device?: string;
-  backend?: string;
-  s1?: number;
-  s2?: number;
-  w?: number;
-  stage?: string;
-  branch?: string;
-}
 
-/** GET /v1/report/{id} 的 data 段。 */
-export interface ReportPayload {
-  report_id: string;
-  task_id: string;
-  verdict: Verdict;
-  confidence: number;
-  is_tampered: boolean;
-  tampered_ratio: number;
-  report_sha256: string;
-  chain_json: ChainStep[];
-  report: DetectionData & { scene_config?: Record<string, unknown> };
-  created_at: string;
-}
 
 export type ReportFormat = 'json' | 'html' | 'pdf';
 

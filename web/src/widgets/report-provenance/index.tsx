@@ -5,15 +5,8 @@ interface Props {
 }
 
 export default function ReportProvenance({ report }: Props) {
-  const prov = (report as unknown as {
-    provenance?: {
-      file?: { sha256?: string; bytes?: number };
-      metadata?: Record<string, unknown>;
-      fingerprint?: { phash64?: string | null };
-      note?: string;
-    };
-  })?.provenance;
-  const provMeta = (prov?.metadata || {}) as Record<string, unknown>;
+  const prov = report?.provenance;
+  const provMeta = prov?.metadata ?? {};
   const aiHints = Array.isArray(provMeta.ai_generator_hints) ? (provMeta.ai_generator_hints as string[]) : [];
 
   return (

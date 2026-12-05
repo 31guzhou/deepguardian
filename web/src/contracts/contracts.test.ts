@@ -14,6 +14,7 @@ import { AuditRowSchema } from '../entities/audit/schema.gen';
 const FIXTURES = join(process.cwd(), 'src', 'contracts', '__fixtures__');
 const CASES = [
   ['report', ReportPayloadSchema],
+  ['report.full', ReportPayloadSchema],
   ['task', TaskRowSchema],
   ['objection', ObjectionRowSchema],
   ['provenance', TraceResultSchema],
