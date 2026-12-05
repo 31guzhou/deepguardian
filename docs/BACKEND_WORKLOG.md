@@ -204,3 +204,8 @@
 - **动作**：`git -C D:\DG merge --ff-only feat/lead-fix-p0` → main `0728330` → `4cd860b`（快进，无新冲突）。
 - **结果**：`D:\DG` 工作树干净；`web` 重建 dist（含 `p-verify` chunk）；`check_docs` PASS（580/25/47/40 路由/14 段）。
 - **边界**：`origin/main` 落后 36 个提交，未推送（远端推送此前被拒）；反向工作：main 前进后按 AGENTS §4 先合回 feat。
+
+## 2026-12-05 18:19 · 推送主线
+
+- **动作**：`git -C D:\DG push origin main` → `0728330..34bccd2` 成功（此前"推送被拒"已恢复）。
+- **结果**：`main` 与 `origin/main` 同步于 `34bccd2`；两工作树同提交。
