@@ -122,7 +122,7 @@ tsc -b / eslint                         → 0 error / 0 warning
 ### 2A.3 门禁结果（本机）
 
 ```text
-npm test  → 51 passed（契约 8 + http 5 + report 5 + objection 4 + capability 5 + ClaimGate 14 + ErrorBoundary 1 + 页面 3 + queries 4 + feature 2）
+npm test  → 53 passed（契约 8 + http 5 + report 5 + objection 4 + capability 5 + ClaimGate 14 + ErrorBoundary 1 + 页面 3 + queries 6 + feature 2）
 tsc -b    → 0 error
 eslint    → 0 error / 0 warning
 ```
@@ -226,6 +226,17 @@ eslint    → 0 error / 0 warning
 | Widget DTO 收窄 | `widgets/user-center/*` | `ProfileCard/QuotaCard/TaskHistory` 改吃 `entities/{key,stats,task}/types.gen`，`task.submitTime` 假字段退役 |
 
 门禁：`51 passed`、tsc/lint 0、build/budget/size/契约 no drift 全 PASS。未做：`p-api_manage`/`p-judicial_detect` 仍是旧缓存；`services/api.ts` 的 DTO 仍有页面在用。
+
+## 2B-补4. 司法检测 Query 化（2026-12-05）
+
+| 项 | 文件 | 说明 |
+|---|---|---|
+| 列表+活动行详情 | `entities/task/queries.ts` `taskListWithDetailsQuery(50)` | `GET /v1/tasks` 后只对 pending/running 行调 `GET /v1/task/{id}`；单条失败保留原行。原来这段逻辑在页面 hook 里 |
+| 轮询 | `widgets/judicial-detect/use-judicial.ts` | 手写 `refreshTasks` + 递归 `setTimeout(5000)` 删除；改 Query `refetchInterval: 5000`（Tab 隐藏时自动暂停，比旧实现少打请求） |
+| 本地移除 | 同上 | 仍不伪造 DELETE；改为 `removedIds` 本页隐藏，轮询结果不再覆盖操作 |
+| 测试 | `entities/task/queries.test.ts` | 2 条：活动行补状态；单条 500 保留原行 |
+
+门禁：`53 passed`、tsc/lint 0、build/budget/size PASS。偏差：`use-judicial` 仍是 409 行的 widget 级 hook，尚未搬进 `features/`（它 import 了 widgets 的 constants/helpers/types；要先把这些提到 shared 才能干净搬迁）。
 
 ## 2D. W4b 行数门禁（完成）
 
@@ -356,7 +367,7 @@ cd web
 npm run typecheck        # tsc -b
 npm run lint             # eslint src --max-warnings 0（I1 边界 + I5 反模式）
 npm run verify:contracts # 契约生成物无漂移
-npm test                 # vitest run（51 用例）
+npm test                 # vitest run（53 用例）
 npm run build            # tsc -b && vite build
 npm run budget           # --enforce：entry≤180/chunk≤60/css≤40 KB gzip
 npm run check:size       # 页面行数：17/17 ≤250，新增超限即失败
@@ -376,10 +387,11 @@ CI 等价脚本 `web/scripts/ci_gates.ps1` 已跑通；GitHub Actions 未接入�
 |---|---|---|
 | P0 | ClaimGate 接线 | **已接关于页/技术优势页的 F1 断言**（2A.4）；报告页继续走 `presentVerdict` caveat；定价页只有免责声明，无强断言可挂。仍缺 `claim_blocked` 上报（后端 `/v1/client-error` 未实现） |
 | P0 | `features/` 能力层 | **已建并落地首个 feature**：`features/detect/useDetection`（2B-补2）；其余动作层（异议提交/管理操作/咨询）仍散在页面 |
-| P0 | 其余页面 Query 化 | **个人中心/自由检测已 Query 化**（2B-补2/补3）；API 管理、司法检测、咨询/表单页仍 `useEffect+useState`；`services/api.ts` DTO 仍在部分页面使用 |
+| P0 | 其余页面 Query 化 | **个人中心/自由检测/司法检测已 Query 化**（2B-补2/补3/补4）；API 管理、咨询/表单页仍 `useEffect+useState`；`services/api.ts` DTO 仍在部分页面使用 |
 | P1 | GitHub Actions | 需要 `workflow` scope 的 token（或 GitHub UI 手工建），YAML 见 `docs/CI.md` |
 | P1 | 真实后端 E2E | 当前 11 条 Playwright 全用 `page.route` stub；未对真实网关跑 |
 | P1 | 观测 | Web Vitals（INP/CLS）采集上报、`/v1/client-error` 后端接口 |
 | P2 | W6 余项 | token 全量语义化（存量硬编码色值）、字体子集化（~0.7 MB，图标已去整包）、组件文档搬进应用内页面 |
 | P2 | 视觉回归 | Playwright 截图快照（需基线，当前未做） |
 | P2 | 契约真源 | 后端导出 OpenAPI 后切换自动生成，删除人工 schema 副本 |
+

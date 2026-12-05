@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ApiError,
   detectAudio,
@@ -9,9 +10,8 @@ import {
   detectText,
   detectVideo,
   getReport,
-  getTask,
-  listTasks,
 } from '../../services/api';
+import { taskListWithDetailsQuery } from '../../entities/task/queries';
 import { AUDIO_EXT, IMAGE_EXT, MAX_FILES, TEXT_EXT, VIDEO_EXT } from './constants';
 import { contentTypeLabel, mapStatus } from './helpers';
 import type { FileUpload, Task } from './types';
@@ -72,74 +72,31 @@ export const useJudicial = (): UseJudicialResult => {
   const [reviewReason, setReviewReason] = useState('');
   const [isDragOver, setIsDragOver] = useState(false);
 
-  // 任务全部来自 GET /v1/tasks
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [tasksError, setTasksError] = useState('');
-  const [tasksLoading, setTasksLoading] = useState(false);
+  // 任务全部来自 GET /v1/tasks + 活动行 GET /v1/task/{id}（Query 缓存与 5s 轮询）
+  const queryClient = useQueryClient();
+  const [removedIds, setRemovedIds] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
-
-  // 拉列表；未完成的行再用 getTask 刷新单条状态
-  const refreshTasks = React.useCallback(async () => {
-    setTasksLoading(true);
-    try {
-      const res = await listTasks(50);
-      const items = res.items || [];
-      const mapped: Task[] = items.map((row) => ({
+  const tasksResult = useQuery({ ...taskListWithDetailsQuery(50), refetchInterval: 5000 });
+  const tasks: Task[] = useMemo(
+    () => (tasksResult.data ?? [])
+      .filter((row) => !removedIds.includes(row.task_id))
+      .map((row) => ({
         id: row.task_id,
-        submitTime: row.submitTime || row.created_at || '',
-        completeTime: row.completeTime || row.finished_at || '',
+        submitTime: row.created_at || '',
+        completeTime: row.finished_at || '',
         contentType: contentTypeLabel(row.content_type),
         status: mapStatus(row.status),
-        reportId: row.report_id,
-        errorCode: row.error_code || null,
-      }));
-      const activeRows = items.filter((row) => row.status !== 'done' && row.status !== 'failed');
-      await Promise.all(
-        activeRows.map(async (row) => {
-          try {
-            const detail = await getTask(row.task_id);
-            const index = mapped.findIndex((item) => item.id === row.task_id);
-            if (index >= 0) {
-              mapped[index] = {
-                ...mapped[index],
-                status: mapStatus(detail.status),
-                reportId: detail.report_id || null,
-                errorCode: detail.error_code || null,
-                completeTime: detail.finished_at || '',
-              };
-            }
-          } catch {
-            /* 单条刷新失败不覆盖列表 */
-          }
-        })
-      );
-      setTasks(mapped);
-      setTasksError('');
-    } catch (error) {
-      setTasksError(
-        error instanceof ApiError
-          ? `任务列表加载失败：${error.message}（${error.code}）`
-          : '任务列表加载失败：网络错误，请确认 VITE_API_BASE_URL 与网关状态'
-      );
-    } finally {
-      setTasksLoading(false);
-    }
-  }, []);
-
-  // 轮询：递归 setTimeout（不用 setInterval），页面卸载即停
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let cancelled = false;
-    const tick = async () => {
-      await refreshTasks();
-      if (!cancelled) timer = setTimeout(tick, 5000);
-    };
-    tick();
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, [refreshTasks]);
+        reportId: row.report_id ?? null,
+        errorCode: row.error_code ?? null,
+      })),
+    [tasksResult.data, removedIds],
+  );
+  const tasksLoading = tasksResult.isPending;
+  const tasksError = tasksResult.isError
+    ? tasksResult.error instanceof ApiError
+      ? `任务列表加载失败：${tasksResult.error.message}（${tasksResult.error.code}）`
+      : '任务列表加载失败：网络错误，请确认 VITE_API_BASE_URL 与网关状态'
+    : '';
 
   useEffect(() => {
     const originalTitle = document.title;
@@ -283,7 +240,7 @@ export const useJudicial = (): UseJudicialResult => {
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
-      await refreshTasks();
+      await queryClient.invalidateQueries({ queryKey: ['tasks'] });
     } catch (error) {
       setNotice(
         error instanceof ApiError
@@ -336,10 +293,10 @@ export const useJudicial = (): UseJudicialResult => {
     setCurrentTaskId('');
   };
 
-  // 后端未实现任务删除（无 DELETE /v1/task）；这里只从当前列表移除，不伪造删除成功
+  // 后端未实现任务删除（无 DELETE /v1/task）；这里只在本页隐藏该行，不伪造删除成功
   const handleDeleteConfirm = () => {
-    setTasks((prev) => prev.filter((task) => task.id !== currentTaskId));
-    setNotice('后端暂无任务删除接口，已仅从当前列表移除该行；轮询刷新后可能重新出现');
+    setRemovedIds((prev) => [...prev, currentTaskId]);
+    setNotice('后端暂无任务删除接口，已仅在本页隐藏该行；服务端状态刷新后仍可能出现在其他页');
     closeDeleteModal();
   };
 
@@ -365,7 +322,7 @@ export const useJudicial = (): UseJudicialResult => {
   };
 
   const handleRefreshTasks = () => {
-    refreshTasks();
+    void tasksResult.refetch();
   };
 
   return {
