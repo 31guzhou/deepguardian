@@ -45,7 +45,7 @@ npm run budget      # 体积基线报告
 | E2E（5 流） | 0 | 5/5 | 达标 |
 | axe 4 页 | 未测 | critical 0 / serious 0 | 达标（含对比度） |
 | LCP（实验室） | 未测 | 4 页 < 2.0 s | 达标（非 field） |
-| INP / CLS | 未测 | ≤200 ms / 稳定 | **未测** |
+| INP / CLS | CLS **< 0.1（4 页，实验室）** / INP 未测 | ≤200 ms / 稳定 | CLS 达标；INP 仍需 field 数据 |
 
 ### 1.3 存量豁免（只减不增）
 
@@ -283,7 +283,11 @@ eslint    → 0 error / 0 warning
 | LCP（实验室） | `web/e2e/perf.spec.ts` | 4 页 **< 2.0s**（本机 headless Chromium，非 field 数据） |
 | 浏览器安装 | 本机 | 官方 CDN 被阻断，改用 npmmirror 下载 chromium 1255 + ffmpeg + headless shell，成功 |
 
-仍未做：INP/CLS 实测与上报（INP 需真实交互与 field 数据，未测）；视觉快照回归。
+仍未做：INP 实测与 Web Vitals 上报（INP 需真实交互与 field 数据；后端 `/v1/client-error` 不存在）；视觉快照回归。
+
+### 2F-补. CLS 实测（2026-12-05）
+
+`e2e/perf.spec.ts` 新增第 12 条用例：4 主页面用 `PerformanceObserver('layout-shift')` 累计非用户输入的布局偏移，断言 CLS < 0.1。首测报告页 **0.425**：加载态只有一行“正在读取报告…”，报告内容到达后把页脚整体下推。给加载容器预留 `min-h-[1200px]` 后复测通过。CLS 是实验室值（本机 headless Chromium），非 field 数据。
 
 ## 2G. CI（等价方案，未接 GitHub Actions）
 
@@ -384,7 +388,7 @@ npm test                 # vitest run（54 用例）
 npm run build            # tsc -b && vite build
 npm run budget           # --enforce：entry≤180/chunk≤60/css≤40 KB gzip
 npm run check:size       # 页面行数：17/17 ≤250，新增超限即失败
-npm run e2e              # Playwright：5 流 + 4 页 axe（需已装 chromium）
+npm run e2e              # Playwright：5 流 + 4 页 axe + LCP/CLS/对比度（12 条）（需已装 chromium）
 cd ..
 node web/scripts/verify_dist.mjs web/dist
 node web/scripts/verify_no_fake.mjs
@@ -403,7 +407,7 @@ CI 等价脚本 `web/scripts/ci_gates.ps1` 已跑通；GitHub Actions 未接入�
 | P0 | 其余页面 Query 化 | **四个数据页已 Query 化**（个人中心/自由检测/司法检测/API 管理，2B-补2~补5）；咨询与表单页仍是提交动作（不是服务端缓存）；`services/api.ts` DTO 仍在检测函数与少数页面使用 |
 | P1 | GitHub Actions | 需要 `workflow` scope 的 token（或 GitHub UI 手工建），YAML 见 `docs/CI.md` |
 | P1 | 真实后端 E2E | 当前 11 条 Playwright 全用 `page.route` stub；未对真实网关跑 |
-| P1 | 观测 | Web Vitals（INP/CLS）采集上报、`/v1/client-error` 后端接口 |
+| P1 | 观测 | CLS 已测（2F-补）；INP 与 Web Vitals 上报未做，后端 `/v1/client-error` 不存在 |
 | P2 | W6 余项 | token 全量语义化（存量硬编码色值）、字体子集化（~0.7 MB，图标已去整包）、组件文档搬进应用内页面 |
 | P2 | 视觉回归 | Playwright 截图快照（需基线，当前未做） |
 | P2 | 契约真源 | 后端导出 OpenAPI 后切换自动生成，删除人工 schema 副本 |

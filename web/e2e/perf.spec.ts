@@ -33,6 +33,23 @@ async function measureLcp(page: Page, url: string): Promise<number> {
   return page.evaluate(() => (window as unknown as { __lcp: { value: number } }).__lcp.value);
 }
 
+async function measureCls(page: Page, url: string): Promise<number> {
+  await page.addInitScript(() => {
+    const store = { value: 0 };
+    (window as unknown as { __cls: { value: number } }).__cls = store;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as Array<PerformanceEntry & { value: number; hadRecentInput: boolean }>) {
+        if (!entry.hadRecentInput) store.value += entry.value;
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  await page.goto(url);
+  await page.waitForLoadState('networkidle');
+  // 给懒加载图片/字体一次布局机会，再读累计值。
+  await page.waitForTimeout(500);
+  return page.evaluate(() => (window as unknown as { __cls: { value: number } }).__cls.value);
+}
+
 test.describe('LCP（本机 headless Chromium，实验室值，非 field）', () => {
   test('4 主页面 LCP < 2.0s', async ({ page }) => {
     await stubCommon(page);
@@ -49,6 +66,22 @@ test.describe('LCP（本机 headless Chromium，实验室值，非 field）', ()
     }
     for (const r of results) {
       expect(r.lcp, `${r.label} LCP=${r.lcp.toFixed(0)}ms`).toBeLessThan(2000);
+    }
+  });
+});
+
+test.describe('CLS（本机 headless Chromium，实验室值，非 field）', () => {
+  test('4 主页面 CLS < 0.1', async ({ page }) => {
+    await stubCommon(page);
+    const cases: Array<[string, string]> = [
+      ['/home', '首页'],
+      ['/login', '登录'],
+      ['/objection-handle', '异议'],
+      ['/report-detail?report_id=rpt_perf', '报告'],
+    ];
+    for (const [url, label] of cases) {
+      const cls = await measureCls(page, url);
+      expect(cls, `${label} CLS=${cls.toFixed(3)}`).toBeLessThan(0.1);
     }
   });
 });

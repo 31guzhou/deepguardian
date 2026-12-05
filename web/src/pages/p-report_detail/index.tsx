@@ -105,7 +105,7 @@ export default function ReportDetailPage() {
       </div>
 
       {isLoading ? (
-        <div className="dg-wrap py-24"><p className="dg-body">正在读取报告…</p></div>
+        <div className="dg-wrap min-h-[1200px] py-24"><p className="dg-body">正在读取报告…</p></div>
       ) : loadError ? (
         <div className="dg-wrap py-24">
           <div className="dg-card p-8">
