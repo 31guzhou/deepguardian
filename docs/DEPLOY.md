@@ -191,6 +191,9 @@ tag 需按内网仓库固定版本替换，禁 latest。
   V1–V7 应用到共享 `dg` 库；真库回归 `DG_TEST_MYSQL=1 python -m unittest inference.tests.test_mysql_live`（3 项 OK，事务内回滚）。
   仍未验证：官方 MinIO Windows 二进制、跨主机副本一致性、Docker 镜像构建。
 - PDF 导出未启用（X-16），返回 501。
+- 事件总线：`dg:events` 无上限、无消费位点；Redis 清空后已 `published` 的 outbox 不会自动重发，
+  用 `python scripts/replay_outbox.py --since <ISO> --dry-run/--limit N` 人工补发（重复由幂等表挡）；
+  默认保留策略（内存有界 vs at-least-once）仍是待定项（HANDOVER §3 P1-5）。
 - 视频/音频/文本/深度伪造为基线实现（阈值未标定）；接口调用已落库（task/report/存证链 3 步），见 docs/MULTIMODAL.md。
 - 音频仅支持 WAV PCM（无 ffmpeg）；mp3/aac 需先转码。
 - 证据图签名访问默认开发态公开（app.public_evidence=1）；生产置 0。

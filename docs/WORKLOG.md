@@ -76,7 +76,7 @@
      `verify_all.ps1` 10→12 段（+schema 就绪 +迁移 lint）；
   6. 真库回归：`inference/tests/test_mysql_live.py`（`DG_TEST_MYSQL=1`，事务强制回滚、不落数据）；
   7. 部署：`docker-compose.app.yml` 补 sequencer / consumer（profile=events）、compose 注明 14 表；`.env.example` 补 webhook/flags。
-- **结果**：inference **537 OK (skipped=8)**、bench 25 OK (skipped=3)、gateway 46/46、
+- **结果**：inference **540 OK (skipped=8)**、bench 25 OK (skipped=3)、gateway 46/46、
   compile/audit/check_migrations/check_docs/check_schema 全 0、demo 0、relay `--once` 0、sequencer `--once` 0、
   `dg_verify --trusted-key` VERIFIED；真库 3 项 OK。
 - **证据**：`deploy/docker-compose.app.yml`、`inference/tests/{test_object_fallback,test_mysql_live}.py`；
@@ -91,7 +91,7 @@
 
 - **动作**：提交 `eb24133 feat(v2.2): P1 架构补齐`（30 文件：代码/测试/脚本/部署/文档 + 重生成的 VERIFICATION）；
   随后把该哈希写回 `BACKEND_V2.md §12` 与 `HANDOVER.md §1`。
-- **结果**：inference 537 OK (skipped=8)、bench 25、gateway 46/46、compile/audit/check_migrations/check_docs/check_schema 全 0、
+- **结果**：inference 540 OK (skipped=8)、bench 25、gateway 46/46、compile/audit/check_migrations/check_docs/check_schema 全 0、
   `verify_all.ps1` 12 段全 0（含 live http e2e 35/35）、真库 3 项 OK。
 - **下一步**：见 `docs/HANDOVER.md` §8（P0 运维动作 / 前端主仓 / P1-5 语义决策）。
 
@@ -103,4 +103,12 @@
   顺带把 `flags.enabled` 改为显式 `on=false` 可覆盖 `default=True`（relay 默认全量，显式可全关）。
 - **结果**：list pop 原子 + 心跳门控 → 多副本不会重复投递同一条；崩溃回收仍是一次性回队（最坏重复一次）。
   仍无长退避延迟队列（失败重试 3 次、0.1/0.2s；长故障走死信 + `replay_events.py`）。
-- **验证**：inference **537 OK (skipped=8)**（+2：同伴存活不回收 / 独身才回收）；其余门禁同上节。
+- **验证**：inference **540 OK (skipped=8)**（+2：同伴存活不回收 / 独身才回收）；其余门禁同上节。
+
+## 2026-12-05 15:44 · v2.2 补刀：总线丢失恢复脚本
+
+- **动作**：新增 `scripts/replay_outbox.py`（运维动作）：按 `--since` 时间窗把**已发布**的 outbox 事件重新推到 `dg:events`，
+  `--dry-run` 只点条数；不改 outbox、不建表。消费者幂等表（`event_delivery`）会跳过已投递，业务仍按 `event_id` 去重。
+  这样"Redis 清空 → 已 published 不重发"从不可恢复变成有人工恢复手段（自动策略/位点仍是 HANDOVER §3 P1-5 的待定项）。
+- **验证**：`test_replay_outbox` 3 项 OK；`replay_outbox.py --since 2999-... --dry-run` → matched=0 exit 0；
+  inference **540 OK (skipped=8)**。

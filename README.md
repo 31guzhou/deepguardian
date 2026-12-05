@@ -77,7 +77,7 @@ gateway/       36 条路由的网关（index.js 自动选择真 Express 或零�
 bench/         通道评测 / 内核评测 / 消融 / 合成集 / 决策表 / 结果（append-only CSV）
 web/           前端目标文件副本（src/ + 已构建 dist/ + 假数据校验脚本；自身不含构建配置）
 scripts/       smoke / http_e2e / env_check / init_db / migrate_db / measure_trad_baseline / verify_all / start_all /
-               check_migrations / check_schema / rebuild_projection / replay_events / publish_pubkey
+               check_migrations / check_schema / rebuild_projection / replay_events / replay_outbox / publish_pubkey
 var/           运行时数据（upload/evidence/objects），已 gitignore
 ```
 
@@ -139,7 +139,7 @@ node gateway/src/index.js
 
 ```bash
 python -m compileall -q inference scripts bench
-python -m unittest discover -s inference/tests -t .   # 537 tests, OK (skipped=8)
+python -m unittest discover -s inference/tests -t .   # 540 tests, OK (skipped=8)
 python -m unittest discover -s bench/tests -t .       # 25 tests, OK (skipped=3)
 python scripts/smoke.py                               # 40/40（Flask test client，stub 后端）
 python scripts/http_e2e.py                            # 35/35（需先起 8081/8080；含 CRAF 字段/evidence_graph/legacy 契约）
@@ -205,7 +205,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 
 | 项 | 结果 |
 |---|---|
-| unittest | 537 tests, OK (skipped=8) |
+| unittest | 540 tests, OK (skipped=8) |
 | bench unittest | 25 tests, OK (skipped=3) |
 | smoke | 40/40（stub 后端；六件套/仲裁/报告链/四模态落库） |
 | HTTP e2e（经网关） | 35/35（含 readyz/metrics、P0-0 旁路回归、音频落库链、50 文件批量、20 次 /upload、CRAF 三源/evidence_graph 与 legacy 契约） |
@@ -218,7 +218,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 | 迁移门禁 | `check_migrations.py` exit 0；`test_migration_policy` 4 tests（forward-only / `-- dg:contract`） |
 
 > 2026-12-05 本轮（v2.2）新增 11 项单测（跨主机对象回退 4 / 投影 ledger_seq 2 / 消费者灰度与在飞队列 2 / MySQL 真库 3），
-> 并全量重跑 inference（537）与 bench（25）；MySQL 8.0.43 / Redis 8.12 / SeaweedFS S3 三件套实跑记录见第 9 节。
+> 并全量重跑 inference（540）与 bench（25）；MySQL 8.0.43 / Redis 8.12 / SeaweedFS S3 三件套实跑记录见第 9 节。
 >
 > 2026-12-05 上一轮新增 13 项单测（内容溯源 9 / 异议闭环 4），并全量重跑 inference（468）与 bench（25）。
 
