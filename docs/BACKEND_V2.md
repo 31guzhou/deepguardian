@@ -138,6 +138,8 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 | `a4d1f13` | 异步单图 `/v1/detect/image/async`（202 + task_id） | 2 tests OK；gateway 46/46 |
 | `4c6b1a4` | `ledger.append` 只追加叶子，检查点移入独立 sequencer | 27 tests OK |
 | `9971a99` | worker 内 outbox relay → `dg:events`，失败记 attempts | 30 tests OK |
+| `c2d7a24` | v2.1 演进纪律：三版本策略、迁移门禁、弃用双坐标 | 497 OK；check_migrations 0 |
+| `3e10dee` | v2.1 执行：flags/异步契约/投影重建/事件闭环/优雅停机/信任锚；V3–V7 apply | 523 OK；check_schema 0；demo 0 |
 
 ## 13. 演示
 

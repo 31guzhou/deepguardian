@@ -66,8 +66,9 @@ CRAF 的模块划分、参数来源表与实现偏差见 [docs/CRAF_DESIGN.md](d
 
 ```text
 config/        config.yaml（文档值/自定值/待标定值分开标注）、scenes.yaml（4 场景）
-docs/          CONTRACT / API / DEPLOY / MULTIMODAL / PARAMS_E01 / ACCEPTANCE / VERIFICATION /
-               CAPABILITIES / CRAF_DESIGN / CRAF_PROGRESS / TECH_V2_UNIFIED / FUSION_V2 / AIGC_PREDICATES
+docs/          CONTRACT / API / DEPLOY / HANDOVER / WORKLOG / MULTIMODAL / PARAMS_E01 / ACCEPTANCE /
+               VERIFICATION / CAPABILITIES / CRAF_DESIGN / CRAF_PROGRESS / TECH_V2_UNIFIED / FUSION_V2 /
+               AIGC_PREDICATES / BACKEND_V2 / ARCHITECTURE_DELTA / MIGRATION_POLICY / FLAGS / TRUST
 deploy/        docker-compose.yml（MySQL 8 / Redis 7 / MinIO + 建桶；本机无 Docker，改用原生二进制）
 inference/     Flask 推理服务、仲裁、证据、存储、鉴权、指标、单测
 inference/channels/      深度/传统(K1-K4)/稠密(K5)/块级(K6+Q)/生成判据(G1-G5) 五个通道
@@ -264,6 +265,13 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 - [docs/CAPABILITIES.md](docs/CAPABILITIES.md) —— 能力三态矩阵（mounted/experimental/unsupported）
 - [docs/CRAF_DESIGN.md](docs/CRAF_DESIGN.md) —— 统一取证引擎工程规格（模块/签名/参数来源/§11 实现偏差）
 - [docs/CRAF_PROGRESS.md](docs/CRAF_PROGRESS.md) —— 实施进度台账与已知缺陷编号（B1–B9）
+- [docs/HANDOVER.md](docs/HANDOVER.md) —— 后端交接：现状、未做 P0–P2、回滚、下一步
+- [docs/WORKLOG.md](docs/WORKLOG.md) —— 后端工作日志（append-only）
+- [docs/BACKEND_V2.md](docs/BACKEND_V2.md) —— 后端 v2/v2.1 设计与实施状态
+- [docs/ARCHITECTURE_DELTA.md](docs/ARCHITECTURE_DELTA.md) —— 目标架构 vs 现状对照
+- [docs/MIGRATION_POLICY.md](docs/MIGRATION_POLICY.md) —— forward-only / 三版本删列 / 弃用双坐标
+- [docs/FLAGS.md](docs/FLAGS.md) —— feature flag 登记与灰度规则
+- [docs/TRUST.md](docs/TRUST.md) —— 检查点公钥信任锚与轮换
 - [docs/TECH_V2_UNIFIED.md](docs/TECH_V2_UNIFIED.md) —— 技术描述与“可以说/不能说”口径
 - [docs/AIGC_PREDICATES.md](docs/AIGC_PREDICATES.md) —— 生成判据 G1–G5 的方法、实测与边界
 - [docs/FUSION_V2.md](docs/FUSION_V2.md) —— 融合层升级（p 值合成 / copula / D-S / 决策表 / 定理），默认关闭

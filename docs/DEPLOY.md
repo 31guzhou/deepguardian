@@ -4,15 +4,18 @@
 
 | 进程 | 端口 | 启动命令（DG 根目录） | 说明 |
 |---|---|---|---|
-| MySQL 8.0 | 3306 | D:/DG/deploy/docker-compose.yml 或本机安装 | 7 张表 |
-| Redis 7 | 6379 | 同上 | 队列/配额/缓存/GPU 锁 |
+| MySQL 8.0 | 3306 | D:/DG/deploy/docker-compose.yml 或本机安装 | 14 张表（V1–V7） |
+| Redis 7 | 6379 | 同上 | 队列/租约/outbox 事件/配额/缓存/GPU 锁 |
 | MinIO | 9000 / 9001 | 同上 | 两桶 dg-upload / dg-evidence |
-| Flask 推理 | 8081 | python -m inference.app | 仅内网 |
-| worker | — | python -m inference.worker | 批任务消费，concurrency=1 |
+| Flask 推理 | 8081 | python -m inference.app | 仅内网；同步 + 异步 202 入口 |
+| worker | — | python -m inference.worker | 任务消费 + outbox relay + 回收，concurrency=1 |
+| sequencer | — | python -m inference.sequencer | 独立出检查点（建议常驻/定时） |
+| consumer | — | python -m inference.consumer --loop | `dg:events` → webhook（需先配 URL/secret） |
 | Express 网关 | 8080 | cd D:/DG/gateway && node src/index.js | 对外唯一入口 |
 | 前端 | 5173 | 在现有 app 仓库 npm run dev | VITE_API_BASE_URL=http://127.0.0.1:8080 |
 
-启动顺序：MySQL/Redis/MinIO → Flask(8081) → worker → 网关(8080) → 前端(5173)。
+启动顺序：MySQL/Redis/MinIO → `python scripts/check_schema.py`（exit 0 才继续）→ Flask(8081) →
+worker → sequencer → consumer（可选）→ 网关(8080) → 前端(5173)。
 网关在 Flask 未就绪时会返回 502/503，属正常。
 
 ### 1.1 本机实跑记录（Windows，无 Docker，2026-12-05）
@@ -51,19 +54,21 @@ SeaweedFS 需分进程（Windows 下 `-ip=...` 会被截断为 `-ip 127`，必�
 
 ## 3. 数据库初始化与迁移
 
-新库（一次建成最终结构，schema.sql 已含 V2）：
+新库（一次建成最终结构，schema.sql 已含 V1–V7）：
 
     python D:/DG/scripts/init_db.py --create-db
     python D:/DG/scripts/migrate_db.py --baseline     # 把当前版本记为已应用
+    python D:/DG/scripts/check_schema.py             # exit 0 = 迁移与 14 张表齐全
 
-已有库升级（V1 之前创建的库，缺 deepfake 枚举/kind 放宽/5 条外键）：
+已有库升级（缺 V3 租约/outbox、V4–V6 证据链与投影、V7 事件幂等）：
 
     # 1) 先备份；2) 看将要执行的 SQL（不需要 MySQL）
     python D:/DG/scripts/migrate_db.py --dry-run
     # 3) 维护窗口执行（MySQL 8 ALTER 会锁表；失败不回滚，用备份恢复）
-    python D:/DG/scripts/migrate_db.py --baseline     # 首次接入迁移机制
+    python D:/DG/scripts/migrate_db.py --baseline --through V2   # 老库只记有 V1/V2
     python D:/DG/scripts/migrate_db.py --apply
     python D:/DG/scripts/migrate_db.py --state        # 确认已应用版本
+    python D:/DG/scripts/check_schema.py              # 就绪校验
 
 规则：`schema_migrations(version, applied_at, checksum)` 记账；checksum 不一致拒绝执行，改 SQL 必须新增版本文件；
 检测到“已有表但无迁移记录”时 --apply 会拒绝，要求先 --baseline。详见 inference/store/migrations/README.md。
@@ -86,7 +91,9 @@ ResNet50 ImageNet 权重下载）。
 ## 5. 环境变量
 
 见 D:/DG/.env.example。优先级：环境变量 > config.yaml。
-关键项：DG_LEGACY_ROOT、DG_INTERNAL_TOKEN、DG_DEVICE、DG_STORE_DRIVER、DG_MYSQL_*、DG_REDIS_*、DG_MINIO_*。
+关键项：DG_LEGACY_ROOT、DG_INTERNAL_TOKEN、DG_DEVICE、DG_STORE_DRIVER、DG_MYSQL_*、DG_REDIS_*、DG_MINIO_*；
+v2.1 新增：`DG_FLAGS`（灰度 JSON）、`DG_WEBHOOK_URL`/`DG_WEBHOOK_SECRET`（事件消费者）、
+`DG_SIGNING_KEY_PATH`（检查点私钥，默认 `var/keys/dg_ed25519.pem`）。
 
 ### 5.1 生产上线检查表（DG_ENV=prod 时强制，违规拒绝启动）
 

@@ -42,11 +42,12 @@
 | T22 | HTTP 端口级 smoke（craf 字段 + legacy 契约） | 已完成 | `scripts/http_e2e.py`（27→35 项）、`var/http_probe_craf.json`、`var/ckpt/http-smoke.md` | 起 8081（真实 torch/cv2）+8080 后 `python scripts/http_e2e.py` → **35/35 PASS** | 真实图经网关：craf_mode=unified、sources=dense,sparse,block、scores dense .418/sparse .801/block .380、**evidence_graph 未被裁剪（10 nodes/7 edges）**、六件套与 trad_ms 完好 → B6 只剩前端视图 |
 | T23 | 阈值敏感性扫描（OFAT，不做标定） | 已完成 | `bench/sensitivity.py`、`bench/results/sensitivity_realB.csv`、`bench/RESULTS.md` | `python -m bench.sensitivity --set-dir var/evalset/realB --out bench/results/sensitivity_realB.csv` → 12 轴点 × 104 张 | 结论：min_pairs_density 12→20/30 用 removal(−0.038/−0.074) 换 clean(+0.015/+0.025)；min_confidence 0.3~0.9 像素上全平（Q-GATE 触发也改不了 mask）；block_weight 0.3~0.5 全平、0.8 跨 τ 后全降 → B9 确认；**阈值仍全部待标定** |
 | T24 | v2.1 演进纪律（forward-only + 弃用双坐标） | 已完成 | `docs/MIGRATION_POLICY.md`、`scripts/check_migrations.py`、`inference/tests/test_migration_policy.py`、`var/research/{source-analysis/04-evolution-and-worker-semantics.md,backend-iteration-v2.1.md}` | `python scripts/check_migrations.py` → 0；`python -m unittest inference.tests.test_migration_policy` → 4 OK | P4-2/P5/P6/P7 见 T25 |
-| T25 | v2.1 P4-2/P5/P6/P7（flag/异步契约/事件闭环/信任锚/迁移） | 已完成 | `inference/flags.py`、`inference/events.py`、`inference/consumer.py`、`scripts/{rebuild_projection,replay_events,check_schema,publish_pubkey}.py`、`V7__event_delivery.sql`、`docs/{FLAGS,TRUST}.md` | `unittest discover` 523 OK(skipped=5)；`check_schema` 0（7 迁移/14 表）；relay/sequencer `--once` 0；`dg_verify --trusted-key` VERIFIED | 待做：前端轮询后切 `async_default` 默认、webhook 实际配置、前端复验页；V3–V7 已在共享 dg 库应用（备份 `var/db_backup_pre_v3/restore.sql`） |
+| T25 | v2.1 P4-2/P5/P6/P7（flag/异步契约/事件闭环/信任锚/迁移） | 已完成 | `inference/flags.py`、`inference/events.py`、`inference/consumer.py`、`scripts/{rebuild_projection,replay_events,check_schema,publish_pubkey}.py`、`V7__event_delivery.sql`、`docs/{FLAGS,TRUST}.md` | `unittest discover` 523 OK(skipped=5)；`check_schema` 0（7 迁移/14 表）；relay/sequencer `--once` 0；`dg_verify --trusted-key` VERIFIED | 待做：跨主机异步对象回退、事件积压指标、消费者并发/延迟重试、投影 ledger_seq 回填、启动脚本接入 check_schema；前端轮询后切 `async_default`；webhook 实际配置；前端复验页。完整清单与回滚见 `docs/HANDOVER.md` |
 
 ## 3. 最近验证基线（改动后必须重新跑并更新本行）
 
 > 2026-12-05 v2.1 执行（P4-2/P5/P6/P7）：inference **523** OK（skipped=5）/
+> 交接文档：`docs/HANDOVER.md`（现状/未做/回滚/下一步）；工作日志：`docs/WORKLOG.md`（append-only）。
 > `check_schema.py` 0（迁移 7 个 / 表 14 张）/ relay、sequencer `--once` 0 / `demo_proof.py` 0 /
 > `dg_verify --trusted-key` VERIFIED；V3–V7 已在共享 `dg` 库应用（迁移前备份 `var/db_backup_pre_v3/restore.sql`）。
 > 新增：flags（async_default 默认关）、事件信封 v1、webhook 消费者（幂等表/死信/重放）、worker SIGTERM 优雅停机、
