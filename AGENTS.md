@@ -19,8 +19,11 @@
     cd web; npx tsc -b; npx vite build                      # 前端类型检查 + 构建（dist 不入库）
     python scripts/audit_capabilities.py                    # 期望 exit 0 PASS
     python scripts/check_docs.py                            # 期望 exit 0 PASS（Windows 下需设 DG_NODE）
+    python scripts/check_layering.py                        # 期望 LAYERING PASS：core 侧 0 处 I/O 依赖
 
 文档里的测试计数必须与实跑一致（`scripts/check_docs.py` 会校验 README/ACCEPTANCE 的数字）。
+
+治理真源在独立仓：`31guzhou/deepguardian-docs`（L0 宪法 / ADR-0001 / 架构叙述 / 术语表）。业务仓只引 ADR 编号，不抄宪法正文。
 
 ## 3. 工程纪律
 
