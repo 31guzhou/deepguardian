@@ -54,5 +54,14 @@ class FlagsTest(unittest.TestCase):
             self.assertFalse(flags.enabled("typo_flag", "t1"))
 
 
+    def test_explicit_off_beats_default_true(self):
+        """event_consumer 用 default=True（保持旧行为）；显式 on=false 仍能一键关。"""
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("DG_FLAGS", None)
+            self.assertTrue(flags.enabled("event_consumer", "t1", default=True))
+        with self._env('{"event_consumer": {"on": false}}'):
+            self.assertFalse(flags.enabled("event_consumer", "t1", default=True))
+
+
 if __name__ == "__main__":
     unittest.main()

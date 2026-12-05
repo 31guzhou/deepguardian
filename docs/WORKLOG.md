@@ -62,3 +62,27 @@
 - **证据**：`git log -1` = `3e10dee`；`var/db_backup_pre_v3/restore.sql`；本轮门禁日志。
 - **下一步**：见 HANDOVER §3：
   P1-5 跨主机异步回退 → P1-6 事件积压指标 → 前端轮询后 `async_default` 10% 放量。
+## 2026-12-05 15:05 · v2.2 P1 架构补齐（跨主机/可观测/灰度/回填/脚本/真库）
+
+- **动作**：
+  1. 跨主机异步：`execute_task` 本机文件缺失时回退 `dg-upload/<task_id>/<basename>`（`_object_get`）；
+     `run_batch` 补 `_object_put`（此前批任务只落本地盘，worker 异机必 `file_missing`）；
+  2. 事件可观测：`dg_events_depth` / `dg_events_dead_depth` / `dg_outbox_pending` gauge + `dg_event_total{status}` 计数；
+  3. 事件出站灰度：`event_consumer` flag 接在 relay 侧（未命中 → 留 outbox 不丢，attempts+1 轮转防堵塞；
+     未配置=全量，显式 `on=false` 全关）；消费者只做在飞队列：`BRPOPLPUSH` → `dg:events:wip`，
+     成功/已处理才 ack，启动时 `reclaim_events` 回队（崩溃最多重复一次）；
+  4. 投影：`rebuild_projection` 按 `log_leaf.payload.report_sha256` 回填 `ledger_seq`；
+  5. 脚本：`start_all.ps1` 加 `check_schema`、起 sequencer、有 `DG_WEBHOOK_URL` 才起 consumer；
+     `verify_all.ps1` 10→12 段（+schema 就绪 +迁移 lint）；
+  6. 真库回归：`inference/tests/test_mysql_live.py`（`DG_TEST_MYSQL=1`，事务强制回滚、不落数据）；
+  7. 部署：`docker-compose.app.yml` 补 sequencer / consumer（profile=events）、compose 注明 14 表；`.env.example` 补 webhook/flags。
+- **结果**：inference **535 OK (skipped=8)**、bench 25 OK (skipped=3)、gateway 46/46、
+  compile/audit/check_migrations/check_docs/check_schema 全 0、demo 0、relay `--once` 0、sequencer `--once` 0、
+  `dg_verify --trusted-key` VERIFIED；真库 3 项 OK。
+- **证据**：`deploy/docker-compose.app.yml`、`inference/tests/{test_object_fallback,test_mysql_live}.py`；
+  本机 MySQL 8.0.43 / Redis 8.12 / SeaweedFS S3 实跑；`verify_all.ps1` 12 段全 0（含 live http e2e），
+  记录重生成于 `docs/VERIFICATION.md`；命令见 `docs/HANDOVER.md` §5。
+  （注：verify_all 第 6 段会重写 `bench/results/trad_baseline_real_cv2.csv`；同时跑推理时耗时/特征数会漂，
+  本轮该文件已 `git checkout` 还原，不把环境噪声当基线。）
+- **未做（不掩饰）**：`dg:events` 保留/消费位点（Redis 清空后已 published 的 outbox 不重发）、消费者多副本租约与延迟重试、
+  前端复验页（前端主仓）、LICENSE 选择。理由与决策点写在 `docs/HANDOVER.md` §3。

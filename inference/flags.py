@@ -55,12 +55,14 @@ def _bucket(name, tenant_id):
 
 
 def enabled(name, tenant_id=None, default=False):
-    """该租户是否命中 flag；未登记/未配置/关闭一律返回 default。"""
+    """该租户是否命中 flag；未登记/未配置返回 default；显式 on=false 一律关。"""
     if name not in KNOWN:
         return bool(default)
     entry = snapshot().get(name)
-    if not isinstance(entry, dict) or not entry.get("on"):
+    if not isinstance(entry, dict):
         return bool(default)
+    if not entry.get("on"):
+        return False
     try:
         percent = int(entry.get("percent", 100))
     except (TypeError, ValueError):

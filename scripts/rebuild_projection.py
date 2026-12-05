@@ -24,7 +24,7 @@ __all__ = ["projection_row", "rebuild"]
 _log = get_logger("rebuild_projection")
 
 
-def projection_row(report, task):
+def projection_row(report, task, ledger_seq=None):
     return {
         "report_id": str(report.get("report_id") or ""),
         "tenant_id": str((task or {}).get("tenant_id") or ""),
@@ -32,14 +32,34 @@ def projection_row(report, task):
         "verdict": str(report.get("verdict") or "undetermined"),
         "confidence": float(report.get("confidence") or 0.0),
         "is_tampered": 1 if report.get("is_tampered") else 0,
-        "ledger_seq": None,
+        "ledger_seq": ledger_seq,
         "created_at": report.get("created_at"),
     }
+
+
+def _ledger_index(repo):
+    """report_sha256 -> 叶子序号（ledger 叶子 payload 里有 report_sha256）。
+
+    shortcut: 全表扫描一次；叶子百万级时改为按 report_sha256 建投影列/索引。
+    """
+    index = {}
+    try:
+        rows = repo._all("log_leaf", {}, order="seq", desc=False)
+    except Exception as exc:  # noqa: BLE001 - 缺表/权限时只丢回填，不阻断补投影
+        _log.warning("ledger index unavailable: %s", exc)
+        return index
+    for row in rows:
+        payload = row.get("payload") or {}
+        sha = payload.get("report_sha256") if isinstance(payload, dict) else None
+        if sha:
+            index[str(sha)] = int(row.get("seq") or 0)
+    return index
 
 
 def rebuild(repo, batch: int = 200, since: str = None, limit: int = None, dry_run: bool = False):
     """逐批补投影；返回 {created, failed, rounds}（dry_run 时 created 为"将创建"）。"""
     batch = max(1, min(int(batch or 200), 1000))
+    index = {} if dry_run else _ledger_index(repo)
     created = failed = rounds = 0
     while True:
         size = min(batch, limit - created) if limit else batch
@@ -52,7 +72,9 @@ def rebuild(repo, batch: int = 200, since: str = None, limit: int = None, dry_ru
                 created += 1
                 continue
             try:
-                repo.upsert_report_projection(projection_row(row, repo.get_task(row.get("task_id"))))
+                repo.upsert_report_projection(projection_row(
+                    row, repo.get_task(row.get("task_id")),
+                    index.get(str(row.get("report_sha256") or ""))))
                 created += 1
             except Exception as exc:  # noqa: BLE001 - 单条失败不阻塞整批
                 failed += 1

@@ -1,6 +1,8 @@
-# DG 应用服务编排（Phase B）：inference + worker + gateway
+# DG 应用服务编排（Phase B / v2.2）：inference + worker + sequencer + gateway（consumer 走 profile=events）
 # 依赖服务仍在 docker-compose.yml；两者一起用：
 #   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.app.yml --env-file .env up -d
+# 事件消费者（需先配 DG_WEBHOOK_URL/SECRET）：
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.app.yml --profile events up -d
 # 本机无 Docker/registry：只交付清单，未构建/未运行（待核查）；镜像 tag 需按内网仓库实际版本替换。
 version: "3.8"
 
@@ -43,6 +45,45 @@ services:
       DG_ENV: ${DG_ENV:-prod}
       DG_INSTANCES: "1"     # worker 并发固定 1（GPU 串行化）；副本数需与 GPU 数一致
       DG_INTERNAL_TOKEN: ${DG_INTERNAL_TOKEN:?prod must set a strong internal token}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    stop_grace_period: 30s
+
+  sequencer:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.inference
+    image: dg-inference:1.0.0
+    command: ["python", "-m", "inference.sequencer"]
+    env_file: [../.env]
+    environment:
+      DG_ENV: ${DG_ENV:-prod}
+      DG_INSTANCES: "1"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    stop_grace_period: 30s
+
+  consumer:
+    # 事件消费者：默认不启动（profile=events）。先在 .env 配 DG_WEBHOOK_URL / DG_WEBHOOK_SECRET，
+    # 再 `docker compose --profile events ... up -d`；未配 URL 时进程拒绝启动并返回 2。
+    profiles: ["events"]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.inference
+    image: dg-inference:1.0.0
+    command: ["python", "-m", "inference.consumer", "--loop"]
+    env_file: [../.env]
+    environment:
+      DG_ENV: ${DG_ENV:-prod}
+      DG_INSTANCES: "1"     # 单进程设计（dg:events:wip 是崩溃恢复，不是并发租约）
     depends_on:
       mysql:
         condition: service_healthy

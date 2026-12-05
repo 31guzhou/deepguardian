@@ -132,14 +132,19 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 | `dbfa7eb` | bundle + verify + `dg_verify.py` | 9 tests OK；CLI 篡改 FAILED |
 | `c20f4c6` | pipeline 写链 + `/v1/bundles` API + 网关 34 路由 | 487 OK(skipped=5)；gateway 46/46 |
 | `5868ab1` | 批量检查点（默认 32）+ `log_subtree` | 21 tests OK |
+| `7341e96` | 同步 P1 证据链（API 路由/计数/进度） | 文档 |
 | `66c0475` | 报告投影 + `GET /v1/reports` | 489 OK；gateway 46/46 |
 | `ea026d2` | `scripts/db_roles.sql`（app/ro/ops 分权） | SQL 交付（需维护窗口执行） |
 | `5b1e389` | 死信/叶数/检查点新鲜度指标 | 33 tests OK |
 | `a4d1f13` | 异步单图 `/v1/detect/image/async`（202 + task_id） | 2 tests OK；gateway 46/46 |
+| `da76a30` | 3 分钟证据链演示 + P2 文档收口 | `demo_proof.py` 0 |
 | `4c6b1a4` | `ledger.append` 只追加叶子，检查点移入独立 sequencer | 27 tests OK |
 | `9971a99` | worker 内 outbox relay → `dg:events`，失败记 attempts | 30 tests OK |
+| `a23cbff` | 架构对照表（目标 vs 现状）+ 三步升级收口 | 文档 |
 | `c2d7a24` | v2.1 演进纪律：三版本策略、迁移门禁、弃用双坐标 | 497 OK；check_migrations 0 |
 | `3e10dee` | v2.1 执行：flags/异步契约/投影重建/事件闭环/优雅停机/信任锚；V3–V7 apply | 523 OK；check_schema 0；demo 0 |
+| `a546f0e` | 交接（HANDOVER/WORKLOG）+ 部署/API 同步 | check_docs 0 |
+| `（本轮）` | v2.2 P1 补齐：跨主机对象回退、事件积压指标、事件出站灰度（relay flag）+ 消费者在飞队列、ledger_seq 回填、脚本/compose 同步、真库回归 | 535 OK(skipped=8)；真库 3 OK；全门禁 0 |
 
 ## 13. 演示
 

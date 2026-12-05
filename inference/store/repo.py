@@ -200,10 +200,14 @@ class Repo(ABC):
                                        "published_at": None, "attempts": 0, "last_error": None})
 
     def outbox_due(self, limit=64):
-        """取未发布事件（先按 id 升序；已发布的行不参与，积压量大时可加归档表）。"""
-        rows = self._all("outbox", {}, order="id", desc=False)
+        """取未发布事件（attempts 升序：flag 未命中/失败重试的行轮转到队尾，避免头部堵塞）。"""
+        rows = self._all("outbox", {}, order="attempts", desc=False)
         due = [r for r in rows if r.get("published_at") is None]
         return due[:max(1, int(limit or 1))]
+
+    def outbox_pending(self):
+        """未发布事件数（flag 未命中的租户会在这里积压）。"""
+        return len([r for r in self._all("outbox", {}, order=None) if r.get("published_at") is None])
 
     def outbox_mark_published(self, outbox_id):
         return self._update("outbox", {"id": int(outbox_id)}, {"published_at": now_iso()})

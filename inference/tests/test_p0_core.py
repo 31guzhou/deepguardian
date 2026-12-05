@@ -1,8 +1,10 @@
 """P0 内核测试（无 MySQL）：事务回滚 / outbox 投递 / 幂等键。"""
 from __future__ import annotations
 
+import os
 import unittest
 
+from inference import flags
 from inference.relay import relay_once
 from inference.store.redis_store import MemoryCache
 from inference.store.repo import MemoryRepo
@@ -143,6 +145,26 @@ class RelayTest(unittest.TestCase):
         row = repo.outbox_due()[0]
         self.assertEqual(row["attempts"], 1)
         self.assertIn("bus down", row["last_error"])
+
+    def test_flag_off_tenant_stays_in_outbox_and_does_not_block_others(self):
+        """event_consumer 未命中：留在 outbox（不丢），attempts+1 轮转到队尾。"""
+        os.environ["DG_FLAGS"] = '{"event_consumer": {"on": false}}'
+        flags.reset_cache()
+        try:
+            repo, cache = MemoryRepo(), MemoryCache()
+            repo.outbox_add("run.finished", {"task_id": "t1"}, "t1")
+            summary = relay_once(repo, cache)
+            self.assertEqual(1, summary["skipped"])
+            self.assertEqual(0, summary["published"])
+            self.assertEqual(0, cache.events_len())
+            self.assertEqual(1, repo.outbox_pending())
+            self.assertEqual(1, repo.outbox_due()[0]["attempts"])
+        finally:
+            os.environ.pop("DG_FLAGS", None)
+            flags.reset_cache()
+        summary = relay_once(repo, cache)
+        self.assertEqual(1, summary["published"])  # 关掉 flag 后补发
+        self.assertEqual(0, repo.outbox_pending())
 
 
 if __name__ == "__main__":

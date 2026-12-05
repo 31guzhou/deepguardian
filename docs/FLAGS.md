@@ -19,7 +19,7 @@ DG_FLAGS='{"async_default": {"on": true, "percent": 10}}'
 | flag | 用途 | 引入 | owner | remove_with | 状态 |
 |---|---|---|---|---|---|
 | `async_default` | 同步 `/v1/detect/image` 对该租户切 202 异步（前端轮询就绪后按百分比放量） | v2.1 | backend | v2.3 | active（默认关） |
-| `event_consumer` | 事件消费者 webhook 灰度 | v2.1 | backend | v2.4 | reserved（消费者已落地，暂未接线） |
+| `event_consumer` | 事件出站灰度（relay 侧）：未命中的租户事件**留在 outbox 不发**（不丢，放量后补发）；未配置=全量（保持 v2.1 行为），显式 `on=false` 即全关 | v2.1 | backend | v2.4 | active（默认全量） |
 
 ## 3. 与 config 的边界
 

@@ -50,6 +50,24 @@ class ProjectionRebuildTest(unittest.TestCase):
         self.assertEqual(0, summary["created"])
         self.assertEqual([], repo.list_report_projection("t1"))
 
+    def test_backfills_ledger_seq_from_leaf(self):
+        from inference.ledger import ledger
+
+        repo = MemoryRepo()
+        task = repo.create_task({"tenant_id": "t1"})
+        sha = "a" * 64
+        repo.create_report({"task_id": task["task_id"], "report_sha256": sha, "verdict": "fake"})
+        meta = ledger.append(repo, {"task_id": task["task_id"], "report_sha256": sha})
+        rebuild_mod.rebuild(repo)
+        rows = repo.list_report_projection("t1")
+        self.assertEqual(meta["seq"], rows[0]["ledger_seq"])
+
+    def test_missing_ledger_keeps_null(self):
+        repo = MemoryRepo()
+        _seed(repo)
+        rebuild_mod.rebuild(repo)
+        self.assertIsNone(repo.list_report_projection("t1")[0]["ledger_seq"])
+
 
 if __name__ == "__main__":
     unittest.main()

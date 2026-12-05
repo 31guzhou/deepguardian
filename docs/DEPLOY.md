@@ -138,9 +138,11 @@ v2.1 新增：`DG_FLAGS`（灰度 JSON）、`DG_WEBHOOK_URL`/`DG_WEBHOOK_SECRET`
 - 探针：`/healthz` 存活恒 200（降级看 body）；`/readyz` 就绪（store/cache/channels/资产/生产门禁），
   未就绪 503。容器 healthcheck 与负载均衡都指向 `/readyz`；prometheus/网关聚合仍用 `/healthz`。
 
-应用服务编排（本机无 Docker，未构建/未运行 —— 待核查）：
+应用服务编排（本机无 Docker，未构建/未运行 —— 待核查）：inference / worker / sequencer / gateway；
+consumer 走 profile=events（需先在 `.env` 配 `DG_WEBHOOK_URL`/`DG_WEBHOOK_SECRET`）：
 
     docker compose -f DG/deploy/docker-compose.yml -f DG/deploy/docker-compose.app.yml --env-file DG/.env up -d
+    docker compose -f DG/deploy/docker-compose.yml -f DG/deploy/docker-compose.app.yml --profile events up -d
 
 镜像：`deploy/Dockerfile.inference`（Flask+worker）、`deploy/Dockerfile.gateway`（零依赖网关）；
 tag 需按内网仓库固定版本替换，禁 latest。
@@ -150,6 +152,9 @@ tag 需按内网仓库固定版本替换，禁 latest。
 - `GET /metrics`（Flask 8081，内网）：`dg_http_requests_total`、`dg_http_request_duration_seconds`、
   `dg_detect_total`、`dg_detect_degraded_total`、`dg_task_total`、`dg_callback_total`、
   `dg_queue_length`、`dg_gpu_lock_unavailable_total`、`dg_cache_up`/`dg_store_up`、`dg_build_info`。
+- v2.2 新增：`dg_events_depth` / `dg_events_dead_depth`（事件积压与死信）、`dg_outbox_pending`（flag 未命中/未发布积压）、
+  `dg_event_total{status}`（delivered/failed）、`dg_projection_age_seconds` / `dg_report_projection_rows`（列表读模型新鲜度）、
+  `dg_log_leaves` / `dg_checkpoint_age_seconds`。
 - 网关 `DG_METRICS_ENABLED=1` 时暴露 `/metrics`（dg_gateway_* 三类），直接短路、不进路由表。
 - 抓取方式：Prometheus 直接抓 `inference:8081/metrics`（集群内），**不要经公网网关**；
   多副本时各实例单独被抓取，由 Prometheus 聚合。
@@ -182,7 +187,9 @@ tag 需按内网仓库固定版本替换，禁 latest。
 - 真实 GPU 已跑通（2026-11-29）：`.venv` 内 torch 2.11.0+cu128 + RTX 5060（sm_120，8 GB）；MVSS+ResFCN 预热 1597 ms、单图深度前向 ~48 ms、warm 单次端到端 386 ms、8 并发 P50 2383 / P95 2748 ms（单卡串行，非吞吐结论）。
 - 本机已装 cv2 5.1.0：SIFT/G2NN/谱聚类/RANSAC/ZNCC 在 4 组 GT 上真实跑通（参数未标定，仅基线）。
 - 并发/压测仅 8 并发一次，未做 420 组网格扫描与长时间稳定性测试。
-- 本机无 MySQL/Redis/MinIO：存储层以 MemoryRepo/NoopCache 兜底跑通，真实持久化未验证。
+- 本机无 MySQL/Redis/MinIO 的旧结论已作废：2026-12-05 已在 `D:\data` 实起 MySQL 8.0.43 / Redis 8.12 / SeaweedFS 4.56 S3，
+  V1–V7 应用到共享 `dg` 库；真库回归 `DG_TEST_MYSQL=1 python -m unittest inference.tests.test_mysql_live`（3 项 OK，事务内回滚）。
+  仍未验证：官方 MinIO Windows 二进制、跨主机副本一致性、Docker 镜像构建。
 - PDF 导出未启用（X-16），返回 501。
 - 视频/音频/文本/深度伪造为基线实现（阈值未标定）；接口调用已落库（task/report/存证链 3 步），见 docs/MULTIMODAL.md。
 - 音频仅支持 WAV PCM（无 ffmpeg）；mp3/aac 需先转码。

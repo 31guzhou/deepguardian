@@ -153,6 +153,17 @@ def _refresh_gauges(cache: Any, repo: Any) -> None:
         METRICS.set_gauge("dg_dead_letter_depth", float(cache.dead_len()))
     except Exception:  # noqa: BLE001
         pass
+    # v2.2：事件总线积压与死信（消费不动时的第一信号）
+    try:
+        METRICS.set_gauge("dg_events_depth", float(cache.events_len()))
+        METRICS.set_gauge("dg_events_dead_depth", float(cache.dead_event_len()))
+    except Exception:  # noqa: BLE001
+        pass
+    # v2.2：outbox 未发布数（flag 未命中的租户会在这里积压）
+    try:
+        METRICS.set_gauge("dg_outbox_pending", float(repo.outbox_pending()))
+    except Exception:  # noqa: BLE001
+        pass
     try:
         from .store.repo import parse_iso
 

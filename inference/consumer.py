@@ -1,7 +1,11 @@
-"""事件消费者（v2.1 P6-2）：dg:events → webhook，至少一次 + 幂等表 + 死信。
+"""事件消费者（v2.1 P6-2 / v2.2 flag+在飞队列）：dg:events → webhook，至少一次 + 幂等表 + 死信。
 
 约定：
+- 出队即进 `dg:events:wip`（BRPOPLPUSH）；投递成功/已处理才 ack。进程崩溃后启动时
+  `reclaim_events` 把 wip 放回队首，因此最坏重复一次，业务侧按 event_id 幂等。
 - 先 `event_delivery` claim，再 POST；成功后标 delivered。同一 event_id 重投递直接跳过。
+- 灰度在 relay 侧按 `event_consumer` flag 决定是否出站：未命中的租户事件留在 outbox（不丢，放量后补发），
+  消费者不做过滤；`event_consumer` 未配置时为全量（保持 v2.1 行为）。
 - 签名：`X-DG-Signature: sha256=<hmac(secret, body)>`；secret 来自 `DG_WEBHOOK_SECRET`。
 - 投递失败进程内重试（默认 3 次，指数退避），仍失败进 `dg:events:dead`，可用 replay 脚本重放。
 
@@ -23,8 +27,9 @@ from urllib import request
 
 from .dgcommon.logging import get_logger
 from .events import event_id_of
+from .observe.metrics import METRICS
 
-__all__ = ["CONSUMER", "deliver", "consume_once", "main"]
+__all__ = ["CONSUMER", "deliver", "consume_once", "reclaim", "main"]
 
 _log = get_logger("consumer")
 CONSUMER = "webhook"
@@ -53,6 +58,18 @@ def deliver(url, body, secret="", timeout=5):
         return False, str(exc)[:200]
 
 
+def reclaim(cache) -> int:
+    """启动时回收上次崩溃遗留在 wip 的事件；返回回队条数。"""
+    try:
+        moved = cache.reclaim_events()
+    except Exception as exc:  # noqa: BLE001 - 回收失败不应阻止消费
+        _log.warning("reclaim events failed: %s", exc)
+        return 0
+    if moved:
+        _log.warning("reclaimed %d in-flight event(s) from previous run", len(moved))
+    return len(moved)
+
+
 def consume_once(repo, cache, cfg, timeout=1, attempts=3, deliver_fn=None, sleeper=time.sleep):
     item = cache.pop_event(timeout)
     if item is None:
@@ -61,12 +78,15 @@ def consume_once(repo, cache, cfg, timeout=1, attempts=3, deliver_fn=None, sleep
     event_id = event_id_of(payload if isinstance(payload, dict) else item)
     state = repo.event_delivery_claim(event_id, CONSUMER)
     if state and str(state.get("status")) == "delivered":
+        cache.ack_event(item)
         return {"consumed": 1, "skipped": 1, "event_id": event_id}
 
     url, secret = _webhook(cfg)
     if not url:
         cache.dead_event(item, "webhook_url_missing")
         repo.event_delivery_mark(event_id, CONSUMER, "failed", 0, "webhook_url_missing")
+        cache.ack_event(item)
+        METRICS.inc("dg_event_total", status="failed")
         return {"consumed": 1, "failed": 1, "event_id": event_id, "reason": "webhook_url_missing"}
 
     wire = json.dumps(item, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -77,17 +97,22 @@ def consume_once(repo, cache, cfg, timeout=1, attempts=3, deliver_fn=None, sleep
         sent += 1
         if ok:
             repo.event_delivery_mark(event_id, CONSUMER, "delivered", sent, None)
+            cache.ack_event(item)
+            METRICS.inc("dg_event_total", status="delivered")
             return {"consumed": 1, "delivered": 1, "attempts": sent, "event_id": event_id}
         if attempt + 1 < attempts:
             sleeper(min(2.0, 0.1 * (2 ** attempt)))
     cache.dead_event(item, last_error)
     repo.event_delivery_mark(event_id, CONSUMER, "failed", sent, last_error)
+    cache.ack_event(item)
+    METRICS.inc("dg_event_total", status="failed")
     _log.warning("event %s failed -> dead: %s", event_id, last_error)
     return {"consumed": 1, "failed": 1, "attempts": sent, "event_id": event_id, "reason": last_error}
 
 
 def run_forever(cfg, repo, cache, timeout=2, stop_event=None):
     stop = stop_event or _STOP
+    reclaim(cache)
     _log.info("consumer started")
     while not stop.is_set():
         try:
@@ -118,6 +143,7 @@ def main(argv=None) -> int:
         print("ERROR: 未配置 webhook（DG_WEBHOOK_URL 或 app.webhook_url）；消费者拒绝启动")
         return 2
     repo, cache = get_repo(cfg), get_cache(cfg)
+    reclaim(cache)
 
     if args.once:
         summary = consume_once(repo, cache, cfg, timeout=args.timeout, attempts=args.attempts)

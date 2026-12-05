@@ -709,6 +709,20 @@ def _object_put(cfg: Any, bucket: str, key: str, data: bytes) -> None:
         _log.warning("object put failed (%s/%s): %s", bucket, key, exc)
 
 
+def _object_get(cfg: Any, bucket: str, key: str) -> Optional[bytes]:
+    """跨主机读上传件：本机文件缺失时从对象桶取；未启用 minio（local 兜底）返回 None。"""
+    try:
+        from ..store import objects as objects_mod
+
+        store = objects_mod.get_objects(cfg)
+        if getattr(store, "driver", "local") == "local":
+            return None
+        return store.get_bytes(bucket, key)
+    except Exception as exc:  # noqa: BLE001 - 取不到按文件缺失处理
+        _log.warning("object get failed (%s/%s): %s", bucket, key, exc)
+        return None
+
+
 def _safe_update_task(repo: Any, task_id: str, status: str, error_code: Optional[str],
                       content_type: str = "image") -> None:
     try:
@@ -892,14 +906,19 @@ def run_multimodal(
 
 
 def execute_task(task_row: Dict[str, Any], cfg: Any, repo: Any, cache: Any) -> Dict[str, Any]:
-    """worker 消费已入队任务：从 file_path 读字节，执行并落库。"""
+    """worker 消费已入队任务：本机 file_path 优先，缺失时从对象桶取回（跨主机 API/worker）。"""
     task_id = task_row["task_id"]
-    file_path = task_row.get("file_path")
-    if not file_path or not os.path.exists(file_path):
+    file_path = task_row.get("file_path") or ""
+    filename = os.path.basename(file_path) or ("%s.bin" % task_id)
+    image_bytes = None
+    if file_path and os.path.exists(file_path):
+        with open(file_path, "rb") as fh:
+            image_bytes = fh.read()
+    if image_bytes is None:
+        image_bytes = _object_get(cfg, "dg-upload", "%s/%s" % (task_id, filename))
+    if image_bytes is None:
         _safe_update_task(repo, task_id, "failed", "file_missing")
         raise DGError("invalid_image", "任务文件不存在: %s" % file_path)
-    with open(file_path, "rb") as fh:
-        image_bytes = fh.read()
     _safe_update_task(repo, task_id, "running", None)
     try:
         repo.update_task(task_id, started_at=now_iso())
@@ -962,6 +981,7 @@ def run_batch(
         file_path = os.path.join(upload_dir, "%s_%s" % (task_id, safe_name))
         with open(file_path, "wb") as fh:
             fh.write(blob)
+        _object_put(cfg, "dg-upload", "%s/%s" % (task_id, os.path.basename(file_path)), blob)
         row = {
             "task_id": task_id,
             "batch_id": batch_id,

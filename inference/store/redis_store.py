@@ -9,6 +9,9 @@
     dg:cb:retry                 回调重试 zset（score = 下次投递时间戳）
     dg:lock:gpu                 GPU 互斥锁（SET NX PX 30s）
     dg:rl:{api_key}:{minute}    限流计数（TTL 60 秒）
+    dg:events                   事件队列（outbox relay LPUSH / 消费者 BRPOPLPUSH 出队）
+    dg:events:wip               在飞事件（投递成功 ack；进程崩溃后启动时 reclaim 回队）
+    dg:events:dead              事件死信（原事件体 + reason/at，可 replay）
 redis 延迟 import；不可用时 get_cache 回退 MemoryCache，detail 标"redis 不可用（待核查）"，不阻塞主流程。
 """
 from __future__ import annotations
@@ -127,9 +130,24 @@ class Cache:
         return int(self.client().llen(self._k("events")))
 
     def pop_event(self, timeout=1):
-        """消费者取一条事件（BRPOP 右端，与 relay 的 LPUSH 组成 FIFO）。"""
-        item = self.client().brpop(self._k("events"), timeout=max(1, int(timeout or 1)))
-        return None if not item else json.loads(item[1])
+        """消费者取一条事件（BRPOPLPUSH：移入 events:wip，投递成功后 ack_event 移出）。"""
+        raw = self.client().brpoplpush(self._k("events"), self._k("events:wip"),
+                                       timeout=max(1, int(timeout or 1)))
+        return None if raw is None else json.loads(raw)
+
+    def ack_event(self, body):
+        """投递成功/已处理：从 wip 移出（崩溃则留待 reclaim_events 回队重投）。"""
+        return self.client().lrem(self._k("events:wip"), 0, json.dumps(body or {}, ensure_ascii=False))
+
+    def reclaim_events(self, limit=100):
+        """启动时回收上次进程遗留在 wip 的事件（放回队首；至少一次语义下可能重复）。"""
+        out = []
+        for _ in range(max(1, int(limit or 1))):
+            raw = self.client().rpoplpush(self._k("events:wip"), self._k("events"))
+            if raw is None:
+                break
+            out.append(raw)
+        return out
 
     def requeue_event(self, body):
         """死信重放：把原始事件体放回队列左端。"""
@@ -226,6 +244,7 @@ class MemoryCache(Cache):
         self._wip = {}
         self._dead = []
         self._events = []
+        self._events_wip = []
         self._events_dead = []
 
     def health(self):
@@ -308,7 +327,26 @@ class MemoryCache(Cache):
 
     def pop_event(self, timeout=1):
         with self._lock:
-            return self._events.pop(0) if self._events else None
+            if not self._events:
+                return None
+            body = self._events.pop(0)
+            self._events_wip.append(body)
+            return dict(body)
+
+    def ack_event(self, body):
+        with self._lock:
+            for idx, item in enumerate(self._events_wip):
+                if item == body:
+                    self._events_wip.pop(idx)
+                    break
+            return len(self._events_wip)
+
+    def reclaim_events(self, limit=100):
+        with self._lock:
+            moved = list(self._events_wip)
+            self._events_wip = []
+            self._events[:0] = moved
+            return moved
 
     def requeue_event(self, body):
         with self._lock:

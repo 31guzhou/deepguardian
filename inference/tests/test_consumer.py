@@ -5,7 +5,7 @@ import os
 import unittest
 from unittest import mock
 
-from inference.consumer import CONSUMER, consume_once
+from inference.consumer import CONSUMER, consume_once, reclaim
 from inference.dgcommon.config import load_config
 from inference.events import EVENT_VERSION, event_envelope, event_id_of
 from inference.store.redis_store import MemoryCache
@@ -93,6 +93,17 @@ class ConsumerTest(unittest.TestCase):
         out = consume_once(self.repo, self.cache, self.cfg, deliver_fn=lambda *a: (True, ""))
         self.assertEqual(1, out["delivered"])
         self.assertEqual("delivered", self.repo.event_delivery_get(env["event_id"], CONSUMER)["status"])
+
+    def test_ack_clears_inflight_and_reclaim_redelivers(self):
+        env = _publish(self.cache)
+        consume_once(self.repo, self.cache, self.cfg, deliver_fn=lambda *a: (True, ""))
+        self.assertEqual(0, reclaim(self.cache))  # 成功后 wip 为空
+        # 模拟崩溃：出队未 ack，重启后 reclaim 回队并重投（业务按 event_id 幂等）
+        self.cache.publish_event("run.finished", env)
+        self.assertIsNotNone(self.cache.pop_event(timeout=0))
+        self.assertEqual(1, reclaim(self.cache))
+        out = consume_once(self.repo, self.cache, self.cfg, deliver_fn=lambda *a: (True, ""))
+        self.assertEqual(1, out["skipped"])
 
 
 if __name__ == "__main__":

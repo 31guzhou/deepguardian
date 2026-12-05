@@ -42,10 +42,16 @@
 | T22 | HTTP 端口级 smoke（craf 字段 + legacy 契约） | 已完成 | `scripts/http_e2e.py`（27→35 项）、`var/http_probe_craf.json`、`var/ckpt/http-smoke.md` | 起 8081（真实 torch/cv2）+8080 后 `python scripts/http_e2e.py` → **35/35 PASS** | 真实图经网关：craf_mode=unified、sources=dense,sparse,block、scores dense .418/sparse .801/block .380、**evidence_graph 未被裁剪（10 nodes/7 edges）**、六件套与 trad_ms 完好 → B6 只剩前端视图 |
 | T23 | 阈值敏感性扫描（OFAT，不做标定） | 已完成 | `bench/sensitivity.py`、`bench/results/sensitivity_realB.csv`、`bench/RESULTS.md` | `python -m bench.sensitivity --set-dir var/evalset/realB --out bench/results/sensitivity_realB.csv` → 12 轴点 × 104 张 | 结论：min_pairs_density 12→20/30 用 removal(−0.038/−0.074) 换 clean(+0.015/+0.025)；min_confidence 0.3~0.9 像素上全平（Q-GATE 触发也改不了 mask）；block_weight 0.3~0.5 全平、0.8 跨 τ 后全降 → B9 确认；**阈值仍全部待标定** |
 | T24 | v2.1 演进纪律（forward-only + 弃用双坐标） | 已完成 | `docs/MIGRATION_POLICY.md`、`scripts/check_migrations.py`、`inference/tests/test_migration_policy.py`、`var/research/{source-analysis/04-evolution-and-worker-semantics.md,backend-iteration-v2.1.md}` | `python scripts/check_migrations.py` → 0；`python -m unittest inference.tests.test_migration_policy` → 4 OK | P4-2/P5/P6/P7 见 T25 |
-| T25 | v2.1 P4-2/P5/P6/P7（flag/异步契约/事件闭环/信任锚/迁移） | 已完成 | `inference/flags.py`、`inference/events.py`、`inference/consumer.py`、`scripts/{rebuild_projection,replay_events,check_schema,publish_pubkey}.py`、`V7__event_delivery.sql`、`docs/{FLAGS,TRUST}.md` | `unittest discover` 523 OK(skipped=5)；`check_schema` 0（7 迁移/14 表）；relay/sequencer `--once` 0；`dg_verify --trusted-key` VERIFIED | 待做：跨主机异步对象回退、事件积压指标、消费者并发/延迟重试、投影 ledger_seq 回填、启动脚本接入 check_schema；前端轮询后切 `async_default`；webhook 实际配置；前端复验页。完整清单与回滚见 `docs/HANDOVER.md` |
+| T25 | v2.1 P4-2/P5/P6/P7（flag/异步契约/事件闭环/信任锚/迁移） | 已完成 | `inference/flags.py`、`inference/events.py`、`inference/consumer.py`、`scripts/{rebuild_projection,replay_events,check_schema,publish_pubkey}.py`、`V7__event_delivery.sql`、`docs/{FLAGS,TRUST}.md` | `unittest discover` 523 OK(skipped=5)；`check_schema` 0（7 迁移/14 表）；relay/sequencer `--once` 0；`dg_verify --trusted-key` VERIFIED | 见 T26（P1 缺口已补）与 `docs/HANDOVER.md` |
+| T26 | v2.2 P1 架构补齐（跨主机异步/事件可观测与出站灰度/消费者在飞队列/ledger_seq 回填/脚本同步/真库回归） | 已完成 | `inference/orchestrator/pipeline.py`（`_object_get`）、`inference/{relay,consumer,store/redis_store,store/repo,observe/metrics,app}.py`、`scripts/{rebuild_projection,start_all.ps1,verify_all.ps1}`、`inference/tests/{test_object_fallback,test_mysql_live,test_consumer,test_projection_rebuild,test_p0_core}.py`、`deploy/docker-compose*.yml` | `unittest discover` **535 OK(skipped=8)**；`DG_TEST_MYSQL=1` 真库 3 项 OK；bench 25 OK/3；gateway 46/46；compile/audit/check_migrations/check_docs/check_schema 全 0 | 未做：总线保留/消费位点、消费者多副本租约、前端复验页（前端主仓）、LICENSE 选择。见 HANDOVER §3 |
 
 ## 3. 最近验证基线（改动后必须重新跑并更新本行）
 
+> 2026-12-05 v2.2 P1 架构补齐：inference **535** OK（skipped=8）/ bench 25 OK（skipped=3）/ gateway 46/46 /
+> compile/audit/check_migrations/check_docs/check_schema 全 0；`DG_TEST_MYSQL=1` 真库回归 3 项 OK（事务回滚/14 表/投影）；
+> 新增：跨主机对象回退（`_object_get`，批任务也写桶）、`dg_events_depth`/`dg_events_dead_depth`/`dg_outbox_pending`、
+> 事件出站灰度（relay 侧 `event_consumer`，未命中留 outbox 不丢）+ 消费者 `dg:events:wip` 崩溃回队、投影 `ledger_seq` 回填、
+> `start_all` 接 check_schema/sequencer/consumer、`verify_all` 12 段（+schema 就绪 +迁移 lint）、compose 补 sequencer/consumer（profile=events）。
 > 2026-12-05 v2.1 执行（P4-2/P5/P6/P7）：inference **523** OK（skipped=5）/
 > 交接文档：`docs/HANDOVER.md`（现状/未做/回滚/下一步）；工作日志：`docs/WORKLOG.md`（append-only）。
 > `check_schema.py` 0（迁移 7 个 / 表 14 张）/ relay、sequencer `--once` 0 / `demo_proof.py` 0 /
@@ -73,10 +79,11 @@
 
 | 门禁 | 命令 | 期望 |
 |---|---|---|
-| inference 单测 | `python -m unittest discover -s inference/tests -t .` | 493 tests OK（skipped=5） |
+| inference 单测 | `python -m unittest discover -s inference/tests -t .` | 535 tests OK（skipped=8；含 MySQL 真库 3 项，默认 skip） |
 | bench 单测 | `python -m unittest discover -s bench/tests -t .` | 25 tests OK（skipped=3） |
 | 能力审计 | `python scripts/audit_capabilities.py` | exit 0，PASS |
 | 文档漂移 | `set DG_NODE=<bundled node> & python scripts/check_docs.py` | exit 0，PASS（无 DG_NODE 会 FileNotFoundError，属环境问题） |
+| MySQL 真库回归 | `set DG_TEST_MYSQL=1 & python -m unittest inference.tests.test_mysql_live` | 3 tests OK（事务回滚/14 表/投影；无 MySQL 时整类 skip） |
 | CRAF 4 图 | `python bench/eval_craf_kernels.py` | K1 0.089/0.195/0.023/0.000；all4 0.089/0.195/0.220/0.010 |
 
 ## 4. 已知缺陷 / 风险（复核时优先看）
