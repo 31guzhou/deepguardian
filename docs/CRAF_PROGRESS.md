@@ -43,11 +43,13 @@
 | T23 | 阈值敏感性扫描（OFAT，不做标定） | 已完成 | `bench/sensitivity.py`、`bench/results/sensitivity_realB.csv`、`bench/RESULTS.md` | `python -m bench.sensitivity --set-dir var/evalset/realB --out bench/results/sensitivity_realB.csv` → 12 轴点 × 104 张 | 结论：min_pairs_density 12→20/30 用 removal(−0.038/−0.074) 换 clean(+0.015/+0.025)；min_confidence 0.3~0.9 像素上全平（Q-GATE 触发也改不了 mask）；block_weight 0.3~0.5 全平、0.8 跨 τ 后全降 → B9 确认；**阈值仍全部待标定** |
 | T24 | v2.1 演进纪律（forward-only + 弃用双坐标） | 已完成 | `docs/MIGRATION_POLICY.md`、`scripts/check_migrations.py`、`inference/tests/test_migration_policy.py`、`var/research/{source-analysis/04-evolution-and-worker-semantics.md,backend-iteration-v2.1.md}` | `python scripts/check_migrations.py` → 0；`python -m unittest inference.tests.test_migration_policy` → 4 OK | P4-2/P5/P6/P7 见 T25 |
 | T25 | v2.1 P4-2/P5/P6/P7（flag/异步契约/事件闭环/信任锚/迁移） | 已完成 | `inference/flags.py`、`inference/events.py`、`inference/consumer.py`、`scripts/{rebuild_projection,replay_events,check_schema,publish_pubkey}.py`、`V7__event_delivery.sql`、`docs/{FLAGS,TRUST}.md` | `unittest discover` 523 OK(skipped=5)；`check_schema` 0（7 迁移/14 表）；relay/sequencer `--once` 0；`dg_verify --trusted-key` VERIFIED | 见 T26（P1 缺口已补）与 `docs/HANDOVER.md` |
-| T26 | v2.2 P1 架构补齐（跨主机异步/事件可观测与出站灰度/消费者在飞队列+多副本安全/ledger_seq 回填/脚本同步/真库回归） | 已完成 | `inference/orchestrator/pipeline.py`（`_object_get`）、`inference/{relay,consumer,store/redis_store,store/repo,observe/metrics,app,flags}.py`、`scripts/{rebuild_projection,replay_outbox,start_all.ps1,verify_all.ps1}`、`inference/tests/{test_object_fallback,test_mysql_live,test_consumer,test_projection_rebuild,test_p0_core,test_flags,test_replay_outbox}.py`、`deploy/docker-compose*.yml` | `unittest discover` **540 OK(skipped=8)**；`DG_TEST_MYSQL=1` 真库 3 项 OK；bench 25 OK/3；gateway 46/46；compile/audit/check_migrations/check_docs/check_schema 全 0 | 未做：总线保留默认策略/消费位点（已有人工重发脚本）、长退避重试队列、前端复验页（前端主仓）、LICENSE 选择。见 HANDOVER §3 |
+| T26 | v2.2 P1 架构补齐（跨主机异步/事件可观测与出站灰度/消费者在飞队列+多副本安全/ledger_seq 回填/脚本同步/真库回归） | 已完成 | `inference/orchestrator/pipeline.py`（`_object_get`）、`inference/{relay,consumer,store/redis_store,store/repo,observe/metrics,app,flags}.py`、`scripts/{rebuild_projection,replay_outbox,start_all.ps1,verify_all.ps1}`、`inference/tests/{test_object_fallback,test_mysql_live,test_consumer,test_projection_rebuild,test_p0_core,test_flags,test_replay_outbox}.py`、`deploy/docker-compose*.yml` | `unittest discover` **547 OK(skipped=8)**；`DG_TEST_MYSQL=1` 真库 3 项 OK；bench 25 OK/3；gateway 46/46；compile/audit/check_migrations/check_docs/check_schema 全 0 | 未做：总线保留默认策略/消费位点（已有人工重发脚本）、长退避重试队列、前端复验页（前端主仓）、LICENSE 选择。见 HANDOVER §3 |
+| T27 | v2.2 收尾（延迟重试/位点与保留开关/webhook 演练/DB 分权/信任锚/前端复验页） | 已完成 | `inference/store/redis_store.py`（retry/cursor/events_max）、`inference/consumer.py`（`_claim_next`/延迟重试）、`scripts/webhook_sink.py`、`scripts/db_roles.sql`（已执行）、`keys/{dg_ed25519.pub.pem,SHA256SUMS}`、`docs/TRUST.md`、`web/src/pages/p-verify/`、`inference/tests/{test_consumer,test_webhook_sink}.py` | 547 OK(skipped=8)；webhook 真投递演练（首投 + 5s 重试）成功；`dg_verify --trusted-key keys/...` VERIFIED；DB 角色探针全过 | 未做：生产 sink 接入、指纹对外发布动作、`web/dist` 重建（app 仓库 build_web.ps1）、LICENSE 选择。见 HANDOVER §3 |
 
 ## 3. 最近验证基线（改动后必须重新跑并更新本行）
 
-> 2026-12-05 v2.2 P1 架构补齐：inference **540** OK（skipped=8）/ bench 25 OK（skipped=3）/ gateway 46/46 /
+> 2026-12-05 v2.2 收尾：inference **547** OK（skipped=8）；事件延迟重试（dg:events:retry 5/10/20s→死信）、消费位点（dg:events:cursor）、保留开关 store.redis.events_max（默认无界）；webhook 端到端演练（本地 sink + HMAC，首投与 5s 重试均成功）；DB 角色 dg_app/dg_ro/dg_ops 已执行并探针验证；信任锚入库（keys/ + SHA256SUMS）；前端复验页代码交付（dist 待重建）。
+> 2026-12-05 v2.2 P1 架构补齐：inference **547** OK（skipped=8）/ bench 25 OK（skipped=3）/ gateway 46/46 /
 > compile/audit/check_migrations/check_docs/check_schema 全 0；`DG_TEST_MYSQL=1` 真库回归 3 项 OK（事务回滚/14 表/投影）；
 > 新增：跨主机对象回退（`_object_get`，批任务也写桶）、`dg_events_depth`/`dg_events_dead_depth`/`dg_outbox_pending`、
 > 事件出站灰度（relay 侧 `event_consumer`，未命中留 outbox 不丢）+ 消费者 `dg:events:wip` 崩溃回队 + 多副本心跳门控、投影 `ledger_seq` 回填、
@@ -79,7 +81,7 @@
 
 | 门禁 | 命令 | 期望 |
 |---|---|---|
-| inference 单测 | `python -m unittest discover -s inference/tests -t .` | 540 tests OK（skipped=8；含 MySQL 真库 3 项，默认 skip） |
+| inference 单测 | `python -m unittest discover -s inference/tests -t .` | 547 tests OK（skipped=8；含 MySQL 真库 3 项，默认 skip） |
 | bench 单测 | `python -m unittest discover -s bench/tests -t .` | 25 tests OK（skipped=3） |
 | 能力审计 | `python scripts/audit_capabilities.py` | exit 0，PASS |
 | 文档漂移 | `set DG_NODE=<bundled node> & python scripts/check_docs.py` | exit 0，PASS（无 DG_NODE 会 FileNotFoundError，属环境问题） |

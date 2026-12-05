@@ -13,16 +13,27 @@
 
 ## 2. 发布流程
 
+本仓已经放了**可对外发布的信任锚**（公钥是公开信息，私钥不在仓库）：
+
+| 文件 | 内容 |
+|---|---|
+| [keys/dg_ed25519.pub.pem](../keys/dg_ed25519.pub.pem) | Ed25519 公钥（PEM） |
+| [keys/SHA256SUMS](../keys/SHA256SUMS) | 公钥文件 SHA-256（发布指纹 `4c29a1c14d1ecec6af834913ae4cbc22b72c841ddffea406ce6a613c4e3c1a9a`） |
+
 ```bash
-python scripts/publish_pubkey.py --out keys/dg_ed25519.pub.pem
-# 输出 fingerprint_sha256=...
+python scripts/publish_pubkey.py --out keys/dg_ed25519.pub.pem   # 重新导出（内容不变）
+sha256sum keys/dg_ed25519.pub.pem                               # 应等于 keys/SHA256SUMS
 ```
 
 1. 把公钥文件与指纹通过**独立渠道**发布（官网/比赛材料/纸质凭证），不要和 bundle 一起发。
-2. 复验方拿到公钥后计算 `sha256sum`，与公布指纹比对。
+   本仓的 `keys/` 目录是最低成本的发布位（复验方可直接取用 + 比对下载内容的 sha256）。
+2. 复验方拿到公钥后计算 `sha256sum`，与公布指纹（`keys/SHA256SUMS` 或比赛材料）比对。
 3. 验证据包：`--trusted-key`。
 
 私钥在 `DG_SIGNING_KEY_PATH` 或 `var/keys/dg_ed25519.pem`，**不进仓库、不进 bundle**。
+
+> 边界：本仓只能保证"公钥+指纹从哪里取"；真正的**对外渠道**（官网/证书/赛方材料）仍需有人发一次。
+> 在该动作完成前，只能说"信任锚已就绪、可被独立获取"，不能说"已对外公布"。
 
 ## 3. 轮换与吊销
 
@@ -40,5 +51,6 @@ bundle 的 `pubkey` 字段用于**离线自包含**；`--trusted-key` 用于**�
 
 ```bash
 python -m unittest inference.tests.test_ledger_bundle   # 含 trusted-key 正/反例
-python scripts/dg_verify.py var/demo/bundle.json --trusted-key var/keys/dg_ed25519.pub.pem
+python scripts/dg_verify.py var/demo/bundle.json --trusted-key keys/dg_ed25519.pub.pem
+sha256sum keys/dg_ed25519.pub.pem                        # 与 keys/SHA256SUMS 一致
 ```

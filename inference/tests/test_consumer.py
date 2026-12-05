@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import time
 import unittest
 from unittest import mock
 
@@ -63,7 +64,7 @@ class ConsumerTest(unittest.TestCase):
         def down(url, body, secret=""):
             return False, "boom"
 
-        out = consume_once(self.repo, self.cache, self.cfg, attempts=2,
+        out = consume_once(self.repo, self.cache, self.cfg, attempts=2, rounds=1,
                            deliver_fn=down, sleeper=lambda _s: None)
         self.assertEqual(1, out["failed"])
         self.assertEqual(1, self.cache.dead_event_len())
@@ -82,7 +83,7 @@ class ConsumerTest(unittest.TestCase):
 
     def test_dead_event_replay_delivers(self):
         env = _publish(self.cache)
-        consume_once(self.repo, self.cache, self.cfg, attempts=1,
+        consume_once(self.repo, self.cache, self.cfg, attempts=1, rounds=1,
                      deliver_fn=lambda *a: (False, "down"), sleeper=lambda _s: None)
         dead = self.cache.pop_dead_event()
         self.assertIsNotNone(dead)
@@ -123,5 +124,41 @@ class ConsumerTest(unittest.TestCase):
         self.assertEqual([], self.cache.consumer_alive())
 
 
+
+    def test_transient_failure_queues_delayed_retry(self):
+        env = _publish(self.cache)
+        out = consume_once(self.repo, self.cache, self.cfg, attempts=1, rounds=3,
+                           deliver_fn=lambda *a: (False, "down"), sleeper=lambda _s: None,
+                           retry_base_s=1)
+        self.assertEqual(1, out["queued"])
+        self.assertEqual(1, out["round"])
+        self.assertEqual(1, self.cache.retry_len())
+        row = self.repo.event_delivery_get(env["event_id"], CONSUMER)
+        self.assertEqual("retrying", row["status"])
+        meta = self.cache.pop_retry(now_ts=time.time() + 3600)
+        self.assertIsNotNone(meta)
+        self.assertEqual(env["event_id"], meta["body"]["payload"]["event_id"])
+        self.assertEqual(1, meta["attempts"])
+
+    def test_retry_rounds_then_dead(self):
+        env = _publish(self.cache)
+        self.cache.retry_event({"topic": "run.finished", "payload": env, "at": 0}, delay=0, attempts=2)
+        out = consume_once(self.repo, self.cache, self.cfg, attempts=1, rounds=3,
+                           deliver_fn=lambda *a: (False, "down"), sleeper=lambda _s: None)
+        self.assertEqual(1, out["failed"])
+        self.assertEqual(1, self.cache.dead_event_len())
+
+    def test_cursor_records_last_delivered(self):
+        env = _publish(self.cache)
+        consume_once(self.repo, self.cache, self.cfg, deliver_fn=lambda *a: (True, ""))
+        self.assertEqual(env["event_id"], self.cache.event_cursor()["event_id"])
+
+    def test_retention_cap_trims_oldest(self):
+        cfg = _cfg()
+        cfg.with_override("store.redis.events_max", 2)
+        cache = MemoryCache(cfg)
+        for n in range(3):
+            cache.publish_event("run.finished", event_envelope("run.finished", "t%d" % n, {}))
+        self.assertEqual(2, cache.events_len())
 if __name__ == "__main__":
     unittest.main()

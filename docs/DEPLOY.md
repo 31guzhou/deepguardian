@@ -152,7 +152,7 @@ tag 需按内网仓库固定版本替换，禁 latest。
 - `GET /metrics`（Flask 8081，内网）：`dg_http_requests_total`、`dg_http_request_duration_seconds`、
   `dg_detect_total`、`dg_detect_degraded_total`、`dg_task_total`、`dg_callback_total`、
   `dg_queue_length`、`dg_gpu_lock_unavailable_total`、`dg_cache_up`/`dg_store_up`、`dg_build_info`。
-- v2.2 新增：`dg_events_depth` / `dg_events_dead_depth`（事件积压与死信）、`dg_outbox_pending`（flag 未命中/未发布积压）、
+- v2.2 新增：`dg_events_depth` / `dg_events_dead_depth` / `dg_events_retry_depth`（延迟重试队列）、`dg_event_cursor_age_seconds`（最近成功投递位点）、`dg_outbox_pending`（flag 未命中/未发布积压）、
   `dg_event_total{status}`（delivered/failed）、`dg_projection_age_seconds` / `dg_report_projection_rows`（列表读模型新鲜度）、
   `dg_log_leaves` / `dg_checkpoint_age_seconds`。
 - 网关 `DG_METRICS_ENABLED=1` 时暴露 `/metrics`（dg_gateway_* 三类），直接短路、不进路由表。

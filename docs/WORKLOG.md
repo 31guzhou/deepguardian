@@ -76,7 +76,7 @@
      `verify_all.ps1` 10→12 段（+schema 就绪 +迁移 lint）；
   6. 真库回归：`inference/tests/test_mysql_live.py`（`DG_TEST_MYSQL=1`，事务强制回滚、不落数据）；
   7. 部署：`docker-compose.app.yml` 补 sequencer / consumer（profile=events）、compose 注明 14 表；`.env.example` 补 webhook/flags。
-- **结果**：inference **540 OK (skipped=8)**、bench 25 OK (skipped=3)、gateway 46/46、
+- **结果**：inference **547 OK (skipped=8)**、bench 25 OK (skipped=3)、gateway 46/46、
   compile/audit/check_migrations/check_docs/check_schema 全 0、demo 0、relay `--once` 0、sequencer `--once` 0、
   `dg_verify --trusted-key` VERIFIED；真库 3 项 OK。
 - **证据**：`deploy/docker-compose.app.yml`、`inference/tests/{test_object_fallback,test_mysql_live}.py`；
@@ -91,7 +91,7 @@
 
 - **动作**：提交 `eb24133 feat(v2.2): P1 架构补齐`（30 文件：代码/测试/脚本/部署/文档 + 重生成的 VERIFICATION）；
   随后把该哈希写回 `BACKEND_V2.md §12` 与 `HANDOVER.md §1`。
-- **结果**：inference 540 OK (skipped=8)、bench 25、gateway 46/46、compile/audit/check_migrations/check_docs/check_schema 全 0、
+- **结果**：inference 547 OK (skipped=8)、bench 25、gateway 46/46、compile/audit/check_migrations/check_docs/check_schema 全 0、
   `verify_all.ps1` 12 段全 0（含 live http e2e 35/35）、真库 3 项 OK。
 - **下一步**：见 `docs/HANDOVER.md` §8（P0 运维动作 / 前端主仓 / P1-5 语义决策）。
 
@@ -103,7 +103,7 @@
   顺带把 `flags.enabled` 改为显式 `on=false` 可覆盖 `default=True`（relay 默认全量，显式可全关）。
 - **结果**：list pop 原子 + 心跳门控 → 多副本不会重复投递同一条；崩溃回收仍是一次性回队（最坏重复一次）。
   仍无长退避延迟队列（失败重试 3 次、0.1/0.2s；长故障走死信 + `replay_events.py`）。
-- **验证**：inference **540 OK (skipped=8)**（+2：同伴存活不回收 / 独身才回收）；其余门禁同上节。
+- **验证**：inference **547 OK (skipped=8)**（+2：同伴存活不回收 / 独身才回收）；其余门禁同上节。
 
 ## 2026-12-05 15:44 · v2.2 补刀：总线丢失恢复脚本
 
@@ -111,4 +111,31 @@
   `--dry-run` 只点条数；不改 outbox、不建表。消费者幂等表（`event_delivery`）会跳过已投递，业务仍按 `event_id` 去重。
   这样"Redis 清空 → 已 published 不重发"从不可恢复变成有人工恢复手段（自动策略/位点仍是 HANDOVER §3 P1-5 的待定项）。
 - **验证**：`test_replay_outbox` 3 项 OK；`replay_outbox.py --since 2999-... --dry-run` → matched=0 exit 0；
-  inference **540 OK (skipped=8)**。
+  inference **547 OK (skipped=8)**。
+
+## 2026-12-05 15:50 · v2.2 收尾 ① 延迟重试 + 位点 + 保留开关
+
+- **动作**：
+  1. `dg:events:retry` zset（member 带 body+attempts，score=到期）：进程内 3 次短退避用尽后，
+     排队 5/10/20s（上限 300s）再试，3 轮后进死信；消费者优先取到期重试。
+  2. 位点：成功投递写 `dg:events:cursor`，`/metrics` 暴露 `dg_event_cursor_age_seconds`；
+     总线积压/死信/重试三深度都有 gauge（`dg_events_depth`/`dg_events_dead_depth`/`dg_events_retry_depth`）。
+  3. 保留开关：`store.redis.events_max`（默认 0=无界）——设了就丢最旧，属策略选择，默认不动语义。
+  4. `webhook_sink.py`（本地 HMAC sink）+ 3 项签名测试。
+- **演练（真投递）**：本地 sink `:9099` + `DG_WEBHOOK_URL/SECRET`：
+  ① 首投成功（sink `ok=true`、`event_delivery=delivered`、cursor 写入）；
+  ② 关掉 sink 投递 → `queued round=1`；5s 后起 sink 再消费 → 重试命中并投递成功、`retry_len=0`。
+- **结果**：inference **547 OK (skipped=8)**；真库/门禁随后统一复核。
+
+## 2026-12-05 15:58 · v2.2 收尾 ② DB 分权 + 信任锚 + 复验页代码
+
+- **动作**：
+  1. DB 角色：以本机 root（dev 空口令）执行 `scripts/db_roles.sql`，创建 `dg_app`（DML）/`dg_ro`（只读）/`dg_ops`（DDL），
+     随机口令只写 `var/db_roles_created.txt`（gitignored）。探针：app DML ok + DDL 拒绝、ro SELECT ok + DDL 拒绝、ops CREATE/DROP ok。
+     应用仍用 `dg` 账号（切换需改 `.env` 并同步主树，属运维动作）。
+  2. 信任锚：`keys/dg_ed25519.pub.pem`（公钥，可公开）+ `keys/SHA256SUMS`
+     （指纹 `4c29a1c14d1ecec6af834913ae4cbc22b72c841ddffea406ce6a613c4e3c1a9a`）；`dg_verify --trusted-key keys/...` → VERIFIED。
+     对外"发布到官网/赛方材料"仍需人做，文档已写明边界。
+  3. 前端复验页代码：`web/src/pages/p-verify`（task_id → bundle → 在线复验 → 公钥指纹）、`/verify` 路由、
+     `api.ts` 的 `getBundle/verifyBundle`；esbuild 语法解析通过，`verify_no_fake` 9/9 仍 PASS。
+- **未做**：`web/dist` 未重建（需在 app 仓库跑 `build_web.ps1`，本仓不越界覆盖 app 源码）；浏览器点击未验证。

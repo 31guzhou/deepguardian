@@ -96,8 +96,17 @@ def begin(cache, consumer_id=_ID) -> int:
     return len(peers)
 
 
-def consume_once(repo, cache, cfg, timeout=1, attempts=3, deliver_fn=None, sleeper=time.sleep):
-    item = cache.pop_event(timeout)
+def _claim_next(cache, timeout):
+    """先取到期延迟重试（返回轮次 2..），没有再取新事件（轮次 1）。"""
+    meta = cache.pop_retry()
+    if meta is not None:
+        return meta.get("body"), int(meta.get("attempts") or 0) + 1
+    return cache.pop_event(timeout), 1
+
+
+def consume_once(repo, cache, cfg, timeout=1, attempts=3, deliver_fn=None, sleeper=time.sleep,
+                 rounds=3, retry_base_s=5):
+    item, round_no = _claim_next(cache, timeout)
     if item is None:
         return {"consumed": 0}
     payload = item.get("payload") if isinstance(item, dict) else None
@@ -124,10 +133,21 @@ def consume_once(repo, cache, cfg, timeout=1, attempts=3, deliver_fn=None, sleep
         if ok:
             repo.event_delivery_mark(event_id, CONSUMER, "delivered", sent, None)
             cache.ack_event(item)
+            with contextlib.suppress(Exception):
+                cache.event_cursor_set(event_id)
             METRICS.inc("dg_event_total", status="delivered")
             return {"consumed": 1, "delivered": 1, "attempts": sent, "event_id": event_id}
         if attempt + 1 < attempts:
             sleeper(min(2.0, 0.1 * (2 ** attempt)))
+    if int(round_no) < max(1, int(rounds or 1)):
+        delay = min(300.0, float(retry_base_s) * (2 ** (int(round_no) - 1)))
+        cache.retry_event(item, delay=delay, attempts=int(round_no))
+        repo.event_delivery_mark(event_id, CONSUMER, "retrying", sent, last_error)
+        cache.ack_event(item)
+        METRICS.inc("dg_event_total", status="retrying")
+        _log.warning("event %s failed -> retry round %s in %.0fs: %s", event_id, round_no, delay, last_error)
+        return {"consumed": 1, "queued": 1, "round": int(round_no), "event_id": event_id,
+                "reason": last_error}
     cache.dead_event(item, last_error)
     repo.event_delivery_mark(event_id, CONSUMER, "failed", sent, last_error)
     cache.ack_event(item)

@@ -157,6 +157,15 @@ def _refresh_gauges(cache: Any, repo: Any) -> None:
     try:
         METRICS.set_gauge("dg_events_depth", float(cache.events_len()))
         METRICS.set_gauge("dg_events_dead_depth", float(cache.dead_event_len()))
+        METRICS.set_gauge("dg_events_retry_depth", float(cache.retry_len()))
+    except Exception:  # noqa: BLE001
+        pass
+    # v2.2：消费位点（最近一次成功投递事件的时间戳）
+    try:
+        cursor = cache.event_cursor()
+        if cursor:
+            METRICS.set_gauge("dg_event_cursor_age_seconds",
+                              max(0.0, time.time() - float(cursor.get("at") or 0)))
     except Exception:  # noqa: BLE001
         pass
     # v2.2：outbox 未发布数（flag 未命中的租户会在这里积压）

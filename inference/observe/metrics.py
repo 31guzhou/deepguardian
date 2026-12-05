@@ -26,6 +26,8 @@ _HELP: Dict[str, str] = {
     "dg_dead_letter_depth": "Task dead-letter queue depth",
     "dg_events_depth": "Event queue depth (dg:events)",
     "dg_events_dead_depth": "Event dead-letter depth (dg:events:dead)",
+    "dg_events_retry_depth": "Delayed retry queue depth (dg:events:retry)",
+    "dg_event_cursor_age_seconds": "Seconds since the last successfully delivered event",
     "dg_outbox_pending": "Outbox rows not yet published (flag-off backlog)",
     "dg_event_total": "Event consumption by status",
     "dg_log_leaves": "Append-only ledger leaves",

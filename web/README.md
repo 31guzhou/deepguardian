@@ -38,6 +38,8 @@
 | 14 | `pages/p-tech_adv/index.tsx` | `src/pages/p-tech_adv/index.tsx` | 797 | **整页** | 4 个占位专利号 → 2 个真实号；98.5% 标“文档值，未在 DG 环境实测” |
 | 15 | `scripts/verify_no_fake.mjs` | **不复制**（仅本目录自测） | 147 | 新增 | 零依赖假数据/过时口径检查（9 项），退出码 0/1 |
 | 16 | `README.md` | **不复制** | — | 新增 | 本文件 |
+| 17 | `pages/p-verify/index.tsx` + `styles.module.css` | `src/pages/p-verify/`（新增） | 新增 | 整页 | 证据包复验页 `/verify`：按 task_id 取 bundle、在线复验、浏览器 WebCrypto 算公钥指纹并与 `keys/SHA256SUMS` 公布值比对 |
+| 18 | `services/api.ts` + `router/index.tsx`（增量） | 同名路径 | — | 增量 | 新增 `getBundle` / `verifyBundle` 与 `/verify` 路由 |
 
 未交付片段文件：9 个页面全部是整页，无需 `*.patch.tsx`。
 

@@ -580,6 +580,24 @@ export function getCapabilities(): Promise<Capabilities> {
   return request<Capabilities>("/v1/agent/capabilities");
 }
 
+/** 证据包（自包含）：GET /v1/bundles/{task_id}；字段以后端为准，页面只读展示。 */
+export type BundlePayload = Record<string, unknown>;
+
+export function getBundle(taskId: string): Promise<BundlePayload> {
+  return request<BundlePayload>(`/v1/bundles/${encodeURIComponent(taskId)}`);
+}
+
+export interface BundleVerifyResult {
+  task_id: string;
+  status: string;
+  reasons: string[];
+}
+
+/** 在线复验：POST /v1/bundles/{task_id}/verify（离线复验用 scripts/dg_verify.py）。 */
+export function verifyBundle(taskId: string): Promise<BundleVerifyResult> {
+  return request<BundleVerifyResult>(`/v1/bundles/${encodeURIComponent(taskId)}/verify`, { method: "POST" });
+}
+
 export const api = {
   detectImage,
   detectBatch,
@@ -595,6 +613,8 @@ export const api = {
   createKey,
   listKeys,
   getCapabilities,
+  getBundle,
+  verifyBundle,
 };
 
 export default api;

@@ -255,6 +255,8 @@ store:
     db: 0
     prefix: "dg:"
     enabled: true
+    # 事件总线保留上限（条）；0=无界（默认，保 at-least-once）。设上限会丢最旧事件，需先定策略。
+    events_max: 0
   minio:
     endpoint: 127.0.0.1:9000
     access_key: minioadmin

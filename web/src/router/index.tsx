@@ -19,6 +19,7 @@ import P_api_manage from '../pages/p-api_manage';
 import P_judicial_detect from '../pages/p-judicial_detect';
 import P_report_detail from '../pages/p-report_detail';
 import P_objection_handle from '../pages/p-objection_handle';
+import P_verify from '../pages/p-verify';
 import NotFoundPage from './NotFoundPage';
 import ErrorPage from './ErrorPage';
 
@@ -199,6 +200,15 @@ const router = createBrowserRouter([
     element: (
       <ErrorBoundary>
         <P_objection_handle />
+      </ErrorBoundary>
+    ),
+    errorElement: <ErrorPage />,
+  },
+      {
+    path: '/verify',
+    element: (
+      <ErrorBoundary>
+        <P_verify />
       </ErrorBoundary>
     ),
     errorElement: <ErrorPage />,

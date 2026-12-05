@@ -123,9 +123,13 @@ class Cache:
         return int(self.client().llen(self._k("q:dead")))
 
     def publish_event(self, topic, payload):
-        """outbox relay 的投递端：事件进 dg:events（list），供下游消费者/审计取用。"""
+        """outbox relay 的投递端：事件进 dg:events（list）；`store.redis.events_max>0` 时保留最近 N 条。"""
         body = {"topic": str(topic or ""), "payload": payload or {}, "at": int(time.time())}
-        return self.client().lpush(self._k("events"), json.dumps(body, ensure_ascii=False))
+        pushed = self.client().lpush(self._k("events"), json.dumps(body, ensure_ascii=False))
+        max_len = int(self.cfg.get("store.redis.events_max", 0) or 0) if self.cfg is not None else 0
+        if max_len > 0:
+            self.client().ltrim(self._k("events"), 0, max_len - 1)
+        return pushed
 
     def events_len(self):
         return int(self.client().llen(self._k("events")))
@@ -164,6 +168,32 @@ class Cache:
 
     def consumer_leave(self, consumer_id):
         return self.client().delete(self._k("events:consumer:%s" % consumer_id))
+
+    def retry_event(self, body, delay=5, attempts=1):
+        """延迟重试：zset member 带原始事件体与已用轮次，score=下次到期时间。"""
+        member = json.dumps({"body": body, "attempts": int(attempts)}, ensure_ascii=False)
+        return self.client().zadd(self._k("events:retry"), {member: time.time() + max(0.0, float(delay))})
+
+    def pop_retry(self, now_ts=None):
+        """取一条到期重试（先 zrem 再返回；崩溃丢一条，靠死信/replay 兜底）。"""
+        now = time.time() if now_ts is None else float(now_ts)
+        due = self.client().zrangebyscore(self._k("events:retry"), "-inf", now, start=0, num=1)
+        if not due:
+            return None
+        self.client().zrem(self._k("events:retry"), due[0])
+        return json.loads(due[0])
+
+    def retry_len(self):
+        return int(self.client().zcard(self._k("events:retry")))
+
+    def event_cursor_set(self, event_id, at=None):
+        """消费位点（观测用）：最近一次成功投递的 event_id 与时间。"""
+        row = {"event_id": str(event_id), "at": int(at or time.time())}
+        return self.client().set(self._k("events:cursor"), json.dumps(row, ensure_ascii=False))
+
+    def event_cursor(self):
+        raw = self.client().get(self._k("events:cursor"))
+        return None if raw is None else json.loads(raw)
 
     def requeue_event(self, body):
         """死信重放：把原始事件体放回队列左端。"""
@@ -262,6 +292,8 @@ class MemoryCache(Cache):
         self._events = []
         self._events_wip = []
         self._events_dead = []
+        self._events_retry = []
+        self._events_cursor = None
 
     def health(self):
         return {"driver": "memory", "ok": bool(self.ok), "instances": self.instances,
@@ -333,9 +365,12 @@ class MemoryCache(Cache):
 
     def publish_event(self, topic, payload):
         body = {"topic": str(topic or ""), "payload": payload or {}, "at": int(time.time())}
+        max_len = int(self.cfg.get("store.redis.events_max", 0) or 0) if self.cfg is not None else 0
         with self._lock:
             self._events.append(body)
-        return len(self._events)
+            if max_len > 0 and len(self._events) > max_len:
+                del self._events[:len(self._events) - max_len]
+            return len(self._events)
 
     def events_len(self):
         with self._lock:
@@ -377,6 +412,35 @@ class MemoryCache(Cache):
     def consumer_leave(self, consumer_id):
         with self._lock:
             self._data.pop(self._k("events:consumer:%s" % consumer_id), None)
+
+    def retry_event(self, body, delay=5, attempts=1):
+        with self._lock:
+            self._events_retry.append({"due": time.time() + max(0.0, float(delay)),
+                                       "body": dict(body or {}), "attempts": int(attempts)})
+            return len(self._events_retry)
+
+    def pop_retry(self, now_ts=None):
+        now = time.time() if now_ts is None else float(now_ts)
+        with self._lock:
+            due = [row for row in self._events_retry if row["due"] <= now]
+            if not due:
+                return None
+            row = min(due, key=lambda item: item["due"])
+            self._events_retry.remove(row)
+            return {"body": row["body"], "attempts": row["attempts"]}
+
+    def retry_len(self):
+        with self._lock:
+            return len(self._events_retry)
+
+    def event_cursor_set(self, event_id, at=None):
+        with self._lock:
+            self._events_cursor = {"event_id": str(event_id), "at": int(at or time.time())}
+        return True
+
+    def event_cursor(self):
+        with self._lock:
+            return dict(self._events_cursor) if self._events_cursor else None
 
     def requeue_event(self, body):
         with self._lock:

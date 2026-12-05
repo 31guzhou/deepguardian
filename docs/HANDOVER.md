@@ -13,7 +13,7 @@ Redis 租约队列 + 心跳 + 看门狗 + 死信；Merkle 日志 + Ed25519 检�
 迁移 forward-only + 三版本纪律；公钥信任锚；跨主机异步对象回退；事件积压指标；启动/验收脚本与 compose 同步。
 V1–V7 已应用到共享 `dg` 库（迁移前备份 `var/db_backup_pre_v3/restore.sql`）。
 
-**验收（本机实跑）**：inference **540 OK (skipped=8)**、bench 25 OK (skipped=3)、gateway 46/46、
+**验收（本机实跑）**：inference **547 OK (skipped=8)**、bench 25 OK (skipped=3)、gateway 46/46、
 compile/audit/check_migrations/check_docs/check_schema 全 0、`demo_proof.py` 0、relay/sequencer `--once` 0、
 `dg_verify --trusted-key` VERIFIED（fingerprint `4c29a1c1…`）、`DG_TEST_MYSQL=1` 真库 3 项 OK。
 
@@ -55,6 +55,11 @@ DB 角色分权执行、事件总线保留/消费位点、消费者多副本租�
 | schema 前置 + 信任锚 | `check_schema.py`、`publish_pubkey.py`、`TRUST.md` | `check_schema` 0；`test_schema_guard`、`test_ledger_bundle` |
 | 真库回归 | `inference/tests/test_mysql_live.py`（`DG_TEST_MYSQL=1`，事务内强制回滚） | 3 项 OK |
 | 启动/验收/部署 | `start_all.ps1`（schema→sequencer→consumer 条件启动）、`verify_all.ps1` 12 段、compose 补 sequencer/consumer | 全门禁 0 |
+| 事件延迟重试 + 位点 + 保留开关 | `dg:events:retry` zset（5s→10s→20s…上限 300s，3 轮后死信）、`dg:events:cursor`、`store.redis.events_max`（默认 0=无界） | `test_consumer`（12 项） |
+| webhook 端到端演练 | `scripts/webhook_sink.py`（stdlib + HMAC 校验）；真投递：首次成功、断流后 5s 重试成功 | `test_webhook_sink`（3 项）、WORKLOG |
+| 信任锚可独立获取 | `keys/dg_ed25519.pub.pem` + `keys/SHA256SUMS`（指纹 `4c29a1c1…`） | `dg_verify --trusted-key keys/dg_ed25519.pub.pem` → VERIFIED |
+| DB 角色分权（已执行） | `dg_app`（DML）/ `dg_ro`（只读）/ `dg_ops`（DDL）已在共享 `dg` 库创建 | 探针：app DML ok、DDL 拒；ro SELECT ok、DDL 拒；ops CREATE/DROP ok；口令在 `var/db_roles_created.txt`（gitignored） |
+| 前端复验页（代码） | `web/src/pages/p-verify` + `/verify` 路由 + `api.ts` 的 `getBundle/verifyBundle` | esbuild 语法解析通过；`web/dist` **未重建**（需 app 仓库 `build_web.ps1`） |
 
 ## 3. 还没做的（按优先级）
 
@@ -62,24 +67,23 @@ DB 角色分权执行、事件总线保留/消费位点、消费者多副本租�
 
 | # | 事项 | 现状/为什么 | 落点 | 阻塞 |
 |---|---|---|---|---|
-| 1 | 前端轮询 + `async_default` 放量 | 后端 202 已就绪，flag 默认关；前端仍按同步响应解析 | 前端主仓（本仓 `web/` 只是副本） | 前端排期 |
-| 2 | webhook 真实配置与端到端演练 | 消费者只过了 fake deliver 单测；未对真实 sink 跑过 | `DG_WEBHOOK_URL/SECRET`、`inference.consumer --loop` | 需 sink |
-| 3 | 公钥信任锚对外发布 | 流程与 CLI 已交付；**没有实际发布指纹**，复验方仍只能信 bundle 内公钥 | `publish_pubkey.py`、`docs/TRUST.md` | 发布渠道 |
-| 4 | DB 角色分权执行 | `scripts/db_roles.sql`（app/ro/ops）已交付但未执行；当前应用仍用 `dg` 全能账号 | 需 DBA 权限 | `dg` 用户无 CREATE USER/GRANT |
+| 1 | 前端轮询 + `async_default` 放量 | 后端 202 已就绪、flag 默认关；前端仍按同步响应解析。复验页代码已交（见 P2-7） | 前端主仓（本仓 `web/` 只是副本） | 前端排期 |
+| 2 | 生产 webhook sink 演练 | 已用本地 `scripts/webhook_sink.py` 跑通端到端（首投 + 断流后 5s 延迟重试 + 签名校验 + 位点）；生产还需真实域名/TLS/鉴权与长时间观察 | `DG_WEBHOOK_URL/SECRET`、`inference.consumer --loop` | 需生产 sink |
+| 3 | 公钥信任锚对外发布 | `keys/dg_ed25519.pub.pem` + `keys/SHA256SUMS`（指纹 `4c29a1c1…`）已入库，可被独立获取；**"发到官网/赛方材料"这个动作仍需人做** | [TRUST.md](TRUST.md)、`keys/` | 发布渠道 |
 
-### P1 · 剩余架构缺口（需先定语义，不是漏写代码）
+### P1 · 剩余架构缺口（需先定语义）
 
-| # | 事项 | 为什么还没做 / 决策点 |
+| # | 事项 | 现状 / 决策点 |
 |---|---|---|
-| 5 | **事件总线保留策略与消费位点** | `dg:events` 是无上限 Redis list，消费者停摆会持续占内存；反过来设上限就会丢最旧事件——**默认策略需产品/运维先定**（没有位点，list 无法知道"消费到哪"）。现状补救：Redis 清空后可用 `replay_outbox.py --since` 人工补发（重复由 `event_delivery` 挡）；outbox 积压看 `dg_outbox_pending`。更彻底做法是"消费者 ack 后才清 outbox 待发标记"（跨表 join），属改投递语义 |
-| 6 | **消费者长退避重试队列**（低优先） | 多副本已安全：Redis list pop 原子（同一条只给一个副本）；启动回收用 `dg:events:consumer:<id>` TTL 心跳，见到活着的同伴就不抢 wip。剩余：失败重试是进程内 3 次、退避 0.1/0.2s（占用当前消费槽 ≤0.3s），没有"几小时后重试"的延迟队列——长时间下游故障走死信 + `replay_events.py` 人工重放。要做需新增 `dg:events:retry` zset（score=下次尝试时间） |
+| 4 | **事件总线默认保留策略** | 已补：消费位点 `dg:events:cursor`（`dg_event_cursor_age_seconds`）、可选上限 `store.redis.events_max`（默认 0=无界）、丢失后 `replay_outbox.py --since` 人工补发。**仍未定**：默认是否设上限（设了就丢最旧，等于放弃 at-least-once）；更彻底做法是"消费者 ack 后才清 outbox 待发标记"，属改投递语义 |
+| 5 | **重试策略调参**（低优先） | 已有：进程内 3 次（0.1/0.2s）→ 延迟 zset 3 轮（5/10/20s，上限 300s）→ 死信。剩余：轮次/退避是否按下游错误码区分（4xx 不重试、5xx 重试）；retry zset 依赖 Redis 持久化（AOF 已开） |
 
 ### P2 · 产品/比赛
 
 | # | 事项 | 说明 |
 |---|---|---|
-| 7 | 前端复验页 | 上传 bundle → 展示 VERIFIED/FAILED + reasons + 可信公钥指纹；需在**前端主仓**做，本仓 `web/` 是副本 |
-| 8 | 开源包装 | LICENSE（**需项目负责人选许可证**，本轮不代选）、对外 README、样例数据；compose 已同步（14 表 + sequencer/consumer） |
+| 6 | 前端复验页落地 | 页面/路由/API 客户端已交付（`web/src/pages/p-verify`，路由 `/verify`），**dist 未重建**：需在 app 仓库跑 `web/scripts/build_web.ps1`（会把 `web/src` 覆盖过去再 vite build）。浏览器点击仍未验证 |
+| 7 | 开源包装 | LICENSE（**需负责人选许可证**，本轮不代选）、对外 README、样例数据 |
 
 ## 4. 硬约束 / 不能宣称
 
@@ -108,7 +112,7 @@ $py = 'D:\DG\.venv\Scripts\python.exe'
 $env:DG_NODE = 'D:\tools\node\node.exe'
 
 & $py -m compileall -q inference scripts bench                      # 0
-& $py -m unittest discover -s inference/tests -t .                  # 540 OK (skipped=8)
+& $py -m unittest discover -s inference/tests -t .                  # 547 OK (skipped=8)
 & $py -m unittest discover -s bench/tests -t .                      # 25 OK (skipped=3)
 & $py scripts/audit_capabilities.py                                 # 0
 & $py scripts/check_migrations.py                                   # 0
@@ -145,19 +149,22 @@ $env:DG_TEST_MYSQL = '1'
 - 脚本：`scripts/{check_migrations,check_schema,rebuild_projection,replay_events,replay_outbox,publish_pubkey,dg_verify,migrate_db,start_all,verify_all}`
 - 测试：`inference/tests/test_{object_fallback,mysql_live,consumer,projection_rebuild,flags,api_async_flag,worker_shutdown,schema_guard,migrate_runner,migration_policy}.py`
 - 部署：`deploy/{docker-compose.yml,docker-compose.app.yml,.env.example}`
+- 信任锚：`keys/dg_ed25519.pub.pem`、`keys/SHA256SUMS`、[TRUST.md](TRUST.md)
+- 演练：`scripts/webhook_sink.py`（本地 sink）、`scripts/replay_outbox.py`（总线丢失补发）
+- 前端复验页：`web/src/pages/p-verify/`、`web/src/services/api.ts`（getBundle/verifyBundle）、`web/src/router/index.tsx`
 - 断点：`var/ckpt/lead.md`；源码拆解：`var/research/source-analysis/04-*.md`；v2.1 方案：`var/research/backend-iteration-v2.1.md`
 
 ## 8. 下一步第一步（建议顺序）
 
-1. **P0-2/P0-3 运维动作**：配真实 webhook sink 跑一条事件 + 死信重放；发布公钥指纹（当前复验仍靠 bundle 内公钥）。
-2. **前端主仓**：轮询 → `async_default` 10% → 50% → 100%，观察 `dg_projection_age_seconds` 与 202→done 成功率，最后按 `remove_with=v2.3` 删同步路径。
+1. **P0-2/P0-3 运维动作**：接生产 webhook sink（本地演练已通）；把 `keys/SHA256SUMS` 的指纹发到官网/赛方材料。
+2. **前端主仓**：先跑 `build_web.ps1` 让 `/verify` 上线，再补轮询 → `async_default` 10% → 50% → 100%，观察 `dg_projection_age_seconds` 与 202→done 成功率，最后按 `remove_with=v2.3` 删同步路径。
 3. **P1-5 现状**：总线丢失已有 `replay_outbox.py` 人工补发；剩余是"内存有界 vs at-least-once"的默认策略选择（做之前别设 list 上限）。
-4. **若要做 P1-6**：加 `dg:events:retry` zset（score=下次尝试时间）+ 消费者按到期取，替代进程内退避。
-5. **P1-5 事件保留/位点**：先定"内存有界 vs at-least-once"，再动 relay/outbox（建议消费者 ack 后才清 outbox 待发标记）。
+4. **P1-4 事件保留默认**：定"内存有界 vs at-least-once"，再决定 `store.redis.events_max` 默认值或 ack 后再清 outbox。
+5. **P1-5 重试分层**：按下游状态码区分重试（4xx 直接死信），减少无意义重试。
 
 ## 9. 交接检查清单
 
-- [ ] 在 `D:\work\dg-fix-p0` 上跑完 §5 全部门禁（540/25/46/audit/check_migrations/check_schema/check_docs）。
+- [ ] 在 `D:\work\dg-fix-p0` 上跑完 §5 全部门禁（547/25/46/audit/check_migrations/check_schema/check_docs）。
 - [ ] `git status` 干净；HEAD 是 `a546f0e` 或其后的 v2.2 提交。
 - [ ] 备份文件 `var/db_backup_pre_v3/restore.sql` 可读（别删）。
 - [ ] 确认共享 `dg` 库 `schema_migrations` 含 V1–V7（`check_schema` 0）。
