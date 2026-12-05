@@ -15,5 +15,6 @@ export default defineConfig({
     url: 'http://localhost:4173',
     reuseExistingServer: true,
     timeout: 120_000,
+    env: { VITE_API_BASE_URL: 'same-origin' },
   },
 });

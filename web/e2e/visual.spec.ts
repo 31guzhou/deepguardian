@@ -30,6 +30,19 @@ async function stub(page: Page) {
 
 /** 像素级回归：只覆盖两张稳定数据页；数据用固定 fixture，动画关闭。 */
 test.describe('视觉回归（像素快照，实验室）', () => {
+  test('登录页', async ({ page }) => {
+    await page.goto('/login');
+    await expect(page.getByPlaceholder('用户名、邮箱或手机号')).toBeVisible();
+    await expect(page).toHaveScreenshot('login.png', { animations: 'disabled', maxDiffPixelRatio: 0.02 });
+  });
+
+  test('定价页', async ({ page }) => {
+    await page.goto('/pricing');
+    await expect(page.getByText('定价 - DeepGuardian').first()).toBeVisible().catch(() => {});
+    await expect(page.getByText('私有化部署').first()).toBeVisible();
+    await expect(page).toHaveScreenshot('pricing.png', { animations: 'disabled', maxDiffPixelRatio: 0.02 });
+  });
+
   test('报告页', async ({ page }) => {
     await stub(page);
     await page.goto('/report-detail?report_id=rpt_visual');

@@ -9,6 +9,7 @@ import { useEffect, type ReactNode } from 'react';
 import { CLAIMS, type ClaimId } from './registry';
 import { claimVisibility, type ClaimContext, type ClaimVisibility } from '../entities/capability/model';
 import { useClaimContext } from './useClaimContext';
+import { reportClaimBlocked } from './reportBlocked';
 
 export function visibilityFor(claimId: ClaimId, context: ClaimContext): ClaimVisibility {
   return claimVisibility(CLAIMS[claimId], context, import.meta.env.DEV);
@@ -38,7 +39,10 @@ function PureGate({ claim, context, children, fallback, onBlocked }: PureProps) 
   const visibility = visibilityFor(claim, context);
 
   useEffect(() => {
-    if (visibility !== 'visible') onBlocked?.(claim);
+    if (visibility !== 'visible') {
+      onBlocked?.(claim);
+      reportClaimBlocked(claim);
+    }
   }, [visibility, claim, onBlocked]);
 
   if (visibility === 'throw') {
@@ -54,7 +58,10 @@ function ConnectedGate({ claim, children, fallback, onBlocked }: ConnectedProps)
   const { context, loading, unavailable } = useClaimContext();
 
   useEffect(() => {
-    if (!loading && (unavailable || !context)) onBlocked?.(claim);
+    if (!loading && (unavailable || !context)) {
+      onBlocked?.(claim);
+      reportClaimBlocked(claim);
+    }
   }, [loading, unavailable, context, claim, onBlocked]);
 
   if (loading) return null;

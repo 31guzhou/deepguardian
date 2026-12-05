@@ -3,18 +3,18 @@
 // source: contracts/report.schema.json
 
 /**
- * GET /v1/report/{id}?format=json 的 data 段（契约单一来源；由 gen_contracts.mjs 生成 TS/Zod）
+ * GET /v1/report/{id}?format=json 的 data 段（2026-12-05 按真实网关联调修正：created_at/is_tampered/tampered_ratio 在 report 内）
  */
 export interface ReportPayload {
   report_id: string;
   task_id: string;
   verdict: "real" | "fake" | "suspicious" | "undetermined";
   confidence: number;
-  is_tampered: boolean;
-  tampered_ratio: number;
+  is_tampered?: boolean;
+  tampered_ratio?: number;
   report_sha256: string;
-  created_at: string;
-  chain_json?: {
+  created_at?: string;
+  chain_json: {
     step?: string;
     at?: string;
     sha256?: string;
@@ -35,7 +35,7 @@ export interface ReportPayload {
     filename?: string;
     file_bytes?: number;
     provenance?: {
-      version?: string;
+      version?: string | number;
       file?: {
         sha256?: string;
         bytes?: number;
@@ -55,6 +55,10 @@ export interface ReportPayload {
       };
       [k: string]: unknown;
     };
+    created_at?: string;
+    report_sha256?: string;
+    request_id?: string;
+    report_id?: string;
     [k: string]: unknown;
   };
   [k: string]: unknown;

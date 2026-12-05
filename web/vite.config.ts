@@ -7,6 +7,8 @@ export default defineConfig({
   server: {
     allowedHosts: true,
     hmr: { path: '/ws' },
+    // 同源开发/真实联调：页面走相对 /v1，由 dev server 转发到网关。
+    proxy: { '/v1': { target: 'http://127.0.0.1:8080', changeOrigin: true } },
   },
   build: {
     target: 'es2022',
