@@ -404,12 +404,12 @@ CI 等价脚本 `web/scripts/ci_gates.ps1` 已跑通；GitHub Actions 未接入�
 |---|---|---|
 | P0 | ClaimGate 接线 | **已接关于页/技术优势页的 F1 断言**（2A.4）；报告页继续走 `presentVerdict` caveat；定价页只有免责声明，无强断言可挂。仍缺 `claim_blocked` 上报（后端 `/v1/client-error` 未实现） |
 | P0 | `features/` 能力层 | **四个动作域已落地**：detect / judicial / objection / api-manage；咨询与登录/注册提交仍在页面 |
-| P0 | 其余页面 Query 化 | **四个数据页已 Query 化**（个人中心/自由检测/司法检测/API 管理，2B-补2~补5）；咨询与表单页仍是提交动作（不是服务端缓存）；`services/api.ts` DTO 仍在检测函数与少数页面使用 |
+| P0 | 其余页面 Query 化 | **四个数据页已 Query 化**；登录提交动作已搬 `features/auth`；注册/忘记密码/咨询是**模拟提交**（后端无接口）；`services/api.ts` DTO 仍在检测函数使用 |
 | P1 | GitHub Actions | 需要 `workflow` scope 的 token（或 GitHub UI 手工建），YAML 见 `docs/CI.md` |
-| P1 | 真实后端 E2E | 当前 11 条 Playwright 全用 `page.route` stub；未对真实网关跑 |
-| P1 | 观测 | CLS、INP 实验室代理、Web Vitals 采集器已做（2F-补2）；`VITE_VITALS_ENDPOINT` 未配、后端 `/v1/client-error` 不存在，无真实上报 |
-| P2 | W6 余项 | token 全量语义化（存量硬编码色值）、字体子集化（实测仅省 2%，未应用）、组件文档搬进应用内页面 |
-| P2 | 视觉回归 | 报告/异议 2 页有像素基线（win32）；Linux CI 需重建，其他页未覆盖 |
+| P1 | 真实后端 E2E | 已跑通 1 条真实链路（能力→图像检测→报告页）；其余 22 条仍为 stub，默认跳过真实用例 |
+| P1 | 观测 | CLS、INP 实验室代理、Vitals 采集器已做；`/v1/client-error` 已实现并接 `claim_blocked`；Vitals 仍未配端点 |
+| P2 | W6 余项 | ~~token 全量语义化~~ 已完成（64 色 → `--dg-c-*`）；字体子集化实测仅省 2% 未应用；组件文档搬进应用内页面 |
+| P2 | 视觉回归 | 8 页有像素基线（win32）；Linux CI 需重建 |
 | P2 | 契约真源 | 后端导出 OpenAPI 后切换自动生成，删除人工 schema 副本 |
 
 ## 6. 2026-12-05 15:35 追加（features 扩展 / Vitals / 视觉回归）
@@ -425,4 +425,18 @@ CI 等价脚本 `web/scripts/ci_gates.ps1` 已跑通；GitHub Actions 未接入�
 | 字体子集化 | 未应用 | 已装 fontTools + brotli 实测：全站字符集子集后 710→697 KB（-2%），字体本身只有 ~1065 常用字；不抵消动态中文缺字风险，放弃 |
 
 门禁：tsc/lint 0、vitest 54、Playwright **16 passed**、build/budget/size/契约 no drift/verify_no_fake 全 PASS。
+
+## 7. 2026-12-05 16:08 追加（真实联调 / 契约修正 / tokens / 视觉 8 页）
+
+| 项 | 文件 | 说明 |
+|---|---|---|
+| 同源联调 | `vite.config.ts`、`playwright.config.ts` | dev server 代理 `/v1` → `127.0.0.1:8080`；Playwright 以 `VITE_API_BASE_URL=same-origin` 启动 |
+| 真实 E2E | `e2e/real-backend.spec.ts` | 默认跳过；`DG_REAL_GATEWAY=1` 时跑「capabilities + 真实图像检测 + 报告页真实渲染」。本机 8081 Flask + 8080 网关 + MySQL/Redis + CUDA torch 上通过 |
+| 契约修正 | `contracts/report.schema.json`、fixture | 真实响应暴露两处漂移：`created_at/is_tampered/tampered_ratio` 实际在 `report` 内；`provenance.version` 实际是 number。按真实响应修正，契约测试通过 |
+| claim_blocked | `inference/api/v1.py`、`gateway/src/routes.js`、`web/src/claims/reportBlocked.ts` | 新增匿名 `POST /v1/client-error`（只记固定字段日志，202）；ClaimGate 在 prod 阻断时 `sendBeacon` 上报 |
+| tokens | `design/tokens.css`、`tailwind.config.js`、40 个源文件 | 64 个 legacy hex → `--dg-c-*`；Tailwind named palette 也走 token；任意 `[#hex]` 清零。登录/定价/报告/异议 4 页视觉快照逐像素一致 |
+| 视觉基线 | `e2e/visual.spec.ts` + snapshots | 扩到 8 页：首页/API 文档/司法/用户中心/登录/定价/报告/异议；`win32` 基线 |
+| 登录 feature | `features/auth/useLogin.ts` | 真实 `POST /v1/auth/login` + token/记住账号移出页面 |
+
+门禁：tsc/lint 0、vitest 54、Playwright 23 条（无后端时 22 过 1 跳过）、build/budget/size/契约 no drift/verify_no_fake 全 PASS。字体子集化实测仅 2% 收益，未应用。
 

@@ -159,3 +159,37 @@ verify_no_fake          全 0
 4. **fontTools 子集化收益低**：字体本身只含 ~1065 常用字，全站字符集（含 3500 常用兜底）约 1172 个，子集后仅 -2%。放弃，避免动态中文缺字。
 5. **视觉快照平台绑定**：`toHaveScreenshot` 默认文件名带 `win32`，Linux CI 会找不到基线；本轮只在本机生成 2 页基线并提交，CI 跨平台需各自生成。
 6. **`ReplaceFileW EIO (Win32 1175)` 依旧偶发**，重试即过。
+
+## 9. 2026-12-05 16:08 续做（真实联调 / 契约修正 / tokens / 视觉 8 页）
+
+### 9.1 提交
+
+| 提交 | 内容 |
+|---|---|
+| `608f8ac` | Vite `/v1` 同源代理；真实网关 E2E（能力 + 图像检测 + 报告页）；按真实响应修 report 契约；`/v1/client-error` + claim_blocked 上报 |
+| `263378e` | legacy 调色板 64 色 → `--dg-c-*` tokens，Tailwind 任意 hex 清零；4 页视觉快照像素一致 |
+| `cfe6678` | 删联调临时日志；Playwright 产物入 gitignore |
+| `81762fe` | 视觉基线扩到 8 页；登录提交动作搬 `features/auth/useLogin` |
+
+### 9.2 真实联调结果
+
+- 本机起 Flask 8081（MySQL/Redis 已在；S3 不可用回退 local）+ 零依赖网关 8080。
+- `POST /v1/detect/image` 真实跑通：CUDA torch，单图约 5.5s，返回 `report_id/task_id/verdict=fake`；`GET /v1/report/{id}` 真实返回后，报告页真实渲染“内容溯源”。
+- **真实联调直接抓出契约漂移**：report 的 `is_tampered/tampered_ratio/created_at` 实际在 `report` 对象内，`provenance.version` 是 number 而不是 string。修正 schema + fixture 后通过。
+- `POST /v1/client-error` 网关 + Flask 路由落地，匿名 202；网关路由表从 32 增至 33，routes 单测同步。
+
+### 9.3 新踩坑
+
+1. **跨域**：页面 `localhost:4173` 直连 `127.0.0.1:8080` 被 CORS 拦；改为 Vite dev 代理 `/v1` + `VITE_API_BASE_URL=same-origin`。
+2. **报告页真实 401**：页面请求不带 API key；真实 E2E 需先 `sessionStorage.setItem('dg_api_key', ...)`。
+3. **契约类型收得过紧**：`provenance.version` 实际 number；schema 用 `["string","number"]` 兼容两种后端版本。
+4. **批量 token 替换**：Tailwind 任意值 `[#hex]` 需转成 `-c-<hex>` 类；inline style 用 `var(--dg-c-<hex>)`；生成 token 后构建通过，4 页像素快照完全一致。
+5. **.gitignore 换行**：PowerShell `Add-Content` 双引号里的 `` `n `` 被当字面量，`*.tsbuildinfo` 与 `test-results/` 粘成一行；改用 Set-Content 多行修复。
+6. **临时日志被 git 打开**：redirect 进程未停时 `git rm` 报 Invalid argument；先停 8080/8081 再删。
+
+### 9.4 仍未做
+
+- GitHub Actions 仍未入库（token 无 workflow scope）。
+- 真实 E2E 只有 1 条冒烟，其余仍是 stub；注册/忘记密码/咨询后端接口不存在（页面仍模拟提交）。
+- INP 仍是实验室代理，不是 field p98；Vitals 有采集器但未配上报端点。
+- 字体子集化 2% 收益不划算，未应用；视觉基线 8 页但绑定 win32。
