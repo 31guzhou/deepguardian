@@ -1,4 +1,4 @@
-export type TabType = 'image' | 'deepfake' | 'audio' | 'video' | 'text' | 'custom-algorithm';
+export type { TabType } from '../../shared/types/detect';
 
 export interface RecentTask {
   id: string;

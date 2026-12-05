@@ -1,5 +1,5 @@
 import { ApiError } from '../../services/api';
-import type { TaskRow } from '../../services/api';
+import type { TaskRow } from '../../entities/task/types.gen';
 import type { RecentTask } from './types';
 
 /** 格式化文件大小（免费检测页上传区展示用）。 */
@@ -15,9 +15,9 @@ export const formatFileSize = (bytes: number): string => {
 export const toRecentTask = (row: TaskRow): RecentTask => ({
   id: row.task_id,
   contentType: row.content_type,
-  submitTime: row.submitTime || row.created_at || '',
+  submitTime: row.created_at || '',
   status: row.status,
-  reportId: row.report_id,
+  reportId: row.report_id ?? null,
   errorCode: row.error_code || null,
 });
 

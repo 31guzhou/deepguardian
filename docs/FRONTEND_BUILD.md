@@ -202,6 +202,19 @@ eslint    → 0 error / 0 warning
 
 仍未做：异议页/列表页仍是 `useEffect + useState`；异议页未接 `allowedActions`；`services/api.ts` 的 DTO 仍是页面事实类型（生成物类型收窄留到页面重构）。
 
+## 2B-补2. features/ 能力层首个落地（2026-12-05）
+
+| 项 | 文件 | 说明 |
+|---|---|---|
+| 能力层目录 | `src/features/detect/useDetection.ts` | 免费检测页的全部用户动作：上传体积门禁、拖拽、五个模态检测、历史刷新、算法集成、重开检测；页面不再持有一个请求/一个 `useState` |
+| 任务查询 | `src/entities/task/queries.ts` | `tasksQuery(10)` + `TaskListSchema`；检测成功后 `invalidate(['tasks'])`，替代 `loadRecentTasks` 手写缓存 |
+| 共享类型 | `src/shared/types/detect.ts` | `TabType` 从 widget 提到 shared，features 与 widgets 都向下依赖，避免跨层反向 import |
+| DTO 收窄 | `src/widgets/free-detect/format.ts` | `toRecentTask` 改吃 `entities/task/types.gen` 的 `TaskRow`（`report_id ?? null`），不再依赖 `services/api` 的同名 DTO |
+| 页面 | `src/pages/p-free_detect/index.tsx` | 239 → **94 行**；只保留布局 + 组合 + 错误文案格式化 |
+| 测试 | `src/features/detect/useDetection.test.tsx` | 2 条：自定义算法直接 501 不发请求；文本检测成功写结果并刷新历史 |
+
+门禁：50 passed、tsc/lint 0、build/budget/size PASS；E2E 首跑 LCP 因 vite dev 冷启动 4924ms 失败，单独重跑 `e2e/perf.spec.ts` 2/2 通过（实验室值，非 field）。
+
 ## 2D. W4b 行数门禁（完成）
 
 | 项 | 文件 | 说明 |
@@ -338,7 +351,7 @@ CI 等价脚本 `web/scripts/ci_gates.ps1` 已跑通；GitHub Actions 未接入�
 | 优先级 | 项 | 说明 |
 |---|---|---|
 | P0 | ClaimGate 接线 | **已接关于页/技术优势页的 F1 断言**（2A.4）；报告页继续走 `presentVerdict` caveat；定价页只有免责声明，无强断言可挂。仍缺 `claim_blocked` 上报（后端 `/v1/client-error` 未实现） |
-| P0 | `features/` 能力层 | v2 设计的用户动作层未创建；页面仍直接持有请求/上传逻辑 |
+| P0 | `features/` 能力层 | **已建并落地首个 feature**：`features/detect/useDetection`（2B-补2）；其余动作层（异议提交/管理操作/咨询）仍散在页面 |
 | P0 | 其余页面 Query 化 | 仅报告/异议页用 Query；用户中心/API 管理/司法/自由检测仍 `useEffect+useState`；`services/api.ts` DTO 未退役 |
 | P1 | GitHub Actions | 需要 `workflow` scope 的 token（或 GitHub UI 手工建），YAML 见 `docs/CI.md` |
 | P1 | 真实后端 E2E | 当前 11 条 Playwright 全用 `page.route` stub；未对真实网关跑 |
