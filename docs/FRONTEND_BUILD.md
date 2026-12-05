@@ -321,15 +321,16 @@ node web/scripts/verify_no_fake.mjs
 `npm ci && npm run build` 已在干净 node_modules 上实测通过（610 packages）。
 CI 等价脚本 `web/scripts/ci_gates.ps1` 已跑通；GitHub Actions 未接入（token 缺 workflow scope，见 `docs/CI.md`）。
 
-## 5. 下一步（未做）
+## 5. 下一步（未做，按优先级）
 
-| 项 | 说明 |
-|---|---|
-| GitHub Actions | 需要具备 `workflow` scope 的 token（或 GitHub UI 手工建 workflow），YAML 见 `docs/CI.md` |
-| 观测 | Web Vitals（LCP/INP/CLS）采集上报、`/v1/client-error` 后端接口（后端未实现，不能宣称已有） |
-| W6 余项 | token 全量语义化、字体/图标子集化、组件文档搬进应用内页面 |
-| 视觉回归 | Playwright 截图快照（需基线，当前未做） |
-| 真实后端 E2E | 当前 E2E 全用 `page.route` stub；接真实网关的 5 条流尚未跑 |
-| W5 | Playwright 5 条 E2E、axe 4 页、Web Vitals 上报 |
-| W6 | Radix 原语替换手写 Dialog/Tabs、token 语义化、字体子集化 |
-| CI | 把 §4 命令接进流水线（仓库当前无 CI；不能宣称"CI 已强制"） |
+| 优先级 | 项 | 说明 |
+|---|---|---|
+| P0 | ClaimGate 接线 | 组件与单测已就绪但**没有任何页面使用**；先把报告/技术/定价页的强断言套上，补 `real-dataset` 用例，再接 `claim_blocked` 上报（后端 `/v1/client-error` 未实现，先回调打点） |
+| P0 | `features/` 能力层 | v2 设计的用户动作层未创建；页面仍直接持有请求/上传逻辑 |
+| P0 | 其余页面 Query 化 | 仅报告/异议页用 Query；用户中心/API 管理/司法/自由检测仍 `useEffect+useState`；`services/api.ts` DTO 未退役 |
+| P1 | GitHub Actions | 需要 `workflow` scope 的 token（或 GitHub UI 手工建），YAML 见 `docs/CI.md` |
+| P1 | 真实后端 E2E | 当前 11 条 Playwright 全用 `page.route` stub；未对真实网关跑 |
+| P1 | 观测 | Web Vitals（INP/CLS）采集上报、`/v1/client-error` 后端接口 |
+| P2 | W6 余项 | token 全量语义化（存量硬编码色值）、字体/图标子集化（~1.1 MB）、组件文档搬进应用内页面 |
+| P2 | 视觉回归 | Playwright 截图快照（需基线，当前未做） |
+| P2 | 契约真源 | 后端导出 OpenAPI 后切换自动生成，删除人工 schema 副本 |

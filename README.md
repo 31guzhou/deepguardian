@@ -34,7 +34,7 @@ REST 与内网接口、Express 网关（含零依赖等价实现）、MySQL/Redi
 | 任务/报告/异议/统计/密钥 | 已实现 | `/v1/task(s)`、`/v1/report`（json/html）、`/v1/objection`（受理/列表/详情/处置）、`/v1/trace`、`/v1/stats`、`/v1/keys`、`/v1/logs` |
 | 网关 | 已实现 | 32 条路由 + 零依赖 `server.js` 等价运行器；限流/体积/路径穿越/身份头白名单；未装 express 时自动回落 |
 | 存储 | 双实现 | MySQL 7 表 / Redis 6 键 + Memory 兜底；本机已用 MySQL 8.0.43 + Redis 8.12 实跑（Windows 原生二进制）；对象桶经 S3 兼容网关（SeaweedFS）双写，MinIO 客户端按 S3 协议工作 |
-| 前端 | 已构建 dist + 同源托管 | 17 条路由 / 5 个证据可视化组件；检测、报告、API 管理页已接真；**营销与表单页仍有本地伪造流程，见第 11 节** |
+| 前端 | 仓库内构建（v2 架构） | 17 条路由 / 页面全部 ≤250 行 / widgets+entities+claims 分层；`web/` 自带 package.json+vite+ESLint+Vitest+Playwright，**dist 不入库**（先 `npm ci && npm run build`）；营销与表单页仍有本地伪造流程，见第 11 节 |
 
 ## 2. 架构与数据流
 
@@ -269,8 +269,11 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 - [inference/store/migrations/README.md](inference/store/migrations/README.md) —— schema 迁移顺序与回滚
 - [docs/MULTIMODAL.md](docs/MULTIMODAL.md) —— 四模态方法与边界
 - [docs/FRONTEND.md](docs/FRONTEND.md) —— 前端目标态架构设计（分层/状态/契约/测试/迁移，**设计稿未实施**）
-- [docs/FRONTEND_V2.md](docs/FRONTEND_V2.md) —— 前端架构 v2 重构方案（不变量/契约生成/口径门控/六波迁移，**设计稿，W0 已实施**）
+- [docs/FRONTEND_V2.md](docs/FRONTEND_V2.md) —— 前端架构 v2 重构方案（不变量/契约生成/口径门控/六波迁移，**W0–W5 已实施、W6 部分**）
 - [docs/FRONTEND_BUILD.md](docs/FRONTEND_BUILD.md) —— 前端实施设计文档（W0 基线/实测数字/偏差/门禁，**随代码同步**）
+- [docs/FRONTEND_SUMMARY.md](docs/FRONTEND_SUMMARY.md) —— 前端 v2 一页摘要（做了什么/数字/缺口）
+- [docs/WORKLOG.md](docs/WORKLOG.md) —— 2026-12-05 工作日志（时间线/决策/踩坑/验证）
+- [docs/CI.md](docs/CI.md) —— 前端 CI 等价方案（workflow YAML + 本地脚本；未接 GitHub Actions 的原因）
 - [docs/PARAMS_E01.md](docs/PARAMS_E01.md) —— E01 参数取证与落地状态
 - [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) —— P0–P8 判据逐条结论
 - [docs/VERIFICATION.md](docs/VERIFICATION.md) —— 验收原始输出（脚本自动生成）
