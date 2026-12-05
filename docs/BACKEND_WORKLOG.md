@@ -198,3 +198,9 @@
   smoke 40/40；inference 580 OK(skipped=10)、bench 25 OK(skipped=3)、gateway 47/47（40 路由）。
 - **证据**：`docs/VERIFICATION.md`（18:00:12 生成，15 个 EXIT 0）；`var/verify_all_merge_live.log`（本地）。
 - **清理**：停掉本树 8080/8081 与 worker/sequencer；`bench/results/trad_baseline_real_cv2.csv` 被第 6 段写入环境噪声，已 `git checkout --` 还原。
+
+## 2026-12-05 18:08 · 主线快进
+
+- **动作**：`git -C D:\DG merge --ff-only feat/lead-fix-p0` → main `0728330` → `4cd860b`（快进，无新冲突）。
+- **结果**：`D:\DG` 工作树干净；`web` 重建 dist（含 `p-verify` chunk）；`check_docs` PASS（580/25/47/40 路由/14 段）。
+- **边界**：`origin/main` 落后 36 个提交，未推送（远端推送此前被拒）；反向工作：main 前进后按 AGENTS §4 先合回 feat。
