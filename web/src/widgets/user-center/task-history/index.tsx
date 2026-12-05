@@ -88,6 +88,7 @@ export default function TaskHistory({
             <select
               value={filter}
               onChange={onFilterChange}
+              aria-label="按类型筛选"
               className="h-9 bg-transparent px-2 text-[12.5px] outline-none"
               style={{ border: '1px solid var(--dg-desk-line)', borderRadius: 'var(--dg-r)', color: 'var(--dg-desk-text)' }}
             >

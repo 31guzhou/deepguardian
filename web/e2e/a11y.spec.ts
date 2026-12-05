@@ -1,13 +1,6 @@
-import { test, expect, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { test, expect, type Page, type Locator } from '@playwright/test';
 import { join } from 'node:path';
-
-const reportFixture = JSON.parse(
-  readFileSync(join(process.cwd(), 'src', 'contracts', '__fixtures__', 'report.json'), 'utf8'),
-) as unknown;
-
-const envelope = (data: unknown) =>
-  JSON.stringify({ code: 0, message: 'ok', request_id: 'e2e-a11y', data });
+import { stubApi, stubSession } from './api-stubs';
 
 interface AxeViolation {
   id: string;
@@ -30,48 +23,46 @@ function critical(violations: AxeViolation[]): AxeViolation[] {
   return violations.filter((v) => v.impact === 'critical');
 }
 
-test.describe('4 主页面 axe（真实 Chromium；color-contrast 因主题变量在浏览器端仍需人工确认）', () => {
-  test('首页', async ({ page }) => {
-    await page.goto('/home');
-    await expect(page.getByText('开始检测').first()).toBeVisible();
-    expect(critical(await runAxe(page))).toEqual([]);
-  });
+interface PageCase {
+  path: string;
+  label: string;
+  /** 该页独有文案：证明目标页真的渲染了，而不是被重定向/空过。 */
+  marker: (page: Page) => Locator;
+  /** /user-center、/api-manage 需要登录态（sessionStorage dg_token / dg_api_key）。 */
+  auth?: boolean;
+}
 
-  test('登录页', async ({ page }) => {
-    await page.goto('/login');
-    await expect(page.getByPlaceholder('用户名、邮箱或手机号')).toBeVisible();
-    expect(critical(await runAxe(page))).toEqual([]);
-  });
+const heading = (page: Page, name: string): Locator => page.getByRole('heading', { name, exact: true });
+const text = (page: Page, value: string): Locator => page.getByText(value).first();
 
-  test('异议页', async ({ page }) => {
-    await page.route('**/v1/objections**', (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: envelope({
-          items: [{
-            objection_id: 'obj_a11y',
-            report_id: 'rpt_a11y',
-            contact_method: 'email',
-            contact_info: 'user@example.com',
-            reason: 'a11y 样例',
-            status: 'pending',
-            reply: null,
-            created_at: '2026-12-05T02:00:00Z',
-            handled_at: null,
-          }],
-          total: 1,
-        }),
-      }));
-    await page.goto('/objection-handle');
-    await expect(page.getByText('rpt_a11y').first()).toBeVisible();
-    expect(critical(await runAxe(page))).toEqual([]);
-  });
+const PAGES: PageCase[] = [
+  { path: '/home', label: '首页', marker: (p) => text(p, '有没有被改过') },
+  { path: '/solution', label: '解决方案', marker: (p) => text(p, '选一个场景，看它落在谁的桌面上') },
+  { path: '/tech-adv', label: '技术优势', marker: (p) => text(p, '证据先行：两路取证、三源融合、四段裁决') },
+  { path: '/pricing', label: '定价', marker: (p) => text(p, '私有化部署') },
+  { path: '/free-detect', label: '免费检测', marker: (p) => text(p, '上传一份材料，看它有没有被改过') },
+  { path: '/smart-consult', label: '智能咨询', marker: (p) => text(p, '先问清楚') },
+  { path: '/api-doc', label: 'API 文档', marker: (p) => text(p, '统一包裹 + 十五个错误码') },
+  { path: '/enterprise-consult', label: '企业咨询', marker: (p) => text(p, '一张表单，五个字段决定方案') },
+  { path: '/about-us', label: '关于我们', marker: (p) => text(p, '不能证明的不写') },
+  { path: '/login', label: '登录', marker: (p) => p.getByPlaceholder('用户名、邮箱或手机号') },
+  { path: '/register', label: '注册', marker: (p) => p.getByPlaceholder('中文、字母、数字或下划线') },
+  { path: '/forgot-password', label: '找回密码', marker: (p) => heading(p, '重置口令') },
+  { path: '/user-center', label: '个人中心', marker: (p) => heading(p, '个人中心'), auth: true },
+  { path: '/api-manage', label: 'API 管理', marker: (p) => heading(p, 'API 管理'), auth: true },
+  { path: '/judicial-detect', label: '司法检测', marker: (p) => heading(p, '司法检测') },
+  { path: '/report-detail?report_id=rpt_e2e_a11y', label: '报告详情', marker: (p) => text(p, '内容溯源') },
+  { path: '/objection-handle', label: '异议处理', marker: (p) => heading(p, '异议处理') },
+];
 
-  test('报告页', async ({ page }) => {
-    await page.route('**/v1/report/**', (route) =>
-      route.fulfill({ contentType: 'application/json', body: envelope(reportFixture) }));
-    await page.goto('/report-detail?report_id=rpt_a11y');
-    await expect(page.getByText('内容溯源')).toBeVisible();
-    expect(critical(await runAxe(page))).toEqual([]);
-  });
+test.describe('17 路由 axe（真实浏览器；只看 critical，color-contrast 因主题变量仍需人工确认）', () => {
+  for (const pageCase of PAGES) {
+    test(`${pageCase.label} ${pageCase.path}`, async ({ page }) => {
+      await stubApi(page);
+      if (pageCase.auth) await stubSession(page);
+      await page.goto(pageCase.path);
+      await expect(pageCase.marker(page)).toBeVisible();
+      expect(critical(await runAxe(page))).toEqual([]);
+    });
+  }
 });

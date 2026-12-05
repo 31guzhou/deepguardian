@@ -33,14 +33,16 @@ try {
   & $node 'node_modules\vite\bin\vite.js' build
   if ($LASTEXITCODE -ne 0) { throw 'build 失败' }
 
-  Write-Host '[7/8] budget enforce + 产物校验'
+  Write-Host '[7/8] budget enforce + 产物校验（含 CSP）'
   & $node 'scripts\check_bundle_budget.mjs' --enforce
   if ($LASTEXITCODE -ne 0) { throw 'budget 失败' }
   & $node 'scripts\verify_no_fake.mjs'
   if ($LASTEXITCODE -ne 0) { throw 'verify_no_fake 失败' }
+  & $node 'scripts\verify_dist.mjs' 'dist'
+  if ($LASTEXITCODE -ne 0) { throw 'verify_dist 失败' }
 
-  Write-Host '[8/8] Playwright E2E + axe（5 流 + 4 页）'
-  & $node 'node_modules\@playwright\test\cli.js' test
+  Write-Host '[8/8] Playwright E2E + axe（chromium；跨浏览器用 npm run e2e:cross）'
+  & $node 'node_modules\@playwright\test\cli.js' test --project=chromium
   if ($LASTEXITCODE -ne 0) { throw 'e2e 失败' }
 } finally {
   Pop-Location

@@ -27,6 +27,8 @@ export default function FreeDetectTabBar({ activeTab, onTabChange }: TabBarProps
               <Tabs.Trigger
                 key={tab.id}
                 value={tab.id}
+                // 面板由页面条件渲染、不在 Tabs.Root 内，Radix 生成的 aria-controls 指向不存在的元素。
+                aria-controls={undefined}
                 className="-mb-px border-b-2 px-4 py-2.5 text-[13px] transition-colors"
                 style={{
                   borderColor: on ? 'var(--dg-ink)' : 'transparent',

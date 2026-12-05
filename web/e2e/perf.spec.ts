@@ -50,6 +50,14 @@ async function measureCls(page: Page, url: string): Promise<number> {
   return page.evaluate(() => (window as unknown as { __cls: { value: number } }).__cls.value);
 }
 
+/**
+ * 实验室性能预算只对 Chromium 标定，原因（实测，不是猜测）：
+ * - Firefox headless 不产生 EventTiming interaction 条目 → INP 恒 0；LCP 取值语义不同（单跑仍 2.2s+ 超 2s 预算）；
+ * - Firefox/WebKit 的 PerformanceObserver 不支持 'layout-shift' → CLS 恒 0（"通过"是假通过）。
+ * 因此本文件的 LCP/CLS/INP/对比度断言只在 chromium 跑；a11y 与业务流仍三浏览器都跑。
+ */
+test.skip(({ browserName }) => browserName !== 'chromium', '实验室性能预算仅对 Chromium 标定，见 docs/FRONTEND_BUILD.md §8');
+
 test.describe('LCP（本机 headless Chromium，实验室值，非 field）', () => {
   test('4 主页面 LCP < 2.0s', async ({ page }) => {
     await stubCommon(page);
