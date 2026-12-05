@@ -58,7 +58,7 @@ def unload() -> None:
 
 def _crop(bgr: np.ndarray, cfg: Any) -> Tuple[np.ndarray, Dict[str, Any]]:
     """裁人脸；无人脸候选就退回整幅（并在 notes 注明，不假装检测过脸）。"""
-    from ...agents.deepfake import _face_candidates
+    from ...dgcommon.face import face_candidates as _face_candidates
 
     import cv2
 

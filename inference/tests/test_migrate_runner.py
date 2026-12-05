@@ -4,8 +4,9 @@ from __future__ import annotations
 import importlib.util
 import unittest
 from pathlib import Path
+from inference.dgcommon.paths import repo_root
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = repo_root()
 SPEC = importlib.util.spec_from_file_location("dg_migrate_db", ROOT / "scripts" / "migrate_db.py")
 assert SPEC and SPEC.loader
 migrate_db = importlib.util.module_from_spec(SPEC)

@@ -14,6 +14,7 @@ import numpy as np
 
 from inference.arbiter import calib_cross, crossmodal
 from inference.dgcommon.config import load_config
+from inference.dgcommon.paths import repo_root
 
 
 def _cfg(**overrides):
@@ -166,7 +167,7 @@ class TestCalibrateScript(unittest.TestCase):
         import sys as _sys
         from pathlib import Path as _Path
 
-        root = str(_Path(__file__).resolve().parents[2])
+        root = str(repo_root())
         if root not in _sys.path:
             _sys.path.insert(0, root)
         from scripts import calibrate_crossmodal as cli

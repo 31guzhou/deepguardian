@@ -10,8 +10,9 @@ from pathlib import Path
 
 from inference.ledger import signing
 from inference.store.repo import MemoryRepo
+from inference.dgcommon.paths import repo_root
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = repo_root()
 SPEC = importlib.util.spec_from_file_location("dg_rotate_key", ROOT / "scripts" / "rotate_key.py")
 assert SPEC and SPEC.loader
 rotate_mod = importlib.util.module_from_spec(SPEC)

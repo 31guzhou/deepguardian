@@ -6,8 +6,9 @@ import unittest
 from pathlib import Path
 
 from inference.store.repo import TABLES
+from inference.dgcommon.paths import repo_root
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = repo_root()
 SPEC = importlib.util.spec_from_file_location(
     "dg_check_schema", ROOT / "scripts" / "check_schema.py"
 )

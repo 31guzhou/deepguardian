@@ -11,8 +11,9 @@ from pathlib import Path
 from inference.dgcommon.config import load_config
 from inference.dgcommon.errors import DGError
 from inference.store.objects import LocalObjectStore, MinioObjectStore
+from inference.dgcommon.paths import repo_root
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = repo_root()
 SPEC = importlib.util.spec_from_file_location("dg_check_worm", ROOT / "scripts" / "check_worm.py")
 assert SPEC and SPEC.loader
 worm_script = importlib.util.module_from_spec(SPEC)

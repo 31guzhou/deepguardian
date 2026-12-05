@@ -2,6 +2,9 @@
 __pycache__/
 *.pyc
 .venv/
+*.egg-info/
+build/
+dist/
 
 # 运行时数据（上传件/证据图/临时文件）
 var/

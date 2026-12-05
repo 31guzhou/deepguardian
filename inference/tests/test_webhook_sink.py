@@ -6,8 +6,9 @@ import hmac
 import importlib.util
 import unittest
 from pathlib import Path
+from inference.dgcommon.paths import repo_root
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = repo_root()
 SPEC = importlib.util.spec_from_file_location("dg_webhook_sink", ROOT / "scripts" / "webhook_sink.py")
 assert SPEC and SPEC.loader
 sink = importlib.util.module_from_spec(SPEC)

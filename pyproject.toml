@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dg"
+version = "0.1.0"
+description = "DG（DeepGuardian）取证平台：算法内核与平台服务（当前同一发行物；分仓后拆为 dg-core / dg-service）"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "flask>=3.0,<4",
+  "numpy>=1.24",
+  "PyYAML>=6.0",
+  "Pillow>=9.0",
+  "opencv-python-headless>=4.8",
+  "torch>=2.1",
+  "torchvision>=0.16",
+  "pymysql>=1.1",
+  "cryptography>=41",
+  "redis>=5.0",
+  "minio>=7.2",
+  "waitress>=3.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["inference*"]
+exclude = ["inference.tests*", "inference.__pycache__*"]
+
+# 说明：
+# - 运行期仍需仓库根或 DG_ROOT 提供 config/ 与 calib/（见 inference/dgcommon/paths.py）。
+# - 本机验证用 `pip install -e . --no-deps`（依赖已在本仓 .venv 内）。

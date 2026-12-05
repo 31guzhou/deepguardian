@@ -65,7 +65,7 @@ def mouth_envelope(frames: Sequence[np.ndarray], cfg: Any = None) -> Tuple[np.nd
     互相关会系统性变差；开口度（ROI 平均亮度）与语音能量同相，才是唇音同步的对齐对象。
     帧差能量仍作为辅助统计放进 meta（`motion`）。
     """
-    from .deepfake import _face_candidates  # 复用同一套肤色定位，避免重复实现
+    from ..dgcommon.face import face_candidates as _face_candidates  # 复用同一套肤色定位，避免重复实现
 
     import cv2
 

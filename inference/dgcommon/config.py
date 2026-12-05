@@ -5,10 +5,12 @@ import os
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from .paths import repo_root
+
 __all__ = ["Config", "load_config", "load_scenes", "DG_ROOT",
            "instance_count", "requires_shared", "shared_store_error"]
 
-DG_ROOT = Path(__file__).resolve().parents[2]
+DG_ROOT = repo_root()
 
 _ENV_MAP = {
     "DG_LEGACY_ROOT": "app.legacy_root",

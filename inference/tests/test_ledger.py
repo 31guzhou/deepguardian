@@ -5,6 +5,7 @@ import unittest
 
 from inference.ledger import merkle
 from inference.store.repo import MemoryRepo
+from inference.dgcommon.paths import repo_root
 
 _D = "b" * 64
 
@@ -101,7 +102,7 @@ class CheckLedgerTest(unittest.TestCase):
 
         from inference.ledger import ledger
 
-        root = Path(__file__).resolve().parents[2]
+        root = repo_root()
         spec = importlib.util.spec_from_file_location("dg_check_ledger", root / "scripts" / "check_ledger.py")
         assert spec and spec.loader
         mod = importlib.util.module_from_spec(spec)

@@ -7,8 +7,9 @@ from pathlib import Path
 
 from inference.store.redis_store import MemoryCache
 from inference.store.repo import MemoryRepo
+from inference.dgcommon.paths import repo_root
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = repo_root()
 SPEC = importlib.util.spec_from_file_location("dg_replay_outbox", ROOT / "scripts" / "replay_outbox.py")
 assert SPEC and SPEC.loader
 replay_mod = importlib.util.module_from_spec(SPEC)

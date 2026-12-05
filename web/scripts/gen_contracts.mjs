@@ -7,7 +7,8 @@ import { compile } from 'json-schema-to-typescript';
 import { jsonSchemaToZod } from 'json-schema-to-zod';
 
 const ROOT = new URL('../', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
-const CONTRACTS = join(ROOT, 'contracts');
+// 契约源已归位到仓库根 contracts/（W1）；web 出仓后改为消费发布资产（node_modules/@dg/contracts）。
+const CONTRACTS = join(ROOT, '..', 'contracts');
 const ENTITIES = join(ROOT, 'src', 'entities');
 const check = process.argv.includes('--check');
 
