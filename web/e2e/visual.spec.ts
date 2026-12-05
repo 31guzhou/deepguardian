@@ -36,6 +36,7 @@ async function stub(page: Page) {
 
 /** 像素级回归：只覆盖两张稳定数据页；数据用固定 fixture，动画关闭。 */
 test.describe('视觉回归（像素快照，实验室）', () => {
+  test.skip(process.env.DG_VISUAL === '0', 'Linux/CI 无 win32 基线；设置 DG_VISUAL=0 跳过');
   test('首页', async ({ page }) => {
     await page.goto('/home');
     await expect(page.getByText('开始检测').first()).toBeVisible();
