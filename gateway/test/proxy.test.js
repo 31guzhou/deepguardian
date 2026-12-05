@@ -45,8 +45,8 @@ test('转发头白名单仍是 5 项且不含配额捷径', () => {
   assert.strictEqual(proxy.FORWARD_HEADERS.indexOf('x-dg-quota-consumed'), -1);
 });
 
-test('/v1/detect/* 仍全部走 internal（Phase B 后路由数 38，新增异步单图/报告列表/证据包/治理面）', () => {
-  assert.strictEqual(routes.routeTable().length, 38);
+test('/v1/detect/* 仍全部走 internal（Phase B 后路由数 39，新增异步单图/报告列表/证据包/治理面）', () => {
+  assert.strictEqual(routes.routeTable().length, 39);
   for (const path of ['/v1/detect/image', '/v1/detect/video', '/v1/detect/audio', '/v1/detect/text', '/v1/detect/deepfake']) {
     const hit = routes.resolve('POST', path);
     assert.strictEqual(hit.kind, 'proxy_internal', path);
@@ -60,4 +60,7 @@ test('治理面路由走直通代理（operator 鉴权在 Flask）', () => {
     assert.strictEqual(hit.kind, 'proxy', path);
     assert.strictEqual(hit.target, path);
   }
+  const replay = routes.resolve('POST', '/v1/admin/replay/abc-123');
+  assert.strictEqual(replay.kind, 'proxy');
+  assert.strictEqual(replay.target, '/v1/admin/replay/abc-123');
 });

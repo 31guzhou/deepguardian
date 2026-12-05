@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from flask import Blueprint, jsonify, request
 
+from ..dgcommon.errors import DGError
 from ..dgcommon.response import ok
 from . import deps
 
@@ -35,6 +36,21 @@ def audit():
     limit = min(int(request.args.get("limit", 100)), 500)
     rows = deps.repo().list_audit_all(tenant_id=tenant, since=since, limit=limit)
     return _ok({"items": rows, "total": len(rows)})
+
+
+@admin_bp.route("/replay/<task_id>", methods=["POST"])
+def replay_run(task_id: str):
+    """按需重放一次 run 并比对（同输入重跑）；结果记 audit_log + 指标。"""
+    _operator()
+    from ..observe.metrics import counter
+    from ..replay import run
+
+    out = run(deps.repo(), deps.cfg(), task_id, cache=deps.cache())
+    counter("dg_run_replay_match_total", result=str(out["status"]))
+    if out["status"] == "not_found":
+        raise DGError("not_found", "任务不存在")
+    status = {"reproduced": 200, "diverged": 409}.get(out["status"], 202)
+    return jsonify(ok(out, request_id=deps.request_id(), message=out["status"])), status
 
 
 @admin_bp.route("/overview", methods=["GET"])

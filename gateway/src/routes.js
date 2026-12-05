@@ -69,9 +69,10 @@ const ROUTES = Object.freeze([
   route('GET', '/v1/bundles/:task', '/v1/bundles/:task', 'proxy'),
   route('POST', '/v1/bundles/:task/verify', '/v1/bundles/:task/verify', 'proxy'),
 
-  // ---- 治理面（operator 角色；跨租户只读）----
+  // ---- 治理面（operator 角色；跨租户只读 + 按需重放）----
   route('GET', '/v1/admin/overview', '/v1/admin/overview', 'proxy'),
   route('GET', '/v1/admin/audit', '/v1/admin/audit', 'proxy'),
+  route('POST', '/v1/admin/replay/:task', '/v1/admin/replay/:task', 'proxy'),
 
   // ---- 证据图（方案 4.2 第 15 行）：方案目标是对象存储/本地卷，当前统一代理到 Flask /evidence ----
   route('GET', '/evidence/:task/:file', '/evidence/:task/:file', 'static_evidence'),

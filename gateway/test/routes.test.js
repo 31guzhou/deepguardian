@@ -48,14 +48,15 @@ const EXPECTED = [
   'POST /v1/auth/refresh',
   'GET /v1/admin/overview',
   'GET /v1/admin/audit',
+  'POST /v1/admin/replay/:task',
   'GET /evidence/:task/:file',
   'GET /healthz',
   'GET /readyz'
 ];
 
-test('路由表恰好 38 条且与方案 4.2 期望表逐条一致', () => {
+test('路由表恰好 39 条且与方案 4.2 期望表逐条一致', () => {
   const table = routes.routeTable();
-  assert.equal(table.length, 38);
+  assert.equal(table.length, 39);
   const actual = table.map((item) => item.method + ' ' + item.pattern).sort();
   assert.deepEqual(actual, EXPECTED.slice().sort());
 });

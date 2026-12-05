@@ -87,6 +87,12 @@ class AdminApiTest(unittest.TestCase):
         self.assertEqual(201, r.status_code)
         self.assertEqual("operator", r.get_json()["data"]["role"])
 
+    def test_replay_unknown_task_404_and_editor_forbidden(self):
+        r = self.client.post("/v1/admin/replay/no-such-task", headers={"X-Api-Key": self.op_key})
+        self.assertEqual(404, r.status_code)
+        r = self.client.post("/v1/admin/replay/no-such-task", headers={"X-Api-Key": self.editor_key})
+        self.assertEqual(403, r.status_code)
+
 
 if __name__ == "__main__":
     unittest.main()
