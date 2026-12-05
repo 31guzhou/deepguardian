@@ -254,8 +254,8 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
    检测结果在进程重启后仍可读；MinIO 服务端本身未验证（官方 Windows 二进制已不可得），对象桶按 S3 协议接线。
 4. **真 Express 4 依赖未装**（零依赖实现已跑）；前端已完成 `tsc` 与 `vite build`（关键组件带 `// @ts-nocheck`，
    tsc 通过不等于类型安全），产物由网关 :8080 同源托管，**浏览器点击走查仍未做**。
-5. **PDF 导出**（X-16）与**自定义算法上传**（X-09）明确 501（注意：文档里写的 `/v1/algorithm/custom` 路由
-   实际不存在，调用会得到 404，见第 11 节）。
+5. **PDF 导出**（X-16）与**自定义算法上传**（X-09）明确 501（历史文档曾承诺 `/v1/algorithm/custom`，
+   该承诺已于 2026-12-05 删除；网关与 Flask 均无此路由，调用得到 404）。
 6. video 帧抽样参数未定（X-14），现取 1fps/最多 6 帧以适配 120s 超时；不是视频级模型。
 7. 配置内 `dg-*-dev-change-me` 类默认口令/密钥仅供开发联调，部署前必须通过环境变量/配置覆盖；
    生产由门禁强制拒绝启动（`DG_ENV=prod` / `python -m inference.app --check-prod`，规则 A-01–A-14 见 docs/DEPLOY.md §5.1）。
@@ -296,15 +296,21 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 - [docs/PARAMS_E01.md](docs/PARAMS_E01.md) —— E01 参数取证与落地状态
 - [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) —— P0–P8 判据逐条结论
 - [docs/VERIFICATION.md](docs/VERIFICATION.md) —— 验收原始输出（脚本自动生成）
+- [docs/REVIEW_2026-12-05.md](docs/REVIEW_2026-12-05.md) —— 全项目复核（能力/缺陷/控制面 vs 接线/密钥漂移实测）
+- [docs/REPO_SPLIT.md](docs/REPO_SPLIT.md) —— **分仓完整方案**：判据与测绘、5 仓设计、独立迭代与 BOM、契约治理、迁移 W0–W5、L0 宪法草案、叙述层与术语表
 - [bench/RESULTS.md](bench/RESULTS.md) —— 评测记录（只追加）
 - [gateway/README.md](gateway/README.md)、[web/README.md](web/README.md)
 
 外部方案文档（不在本仓库）：41 号《B 线与 A 线代码补齐技术方案》、42 号《对齐复核缺口补齐实施方案》，
 位于内网技术文档目录，仅作背景参考，仓库内表述以代码和上述文档为准。
 
-## 11. 复核登记（2026-12-01，**未被代码修复**）
+## 11. 复核登记（2026-12-01 登记；2026-12-05 复核修复状态）
 
-> 本轮只更新文档；下列条目均已定位到源码行，**修复前不得对外宣称对应能力正常**。
+> 下列条目均已定位到源码行，**修复前不得对外宣称对应能力正常**。
+> 2026-12-05 复核：5 / 7 / 10 已修复（另有 13 / 18 / 27 在早期批次修复）；其余行未变。
+> 同日深读另发现**运行态信任锚漂移**（`check_ledger` 12/12 验签失败）与 15 例“声明的控制面未接线”，
+> 以及并发/故障语义缺口；因不属 2026-12-01 登记范围，集中记录在
+> [docs/REVIEW_2026-12-05.md](docs/REVIEW_2026-12-05.md) §15/§20/§21，本节不重复登记。
 > 严重度：**P0**＝对外可见/可被当场戳破；**P1**＝功能性或口径错误；**P2**＝文档漂移。
 
 ### 11.1 P0（对外可见）
@@ -315,12 +321,12 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 | 2 | 该表单验证码只判非空、提交时**从不比对**，无防刷 | 同上 `:128-130, 161-165, 482` |
 | 3 | 首页首屏“鉴定报告”卡片硬编码 report_id/置信度 1.00/sha256/时间戳，却标注“**真实接口返回（示例样本）**”；链接里的 report_id 未必在库 | `web/src/pages/p-home/index.tsx:63, 68, 80, 102-118, 125, 331` |
 | 4 | 定价页含“**满足金融、政府等行业的合规要求**”等无凭证的合规/服务承诺 | `web/src/pages/p-pricing/index.tsx:90-99` |
-| 5 | LLM 密钥经 `VITE_LLM_API_KEY` 打进浏览器 bundle，浏览器直连供应商并打印 key 前缀 | `web/src/services/llm.ts:25-37, 138-150`；`p-smart_consult/index.tsx:281, 295` |
+| 5 | ~~LLM 密钥经 `VITE_LLM_API_KEY` 打进浏览器 bundle，浏览器直连供应商并打印 key 前缀~~ **已修复（2026-12-05，N1）**：改为同源 `POST /v1/consult`，前端不再持有密钥；后端未接入时页面明确提示并禁用发送 | `web/src/services/llm.ts`；提交 `d6fd511`；见 `docs/FRONTEND_BUILD.md` §N1 |
 | 6 | 令牌生命周期无人管理：`clearToken/clearApiKey` **全站零调用**，退出登录只跳转；401 既不失效也不跳登录 | `web/src/services/api.ts:320, 340`；`p-api_manage/index.tsx:195-199`；`p-user_center/index.tsx:79-99` |
-| 7 | `ErrorBoundary` 的 `render()` 恒返回 children（**无兜底 UI**），叠加关键文件 `// @ts-nocheck` 与 `window.onerror` 返回 true → 出错白屏且无日志 | `web/src/components/ErrorBoundary.tsx:47-53`；`web/src/main.tsx:1, 31` |
+| 7 | ~~`ErrorBoundary` 的 `render()` 恒返回 children（无兜底 UI），叠加 `@ts-nocheck` 与 `window.onerror` → 出错白屏且无日志~~ **已修复（2026-12-05）**：出错时出兜底 UI（重试/回首页）；`unhandledrejection` 改打印 `event.reason`；`web/src` 已无 `@ts-nocheck` | `web/src/components/ErrorBoundary.tsx:27-47`；`web/src/main.tsx:16-18` |
 | 8 | 司法检测页的文本检测**不可达**（`DETECTION_TYPES` 无 text，却要求勾选 text；上传区与文案宣称支持 TXT/MD） | `web/src/pages/p-judicial_detect/index.tsx:49-54, 311, 472, 504, 594` |
 | 9 | 报告页证据图直接 `<img src={activeImg.url}>`，**绕过 `apiUrl()`** → 非 same-origin 部署时六件套全裂图 | `web/src/pages/p-report_detail/index.tsx:201`；对照 `api.ts:372-377` |
-| 10 | API 文档承诺 `/v1/algorithm/custom` 返回 **501**，网关与 Flask 均无该路由 → 实际 **404** | `web/src/pages/p-api_doc/index.tsx:238-258`；`gateway/src/routes.js:20-65` |
+| 10 | ~~API 文档承诺 `/v1/algorithm/custom` 返回 501，网关与 Flask 均无该路由 → 实际 404~~ **已修复（2026-12-05）**：该路由承诺已从 API 文档与页面删除（网关/Flask 均无此路由，调用得 404） | `docs/API.md`、`web/src/pages/p-api_doc/index.tsx`；本节保留历史记录 |
 | 11 | 普通用户进入用户中心即请求 **admin 专属** `/v1/keys`、`/v1/stats`，必见“读取失败”（登录页还把该能力当卖点） | `p-user_center/index.tsx:86-95`；`inference/api/manage.py:80, 197`；`p-login/index.tsx:37` |
 | 12 | 网关真 Express 版的 `/evidence` 用 http-proxy-middleware 透传**全部客户端头**，绕过身份头白名单（该实现从未实跑） | `gateway/src/express_app.js:301-313` |
 
