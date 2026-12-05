@@ -63,7 +63,7 @@ def overview():
     for row in keys:
         role = str(row.get("role") or "unknown")
         by_role[role] = by_role.get(role, 0) + 1
-    from ..ledger import ledger
+    from ..store import ledger
 
     head = ledger.latest_head(repo) if hasattr(repo, "_all") else None
     return _ok(

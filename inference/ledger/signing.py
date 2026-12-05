@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 __all__ = ["DEFAULT_KEY_PATH", "KEY_REGISTRY_PATH", "load_or_create", "public_pem",
-           "public_keys", "sign", "verify", "fingerprint"]
+           "public_keys", "sign", "verify", "fingerprint", "head_bytes", "verify_head"]
 
 DEFAULT_KEY_PATH = os.environ.get("DG_SIGNING_KEY_PATH") or os.path.join("var", "keys", "dg_ed25519.pem")
 KEY_REGISTRY_PATH = os.environ.get("DG_KEY_REGISTRY") or os.path.join("keys", "index.json")
@@ -104,4 +104,22 @@ def verify(head_bytes: bytes, sig_hex: str, pub_pem: bytes) -> bool:
         pub.verify(bytes.fromhex(sig_hex), head_bytes)
         return True
     except Exception:  # noqa: BLE001 - 验签失败就是 False，不抛
+        return False
+
+def head_bytes(tree_size: int, root_hash: str, created_at: str) -> bytes:
+    """检查点签名对象：canonical({tree_size,root_hash,created_at})。
+
+    与 core 仓同实现；放在 signing 里是为了让复验侧不必 import 依赖 store 的日志模块（W3 解耦点）。
+    """
+    from . import merkle  # 延迟 import：merkle 只依赖 hashlib，无环
+
+    return merkle.canonical({"tree_size": int(tree_size), "root_hash": str(root_hash),
+                             "created_at": str(created_at)})
+
+
+def verify_head(head, pub_pem: bytes) -> bool:
+    try:
+        raw = head_bytes(head["tree_size"], head["root_hash"], head["created_at"])
+        return verify(raw, str(head["signature"]), pub_pem)
+    except Exception:  # noqa: BLE001
         return False

@@ -16,7 +16,7 @@ from typing import Any, Optional
 
 from .dgcommon.config import load_config
 from .dgcommon.logging import get_logger, setup_logging
-from .ledger import ledger
+from .store import ledger
 
 __all__ = ["run_once", "run_forever", "main"]
 

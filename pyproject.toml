@@ -23,9 +23,18 @@ dependencies = [
   "waitress>=3.0",
 ]
 
-[tool.setuptools.packages.find]
-include = ["inference*"]
-exclude = ["inference.tests*", "inference.__pycache__*"]
+[tool.setuptools]
+# 显式清单：算法内核（dgcommon/channels/arbiter/evidence/ledger/…）由 dg-core wheel 提供，
+# 不再进服务发行物；两边同名包靠 site-packages 合并 + "服务后装" 收口（见 core 仓 INTEGRATION.md）。
+packages = [
+  "inference",
+  "inference.agents",
+  "inference.api",
+  "inference.auth",
+  "inference.observe",
+  "inference.orchestrator",
+  "inference.store",
+]
 
 # 说明：
 # - 运行期仍需仓库根或 DG_ROOT 提供 config/ 与 calib/（见 inference/dgcommon/paths.py）。

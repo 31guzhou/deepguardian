@@ -1,5 +1,17 @@
-# DG 推理服务/worker 镜像（Phase B）
-# 2026-12-06：WSL Docker 29.10.1 实构建（dg-inference:test）；本文件曾标“未构建验证”。
+# DG 推理服务/worker 镜像（Phase B；W3 起算法内核改由 wheel 提供）
+# 2026-12-06：WSL Docker 29.10.1 实构建（dg-inference:test）。
+# 多阶段：builder 只产服务 wheel（glue），runtime 装 core/verify wheel + 服务 wheel；
+# 算法源码只出现在 builder 层，最终镜像里没有任何 core 源文件。
+FROM python:3.12-slim AS builder
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1
+WORKDIR /src
+RUN pip install "setuptools>=68"
+COPY pyproject.toml README.md ./
+COPY inference ./inference
+# 只打 glue（pyproject 显式 packages 清单），算法目录会随 COPY 进入构建层但不进 wheel/最终镜像
+RUN pip wheel --no-deps --no-build-isolation -w /wheels .
+
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
@@ -11,7 +23,15 @@ WORKDIR /app
 COPY inference/requirements.txt /app/inference/requirements.txt
 RUN pip install -r /app/inference/requirements.txt
 
-COPY inference /app/inference
+# core/verify 是发布资产（deploy 的 BOM 锁定版本与 sha），随构建上下文提供，不在线拉取。
+COPY deploy/wheels/ /tmp/wheels/
+RUN pip install --no-index --find-links /tmp/wheels "dg-core==0.2.0" "dg-verify==0.2.0" \
+ && rm -rf /tmp/wheels
+
+# 服务 wheel 后装：同名包（inference/__init__.py、inference/orchestrator/__init__.py）以服务为准
+COPY --from=builder /wheels/dg-*.whl /tmp/service/
+RUN pip install --no-deps /tmp/service/dg-*.whl && rm -rf /tmp/service
+
 COPY config /app/config
 COPY scripts /app/scripts
 

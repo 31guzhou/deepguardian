@@ -66,9 +66,9 @@ class RotateKeyTest(unittest.TestCase):
 
     def test_bundle_after_rotation_still_verifies(self):
         """轮换前签的检查点：轮换后出包仍自带新旧公钥并通过离线复验。"""
-        from inference.evidence import bundle as bundle_mod
+        from inference.store import bundle as bundle_mod
         from inference.evidence.verify import verify_bundle
-        from inference.ledger import ledger
+        from inference.store import ledger
 
         repo = MemoryRepo()
         task = repo.create_task({"tenant_id": "t1"})

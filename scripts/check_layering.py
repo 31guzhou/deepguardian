@@ -23,7 +23,6 @@ CORE_PREFIXES = (
     "inference.evidence.render",
     "inference.evidence.provenance",
     "inference.evidence.verify",
-    "inference.evidence.bundle",
     "inference.ledger.merkle",
     "inference.ledger.signing",
     "inference.orchestrator.craf",

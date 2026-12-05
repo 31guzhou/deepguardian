@@ -9,9 +9,10 @@ import unittest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from inference.evidence import bundle as bundle_mod
+from inference.store import bundle as bundle_mod
 from inference.evidence.verify import verify_bundle
-from inference.ledger import ledger, signing
+from inference.store import ledger
+from inference.ledger import signing
 from inference.store.repo import MemoryRepo
 
 

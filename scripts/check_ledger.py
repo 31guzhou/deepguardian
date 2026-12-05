@@ -19,7 +19,8 @@ DG_ROOT = Path(__file__).resolve().parents[1]
 if str(DG_ROOT) not in sys.path:
     sys.path.insert(0, str(DG_ROOT))
 
-from inference.ledger import ledger, merkle, signing  # noqa: E402
+from inference.store import ledger  # noqa: E402
+from inference.ledger import merkle, signing  # noqa: E402
 
 __all__ = ["check"]
 

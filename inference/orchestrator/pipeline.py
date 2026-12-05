@@ -469,7 +469,7 @@ def _persist_result(data: Dict[str, Any], tenant_id: str, api_key_id: Optional[s
 
     # P0：报告 + 证据文件 + 任务状态 + outbox 同事务提交，异常整体回滚，不留半成品。
     # P1：证据链叶子与检查点同事务写入。
-    from ..ledger import ledger
+    from ..store import ledger
 
     ledger_meta = {}
     try:
@@ -765,7 +765,7 @@ def _persist_multimodal(
     report_sha = _json_sha256(report_json)
     chain.append({"step": "report", "at": now_iso(), "report_sha256": report_sha, "request_id": request_id})
 
-    from ..ledger import ledger
+    from ..store import ledger
 
     ledger_meta = {}
     try:

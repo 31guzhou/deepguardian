@@ -9,19 +9,15 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from . import merkle, signing
-from ..store.repo import now_iso
+from ..ledger import merkle, signing
+from ..ledger.signing import head_bytes, verify_head   # W3：与 core 同实现，本地不再重复定义
+from .repo import now_iso
 
 __all__ = ["TREE_ID", "DEFAULT_BATCH", "append", "checkpoint", "latest_head", "get_head",
            "leaf_hashes", "rows", "pending", "head_bytes", "verify_head", "snapshot", "snapshots"]
 
 TREE_ID = 1
 DEFAULT_BATCH = 32
-
-
-def head_bytes(tree_size: int, root_hash: str, created_at: str) -> bytes:
-    return merkle.canonical({"tree_size": int(tree_size), "root_hash": str(root_hash),
-                             "created_at": str(created_at)})
 
 
 def _rows(repo: Any) -> List[Dict[str, Any]]:
@@ -125,11 +121,3 @@ def pending(repo: Any) -> int:
     """尚未被检查点覆盖的叶子数。"""
     head = latest_head(repo)
     return len(_rows(repo)) - int((head or {}).get("tree_size") or 0)
-
-
-def verify_head(head: Dict[str, Any], pub_pem: bytes) -> bool:
-    try:
-        raw = head_bytes(head["tree_size"], head["root_hash"], head["created_at"])
-        return signing.verify(raw, str(head["signature"]), pub_pem)
-    except Exception:  # noqa: BLE001
-        return False

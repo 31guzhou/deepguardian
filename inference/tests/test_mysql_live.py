@@ -79,7 +79,7 @@ class MySQLLiveTest(unittest.TestCase):
 
     def test_checkpoint_is_idempotent_with_existing_head(self):
         """同一 tree_size 不重复签名（多写者交接/重试幂等）。"""
-        from inference.ledger import ledger
+        from inference.store import ledger
 
         with self.assertRaises(_Rollback):
             with self.repo.transaction():

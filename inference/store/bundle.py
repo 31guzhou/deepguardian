@@ -7,7 +7,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
-from ..ledger import ledger, merkle, signing
+from . import ledger
+from ..ledger import merkle, signing
 
 __all__ = ["build"]
 

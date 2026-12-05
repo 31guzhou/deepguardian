@@ -52,7 +52,7 @@ class ProjectionRebuildTest(unittest.TestCase):
         self.assertEqual([], repo.list_report_projection("t1"))
 
     def test_backfills_ledger_seq_from_leaf(self):
-        from inference.ledger import ledger
+        from inference.store import ledger
 
         repo = MemoryRepo()
         task = repo.create_task({"tenant_id": "t1"})

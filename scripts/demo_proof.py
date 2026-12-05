@@ -15,9 +15,9 @@ DG_ROOT = Path(__file__).resolve().parents[1]
 if str(DG_ROOT) not in sys.path:
     sys.path.insert(0, str(DG_ROOT))
 
-from inference.evidence import bundle as bundle_mod  # noqa: E402
+from inference.store import bundle as bundle_mod  # noqa: E402
 from inference.evidence.verify import verify_bundle  # noqa: E402
-from inference.ledger import ledger  # noqa: E402
+from inference.store import ledger  # noqa: E402
 from inference.store.repo import MemoryRepo  # noqa: E402
 
 _REPORT = "c" * 64

@@ -37,7 +37,7 @@ class MerkleTest(unittest.TestCase):
 
 class LedgerAppendTest(unittest.TestCase):
     def test_append_then_checkpoint(self):
-        from inference.ledger import ledger
+        from inference.store import ledger
 
         repo = MemoryRepo()
         first = ledger.append(repo, {"task_id": "t1", "report_sha256": _D})
@@ -55,7 +55,7 @@ class LedgerAppendTest(unittest.TestCase):
         self.assertEqual(len(subtree["nodes"]["levels"]), 2)
 
     def test_sequencer_checkpoints_at_threshold(self):
-        from inference.ledger import ledger
+        from inference.store import ledger
         from inference.sequencer import run_once
 
         repo = MemoryRepo()
@@ -69,7 +69,7 @@ class LedgerAppendTest(unittest.TestCase):
 
     def test_checkpoint_skips_when_writer_lock_held(self):
         """单写者门：另一写者占着锁时跳过本轮，不产生检查点；放锁后出根且幂等。"""
-        from inference.ledger import ledger
+        from inference.store import ledger
 
         repo = MemoryRepo()
         ledger.append(repo, {"i": 1})
@@ -100,7 +100,7 @@ class CheckLedgerTest(unittest.TestCase):
         import importlib.util
         from pathlib import Path
 
-        from inference.ledger import ledger
+        from inference.store import ledger
 
         root = repo_root()
         spec = importlib.util.spec_from_file_location("dg_check_ledger", root / "scripts" / "check_ledger.py")
@@ -114,7 +114,7 @@ class CheckLedgerTest(unittest.TestCase):
         return repo, head, mod
 
     def test_check_passes_and_snapshot_readable(self):
-        from inference.ledger import ledger
+        from inference.store import ledger
 
         repo, head, mod = self._seeded()
         snap = ledger.snapshot(repo, head["tree_size"])
@@ -126,7 +126,7 @@ class CheckLedgerTest(unittest.TestCase):
         self.assertEqual([head["tree_size"]], out["checked"])
 
     def test_leaf_tamper_detected(self):
-        from inference.ledger import ledger
+        from inference.store import ledger
 
         repo, head, mod = self._seeded()
         first = ledger.rows(repo)[0]

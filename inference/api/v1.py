@@ -10,7 +10,7 @@ from flask import Blueprint, Response, jsonify, request
 from ..dgcommon.errors import DGError
 from ..dgcommon.logging import get_logger
 from ..dgcommon.response import ok
-from ..evidence import bundle as bundle_mod
+from ..store import bundle as bundle_mod
 from ..evidence.verify import verify_bundle
 from .. import flags
 from ..orchestrator import pipeline

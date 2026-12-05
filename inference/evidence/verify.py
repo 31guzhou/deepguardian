@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Tuple
 
-from ..ledger import ledger, merkle
+from ..ledger import merkle, signing
 
 __all__ = ["verify_bundle"]
 
@@ -55,7 +55,7 @@ def verify_bundle(bundle: Dict[str, Any], pubkey_pem: bytes = b"") -> Tuple[str,
                       if str(k.get("public_pem") or "").strip()]
         if not candidates and pem.strip():
             candidates = [pem]
-    if not candidates or not any(ledger.verify_head(head, key) for key in candidates):
+    if not candidates or not any(signing.verify_head(head, key) for key in candidates):
         reasons.append("checkpoint_signature_invalid")
 
     manifest = bundle["manifest"]
