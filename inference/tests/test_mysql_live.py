@@ -63,6 +63,33 @@ class MySQLLiveTest(unittest.TestCase):
         self.assertIsNone(self.repo.get_task(task["task_id"]))
         self.assertIsNone(self.repo.get_report(report["report_id"]))
 
+    def test_writer_lock_is_cross_connection(self):
+        """sequencer 单写者门：另一连接（=另一进程）拿不到锁；释放后可接管。"""
+        import time
+
+        other = MySQLRepo(load_config())
+        started = time.perf_counter()
+        with self.repo.writer_lock(timeout_s=0) as got:
+            self.assertTrue(got)
+            with other.writer_lock(timeout_s=1) as busy:
+                self.assertFalse(busy)
+            self.assertGreaterEqual(time.perf_counter() - started, 0.9)
+        with other.writer_lock(timeout_s=0) as taken:
+            self.assertTrue(taken)  # 释放后另一写者接管
+
+    def test_checkpoint_is_idempotent_with_existing_head(self):
+        """同一 tree_size 不重复签名（多写者交接/重试幂等）。"""
+        from inference.ledger import ledger
+
+        with self.assertRaises(_Rollback):
+            with self.repo.transaction():
+                tenant = self.repo.create_tenant("dg-live-ledger")
+                ledger.append(self.repo, {"task_id": "t-live", "tenant_id": tenant["tenant_id"]})
+                first = ledger.checkpoint(self.repo)
+                second = ledger.checkpoint(self.repo)
+                self.assertEqual(first["signature"], second["signature"])
+                raise _Rollback()
+
 
 if __name__ == "__main__":
     unittest.main()

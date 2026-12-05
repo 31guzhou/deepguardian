@@ -47,7 +47,15 @@ def verify_bundle(bundle: Dict[str, Any], pubkey_pem: bytes = b"") -> Tuple[str,
         embedded = str(bundle.get("pubkey") or "").strip()
         if embedded and embedded.encode("utf-8") != pubkey_pem.strip():
             reasons.append("bundle_pubkey_mismatch")
-    if not ledger.verify_head(head, pem):
+        candidates = [pem]
+    else:
+        # 轮换兼容：bundle 带 active+retired 公钥时逐个试；显式 --trusted-key 仍只认那一把
+        candidates = [str(k.get("public_pem") or "").encode("utf-8")
+                      for k in (bundle.get("pubkeys") or [])
+                      if str(k.get("public_pem") or "").strip()]
+        if not candidates and pem.strip():
+            candidates = [pem]
+    if not candidates or not any(ledger.verify_head(head, key) for key in candidates):
         reasons.append("checkpoint_signature_invalid")
 
     manifest = bundle["manifest"]

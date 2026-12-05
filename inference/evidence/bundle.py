@@ -29,7 +29,7 @@ def build(repo: Any, task_id: str) -> Optional[Dict[str, Any]]:
         return None
     head = ledger.latest_head(repo)
     if head is None or int(head.get("tree_size") or 0) < index + 1:
-        head = ledger.checkpoint(repo)
+        head = ledger.checkpoint(repo, wait_s=5.0)
     if head is None:
         return None
     size = int(head["tree_size"])
@@ -37,6 +37,10 @@ def build(repo: Any, task_id: str) -> Optional[Dict[str, Any]]:
     proof = merkle.inclusion_path(hashes, index)
     report = repo.get_report_by_task(task_id) or {}
     evidence = repo.list_evidence(task_id) or []
+    pubkeys = signing.public_keys()
+    if not pubkeys:
+        pubkeys = [{"key_id": "", "fingerprint_sha256": "", "status": "active",
+                    "public_pem": signing.public_pem().decode("utf-8")}]
     return {
         "manifest": {
             "task_id": task_id,
@@ -53,5 +57,7 @@ def build(repo: Any, task_id: str) -> Optional[Dict[str, Any]]:
         "checkpoint": {"tree_id": head.get("tree_id"), "tree_size": head.get("tree_size"),
                        "root_hash": head.get("root_hash"), "signature": head.get("signature"),
                        "created_at": head.get("created_at")},
-        "pubkey": signing.public_pem().decode("utf-8"),
+        # 轮换后仍可验旧 bundle：带全部 active+retired 公钥；pubkey 保留首个供旧复验器使用
+        "pubkeys": pubkeys,
+        "pubkey": pubkeys[0]["public_pem"],
     }

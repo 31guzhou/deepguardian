@@ -2,8 +2,8 @@
 
 - 叶子：sha256("dg:leaf:v1\\0" + canonical(payload))；
 - 检查点：每累计 `batch_size` 个叶子（或显式 checkpoint / 出包时）写一次 log_head；
-- log_subtree 存该检查点的分层节点快照（可用于重建/审计，复验不依赖它）；
-- 单树 tree_id=1，单写者；PK 冲突重试。
+- log_subtree 存该检查点的分层节点快照（审计/重建用，复验不依赖；`scripts/check_ledger.py` 校验）；
+- 单树 tree_id=1，单写者：跨进程用 repo.writer_lock()（MySQL GET_LOCK，崩溃自动释放可接管）。
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from . import merkle, signing
 from ..store.repo import now_iso
 
 __all__ = ["TREE_ID", "DEFAULT_BATCH", "append", "checkpoint", "latest_head", "get_head",
-           "leaf_hashes", "rows", "pending", "head_bytes", "verify_head"]
+           "leaf_hashes", "rows", "pending", "head_bytes", "verify_head", "snapshot", "snapshots"]
 
 TREE_ID = 1
 DEFAULT_BATCH = 32
@@ -50,6 +50,16 @@ def latest_head(repo: Any) -> Optional[Dict[str, Any]]:
     return max(heads, key=lambda h: int(h.get("tree_size") or 0)) if heads else None
 
 
+def snapshot(repo: Any, tree_size: int) -> Optional[Dict[str, Any]]:
+    """读取某检查点的分层节点快照（审计/重建用，复验不依赖）。"""
+    return repo._one("log_subtree", {"tree_id": TREE_ID, "subtree_id": str(int(tree_size))})
+
+
+def snapshots(repo: Any) -> List[Dict[str, Any]]:
+    rows = repo._all("log_subtree", {"tree_id": TREE_ID}, order=None)
+    return sorted(rows, key=lambda r: int(str(r.get("subtree_id") or 0)))
+
+
 def _levels(hashes: List[str]) -> List[List[str]]:
     """自底向上的分层节点（每层含该层全部哈希，复制末节点后两两合并）。"""
     levels, level = [], list(hashes)
@@ -66,6 +76,9 @@ def _levels(hashes: List[str]) -> List[List[str]]:
 def _write_checkpoint(repo: Any, got: List[Dict[str, Any]]) -> Dict[str, Any]:
     hashes = [str(r["leaf_hash"]) for r in got]
     size = len(hashes)
+    existing = repo._one("log_head", {"tree_id": TREE_ID, "tree_size": size})
+    if existing is not None:  # 幂等：同一 size 不重复签名（多写者接管/重试都安全）
+        return existing
     root = merkle.merkle_root(hashes)
     created = now_iso()
     head = {"tree_id": TREE_ID, "tree_size": size, "root_hash": root,
@@ -78,11 +91,17 @@ def _write_checkpoint(repo: Any, got: List[Dict[str, Any]]) -> Dict[str, Any]:
     return head
 
 
-def checkpoint(repo: Any) -> Optional[Dict[str, Any]]:
-    """显式出检查点（覆盖当前全部叶子）；空树返回 None。"""
-    with repo.transaction():
-        got = _rows(repo)
-        return _write_checkpoint(repo, got) if got else None
+def checkpoint(repo: Any, wait_s: float = 0.0) -> Optional[Dict[str, Any]]:
+    """显式出检查点（覆盖当前全部叶子）；空树/等锁超时返回 None。
+
+    wait_s=0 时拿不到单写者门就跳过（sequencer 下一轮再试）；出包兜底可等几秒。
+    """
+    with repo.writer_lock(timeout_s=wait_s) as got:
+        if not got:
+            return None
+        with repo.transaction():
+            rows_now = _rows(repo)
+            return _write_checkpoint(repo, rows_now) if rows_now else None
 
 
 def append(repo: Any, payload: Dict[str, Any]) -> Dict[str, Any]:

@@ -1,5 +1,8 @@
 """独立 sequencer 进程（架构补齐）：批量出 Merkle 检查点，不在业务写路径上。
 
+多副本安全：checkpoint 走 repo.writer_lock()（MySQL GET_LOCK），同一时刻只有一个写者；
+拿不到锁返回 None 跳过本轮（下一轮再试），进程崩溃时连接断开锁自动释放、可安全接管。
+
 用法：
     python -m inference.sequencer --once        # 处理一轮后退出（联调/测试）
     python -m inference.sequencer               # 常驻：每 interval 秒检查一次

@@ -193,6 +193,11 @@ class Repo(ABC):
         """事务上下文（P0）；默认直通，MySQLRepo 用单连接提交/回滚，MemoryRepo 用快照回滚。"""
         yield self
 
+    @contextlib.contextmanager
+    def writer_lock(self, name="dg:sequencer", timeout_s=0.0):
+        """跨进程单写者门：yield True=拿到，False=被别人占着（调用方跳过本轮）。"""
+        yield True
+
     def outbox_add(self, topic, payload, tenant_id=""):
         """写一条待投递事件；须在 transaction() 内与业务写同事务。"""
         return self._insert("outbox", {"tenant_id": str(tenant_id or ""), "topic": str(topic or ""),
@@ -432,10 +437,21 @@ class MemoryRepo(Repo):
         self.ok = bool(ok)
         self.detail = detail or "内存仓库（store.driver=memory）：数据不持久，仅联调/测试（待核查）"
         self._lock = threading.RLock()
+        self._writer_lock = threading.Lock()
         self._tables = {name: [] for name in TABLES}
         self._seq = 0
 
     def health(self): return {"driver": "memory", "ok": self.ok, "detail": self.detail}
+
+    @contextlib.contextmanager
+    def writer_lock(self, name="dg:sequencer", timeout_s=0.0):
+        """进程内互斥（memory 仓库本身不跨进程共享）。"""
+        got = self._writer_lock.acquire(timeout=max(0.0, float(timeout_s)))
+        try:
+            yield bool(got)
+        finally:
+            if got:
+                self._writer_lock.release()
 
     @contextlib.contextmanager
     def transaction(self):
@@ -571,6 +587,42 @@ class MySQLRepo(Repo):
             return {"driver": "mysql", "ok": True, "detail": "mysql 连接正常：%s:%s/%s" % (self.host, self.port, self.database)}
         except Exception as exc:  # noqa: BLE001 - health 不抛异常
             return {"driver": "mysql", "ok": False, "detail": "mysql 不可用（待核查）：%s" % _brief(exc)}
+
+    def _lock_on(self, conn, name, timeout_s):
+        """在当前连接上取 MySQL 咨询锁（GET_LOCK）；连接断开即自动释放。"""
+        cur = conn.cursor()
+        try:
+            cur.execute("SELECT GET_LOCK(%s, %s)", (str(name)[:64], int(max(0.0, float(timeout_s)))))
+            row = cur.fetchone() or {}
+            return 1 in (list(row.values()) if isinstance(row, dict) else list(row))
+        finally:
+            with contextlib.suppress(Exception):
+                cur.close()
+
+    @contextlib.contextmanager
+    def writer_lock(self, name="dg:sequencer", timeout_s=0.0):
+        """跨进程单写者门：独立连接持锁到退出；进程崩溃时连接断开自动释放（可安全接管）。"""
+        if self._tx_conn is not None:  # 已在事务里：并入当前连接（不额外借连接）
+            got = self._lock_on(self._tx_conn, name, timeout_s)
+            try:
+                yield got
+            finally:
+                if got:
+                    with contextlib.suppress(Exception):
+                        self._q("SELECT RELEASE_LOCK(%s)", [str(name)[:64]])
+            return
+        conn = self._borrow()
+        got = False
+        try:
+            got = self._lock_on(conn, name, timeout_s)
+            yield got
+        finally:
+            if got:
+                with contextlib.suppress(Exception):
+                    cur = conn.cursor()
+                    cur.execute("SELECT RELEASE_LOCK(%s)", (str(name)[:64],))
+                    cur.close()
+            self._release(conn, True)
 
     def _insert(self, table, row):
         cols = [c for c in TABLES[table] if c in row]
