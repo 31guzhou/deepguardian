@@ -50,6 +50,8 @@ Add-Section "7 capability mount audit" $py @("scripts/audit_capabilities.py")
 Add-Section "8 docs drift check (live counts + API routes)" $py @("scripts/check_docs.py")
 Add-Section "9 frontend build artifacts (web/dist same-origin)" $node @("web/scripts/verify_dist.mjs")
 Add-Section "10 schema readiness (14 tables, V1-V7 applied)" $py @("scripts/check_schema.py")
+Add-Section "10b evidence ledger audit (roots/signature/subtree snapshots)" $py @("scripts/check_ledger.py")
+Add-Section "10c WORM drill (SKIP when store.worm=false)" $py @("scripts/check_worm.py")
 Add-Section "11 migration forward-only lint" $py @("scripts/check_migrations.py")
 $live = $false
 try { $c = New-Object Net.Sockets.TcpClient; $c.Connect("127.0.0.1", 8081); $live = $c.Connected; $c.Close() } catch { $live = $false }

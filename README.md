@@ -77,7 +77,8 @@ gateway/       36 条路由的网关（index.js 自动选择真 Express 或零�
 bench/         通道评测 / 内核评测 / 消融 / 合成集 / 决策表 / 结果（append-only CSV）
 web/           前端目标文件副本（src/ + 已构建 dist/ + 假数据校验脚本；自身不含构建配置）
 scripts/       smoke / http_e2e / env_check / init_db / migrate_db / measure_trad_baseline / verify_all / start_all /
-               check_migrations / check_schema / rebuild_projection / replay_events / replay_outbox / webhook_sink / publish_pubkey
+               check_migrations / check_schema / rebuild_projection / replay_events / replay_outbox / replay_run /
+check_ledger / check_worm / rotate_key / webhook_sink / publish_pubkey
 var/           运行时数据（upload/evidence/objects），已 gitignore
 ```
 
@@ -139,11 +140,11 @@ node gateway/src/index.js
 
 ```bash
 python -m compileall -q inference scripts bench
-python -m unittest discover -s inference/tests -t .   # 547 tests, OK (skipped=8)
+python -m unittest discover -s inference/tests -t .   # 580 tests, OK (skipped=10)
 python -m unittest discover -s bench/tests -t .       # 25 tests, OK (skipped=3)
 python scripts/smoke.py                               # 40/40（Flask test client，stub 后端）
 python scripts/http_e2e.py                            # 35/35（需先起 8081/8080；含 CRAF 字段/evidence_graph/legacy 契约）
-node --test gateway/test/                             # 46/46（含同源托管 8 项）
+node --test gateway/test/                             # 47/47（含同源托管 8 项）
 node web/scripts/verify_no_fake.mjs                   # 9/9（前端假数据/过时口径清零；只覆盖 9 个模式，见第 11 节）
 powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归 + 重生成 VERIFICATION.md
 ```
@@ -205,18 +206,21 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 
 | 项 | 结果 |
 |---|---|
-| unittest | 547 tests, OK (skipped=8) |
+| unittest | 580 tests, OK (skipped=10) |
 | bench unittest | 25 tests, OK (skipped=3) |
 | smoke | 40/40（stub 后端；六件套/仲裁/报告链/四模态落库） |
 | HTTP e2e（经网关） | 35/35（含 readyz/metrics、P0-0 旁路回归、音频落库链、50 文件批量、20 次 /upload、CRAF 三源/evidence_graph 与 legacy 契约） |
-| gateway `node --test` | 46/46（36 条路由）；含同源托管静态层 8 项 |
+| gateway `node --test` | 47/47（39 条路由）；含同源托管静态层 8 项 |
 | 前端 no-fake | 9/9 计数为 0；仅覆盖 9 个固定模式（见第 11 节盲区） |
 | 真实 cv2 传统通道 | 4 图跑通（E01 参数族），trad_only macro F1=0.0981，**未标定、无统计效力** |
 | 真实 GPU 双模型前向 | 预热 1597 ms、单图深度前向 48 ms、warm 端到端 386 ms；8 并发 P50 2383 / P95 2748 ms（单卡串行） |
 | 融合层 v2 A/B（合成金融单据） | 2 源 AUC：noisy-OR 0.5896 / D-S 0.6174（+0.028，**统计不显著**）；n=120（30 clean + 90 fake） |
-| `verify_all.ps1` | 12 段 EXIT 0，原始输出见 [docs/VERIFICATION.md](docs/VERIFICATION.md)；（第 12 段在 8081 未监听时会跳过，第 10 段在 DB 未备份好时返回 2） |
+| `verify_all.ps1` | 14 段 EXIT 0，原始输出见 [docs/VERIFICATION.md](docs/VERIFICATION.md)；（第 12 段在 8081 未监听时会跳过，第 10 段在 DB 未备份好时返回 2） |
 | 迁移门禁 | `check_migrations.py` exit 0；`test_migration_policy` 4 tests（forward-only / `-- dg:contract`） |
 
+> 2026-12-05 v2.3 新增 33 项单测（证据链写者门/快照审计 5、多公钥 2、真库 2、治理面 7、密钥轮换 4、检测重放 6、WORM 7），
+> 并全量重跑 inference（580）与 bench（25）；网关 39 条路由（新增治理面 3 条）。
+>
 > 2026-12-05 本轮（v2.2）新增 11 项单测（跨主机对象回退 4 / 投影 ledger_seq 2 / 消费者灰度与在飞队列 2 / MySQL 真库 3），
 > 并全量重跑 inference（547）与 bench（25）；MySQL 8.0.43 / Redis 8.12 / SeaweedFS S3 三件套实跑记录见第 9 节。
 >

@@ -45,9 +45,16 @@
 | T25 | v2.1 P4-2/P5/P6/P7（flag/异步契约/事件闭环/信任锚/迁移） | 已完成 | `inference/flags.py`、`inference/events.py`、`inference/consumer.py`、`scripts/{rebuild_projection,replay_events,check_schema,publish_pubkey}.py`、`V7__event_delivery.sql`、`docs/{FLAGS,TRUST}.md` | `unittest discover` 523 OK(skipped=5)；`check_schema` 0（7 迁移/14 表）；relay/sequencer `--once` 0；`dg_verify --trusted-key` VERIFIED | 见 T26（P1 缺口已补）与 `docs/HANDOVER.md` |
 | T26 | v2.2 P1 架构补齐（跨主机异步/事件可观测与出站灰度/消费者在飞队列+多副本安全/ledger_seq 回填/脚本同步/真库回归） | 已完成 | `inference/orchestrator/pipeline.py`（`_object_get`）、`inference/{relay,consumer,store/redis_store,store/repo,observe/metrics,app,flags}.py`、`scripts/{rebuild_projection,replay_outbox,start_all.ps1,verify_all.ps1}`、`inference/tests/{test_object_fallback,test_mysql_live,test_consumer,test_projection_rebuild,test_p0_core,test_flags,test_replay_outbox}.py`、`deploy/docker-compose*.yml` | `unittest discover` **547 OK(skipped=8)**；`DG_TEST_MYSQL=1` 真库 3 项 OK；bench 25 OK/3；gateway 46/46；compile/audit/check_migrations/check_docs/check_schema 全 0 | 未做：总线保留默认策略/消费位点（已有人工重发脚本）、长退避重试队列、前端复验页（前端主仓）、LICENSE 选择。见 HANDOVER §3 |
 | T27 | v2.2 收尾（延迟重试/位点与保留开关/webhook 演练/DB 分权/信任锚/前端复验页） | 已完成 | `inference/store/redis_store.py`（retry/cursor/events_max）、`inference/consumer.py`（`_claim_next`/延迟重试）、`scripts/webhook_sink.py`、`scripts/db_roles.sql`（已执行）、`keys/{dg_ed25519.pub.pem,SHA256SUMS}`、`docs/TRUST.md`、`web/src/pages/p-verify/`、`inference/tests/{test_consumer,test_webhook_sink}.py` | 547 OK(skipped=8)；webhook 真投递演练（首投 + 5s 重试）成功；`dg_verify --trusted-key keys/...` VERIFIED；DB 角色探针全过 | 未做：生产 sink 接入、指纹对外发布动作、`web/dist` 重建（app 仓库 build_web.ps1）、LICENSE 选择。见 HANDOVER §3 |
+| T28 | v2.3 证明平面加固（写者门/检查点幂等/分层快照审计/多公钥轮换） | 已完成 | `inference/store/repo.py`（`writer_lock`）、`inference/ledger/{ledger,signing}.py`、`scripts/{check_ledger,rotate_key}.py`、`inference/tests/{test_ledger,test_ledger_bundle,test_mysql_live,test_rotate_key}.py` | 556 OK(skipped=10)；真库 5 OK（跨连接抢锁/幂等）；`check_ledger` 共享库 PASS（1 检查点/32 叶）；多公钥 bundle 轮换后仍 VERIFIED | 未做：KMS/私钥托管；轮换工具未在生产执行（需先发布新指纹） |
+| T29 | v2.3 治理面（operator 角色/跨租户审计与总览） | 已完成 | `inference/api/admin.py`、`inference/auth/guard.py`（ROLE_ORDER）、`inference/store/repo.py`（跨租户查询）、`gateway/src/routes.js`、`inference/tests/test_admin_api.py` | 566 OK(skipped=10)；gateway 47/47（39 路由）；editor 403/匿名 401 | 未做：KMS、跨租户写操作（有意不做） |
+| T30 | v2.3 检测重放（同输入重跑比对） | 已完成 | `inference/replay.py`、`scripts/replay_run.py`、`POST /v1/admin/replay/{task_id}`、`dg_run_replay_match_total`、`inference/tests/test_replay.py` | 580 OK；真库真实 run（deep torch）reproduced；报告被改写→diverged | 未做：逐位复现（report_sha256 含时间戳，不参与比对） |
+| T31 | v2.3 WORM（写一次 + MinIO 保留期 + 演练） | 已完成 | `inference/store/objects.py`、`config/config.yaml`（`store.worm`/`object_lock_days`）、`scripts/check_worm.py`、`inference/tests/test_objects_worm.py` | 580 OK；worm 开启四步探针 PASS，默认关 SKIP | 未做：SeaweedFS object-lock 验证（需真 MinIO/S3） |
 
 ## 3. 最近验证基线（改动后必须重新跑并更新本行）
 
+> 2026-12-05 v2.3：inference **580** OK（skipped=10）/ bench 25 / gateway **47/47**（39 路由）/ compile/audit/check_migrations/check_docs/check_schema 全 0；
+> 写者门 + 检查点幂等、`check_ledger` 共享库 PASS、operator 治理面（审计/总览）、检测重放（真库 run reproduced）、
+> WORM 四步探针（默认关时 SKIP）、多公钥 bundle/轮换脚本、`replay_run`/`check_worm`/`rotate_key` 新脚本。
 > 2026-12-05 v2.2 收尾：inference **547** OK（skipped=8）；事件延迟重试（dg:events:retry 5/10/20s→死信）、消费位点（dg:events:cursor）、保留开关 store.redis.events_max（默认无界）；webhook 端到端演练（本地 sink + HMAC，首投与 5s 重试均成功）；DB 角色 dg_app/dg_ro/dg_ops 已执行并探针验证；信任锚入库（keys/ + SHA256SUMS）；前端复验页代码交付（dist 待重建）。
 > 2026-12-05 v2.2 P1 架构补齐：inference **547** OK（skipped=8）/ bench 25 OK（skipped=3）/ gateway 46/46 /
 > compile/audit/check_migrations/check_docs/check_schema 全 0；`DG_TEST_MYSQL=1` 真库回归 3 项 OK（事务回滚/14 表/投影）；
@@ -81,7 +88,7 @@
 
 | 门禁 | 命令 | 期望 |
 |---|---|---|
-| inference 单测 | `python -m unittest discover -s inference/tests -t .` | 547 tests OK（skipped=8；含 MySQL 真库 3 项，默认 skip） |
+| inference 单测 | `python -m unittest discover -s inference/tests -t .` | 580 tests OK（skipped=10；含 MySQL 真库 5 项，默认 skip） |
 | bench 单测 | `python -m unittest discover -s bench/tests -t .` | 25 tests OK（skipped=3） |
 | 能力审计 | `python scripts/audit_capabilities.py` | exit 0，PASS |
 | 文档漂移 | `set DG_NODE=<bundled node> & python scripts/check_docs.py` | exit 0，PASS（无 DG_NODE 会 FileNotFoundError，属环境问题） |

@@ -47,10 +47,21 @@ sha256sum keys/dg_ed25519.pub.pem                               # 应等于 keys
 bundle 的 `pubkey` 字段用于**离线自包含**；`--trusted-key` 用于**把自包含降级为辅助信息**。
 两者不一致必须失败，而不是"取其一"。
 
-## 5. 验收
+## 5. 轮换与多公钥（v2.3）
+
+- `keys/index.json`（首次轮换后生成）：`active` + `retired` 公钥索引，只含公钥，可提交；
+  bundle 的 `pubkeys` 字段带全部公钥，复验方逐个试——旧检查点/旧 bundle 在轮换后仍可验。
+- 轮换命令：`python scripts/rotate_key.py --dry-run` 先看，再正式执行；旧私钥保留在 `var/keys/`，
+  `SHA256SUMS` 追加新指纹，**新指纹要重新发到外部渠道**。
+- 显式 `--trusted-key` 仍只认指定那一把：bundle 自带的旧钥不稀释信任锚。
+- 边界：无私钥托管/KMS/HSM；私钥仍在本机 `var/keys/`。
+
+## 6. 验收
 
 ```bash
 python -m unittest inference.tests.test_ledger_bundle   # 含 trusted-key 正/反例
+python -m unittest inference.tests.test_rotate_key      # 轮换/多公钥
+python scripts/check_ledger.py                           # 根/签名/分层快照审计
 python scripts/dg_verify.py var/demo/bundle.json --trusted-key keys/dg_ed25519.pub.pem
 sha256sum keys/dg_ed25519.pub.pem                        # 与 keys/SHA256SUMS 一致
 ```

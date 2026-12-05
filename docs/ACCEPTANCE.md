@@ -25,9 +25,9 @@
 | # | 命令（DG 根目录） | 结果 |
 |---|---|---|
 | 1 | python -m compileall -q inference scripts bench | exit 0 |
-| 2 | python -m unittest discover -s inference/tests -t . | **547 tests, OK (skipped=8)** |
+| 2 | python -m unittest discover -s inference/tests -t . | **580 tests, OK (skipped=10)** |
 | 3 | python scripts/smoke.py | **40/40 PASS**（stub 后端 + 多模态合成输入，含四模态落库） |
-| 4 | node --test gateway/test/ | **46 tests, 46 pass, 0 fail**（38 原有 + 8 同源托管） |
+| 4 | node --test gateway/test/ | **47 tests, 47 pass, 0 fail**（39 原有 + 8 同源托管） |
 | 5 | node web/scripts/verify_no_fake.mjs | **9/9 PASS**（9 类假数据/过时口径计数均为 0） |
 | 6 | python -m unittest discover -s bench/tests -t . | **25 tests, OK (skipped=3)** |
 | 7 | python scripts/http_e2e.py（需先起 8081/8080） | **35/35 PASS** |
@@ -209,7 +209,7 @@ GPU NVIDIA GeForce RTX 5060 Laptop（8151 MiB，sm_120，driver 621.40）；cv2 
 | bench/results/channels.csv | 由 `bench/eval_channels.py --backend auto` 真实重生成：deep_only micro F1 0.7375 / macro 0.6802，trad_only macro 0.0981，fused micro 0.7572 / macro 0.7462（n=4，无统计效力） |
 | 8 并发（真实推理） | 8/8 HTTP 200；wall 2751.7 ms；P50 2382.7 ms；P95 2748.4 ms；min 841.3 / max 2748.4（单卡 GPU 锁串行） |
 | 前端构建 | `tsc -p tsconfig.app.json --noEmit` exit 0；`vite build` 13.90 s / 247 modules；入口 767.61 kB（gzip 191.99 kB）、CSS 126.64 kB |
-| 同源托管 | `GET http://127.0.0.1:8080/` → 200（397 B index.html）；`/v1/*` 同端口反代；静态层 8 项单测通过（gateway 46/46） |
+| 同源托管 | `GET http://127.0.0.1:8080/` → 200（397 B index.html）；`/v1/*` 同端口反代；静态层 8 项单测通过（gateway 47/47） |
 | http_e2e | 35/35 PASS（经网关，真实 torch/cv2 后端；含 CRAF 三源/evidence_graph 与 legacy 契约断言） |
 | batch | 50 文件 202 + 50 task_ids；本机无 Redis 时任务停在 pending（内存队列不跨进程），接 Redis 才能被 worker 消费 |
 

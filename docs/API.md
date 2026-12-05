@@ -43,7 +43,7 @@
 | GET | /v1/tasks | 同上 | 已实现 | 司法页任务列表（submitTime/completeTime 字段） |
 | GET | /v1/report/{report_id}?format=json|html|pdf | 同上 | JSON/HTML 已实现，PDF 501 | 报告 + 存证链 |
 | GET | /v1/reports?limit=&verdict= | 同上 | 已实现（P2） | 报告投影列表（不解析 report_json）；limit≤200 |
-| GET | /v1/bundles/{task_id} | 同上 | 已实现（P1） | 证据包：manifest + leaf + Merkle 路径 + Ed25519 检查点 + 公钥（自包含，可离线复验） |
+| GET | /v1/bundles/{task_id} | 同上 | 已实现（P1） | 证据包：manifest + leaf + Merkle 路径 + Ed25519 检查点 + 公钥（自包含，可离线复验；`pubkeys` 含 active+retired，轮换后旧包仍可验） |
 | POST | /v1/bundles/{task_id}/verify | 同上 | 已实现（P1） | 在线复验 → {status: VERIFIED\|VERIFIED_WITH_WARNINGS\|FAILED, reasons[]}；离线用 `scripts/dg_verify.py` |
 | GET | /v1/agent/capabilities | 同上 | 已实现 | 五模态均 implemented + maturity=baseline_uncalibrated；跨模态融合权重未给定 |
 | POST | /v1/objection | 同上 | 已实现 | {report_id, contact_method, contact_info, reason} → 201 |
@@ -58,6 +58,9 @@
 | GET | /v1/keys/{id} | admin | 已实现（2026-11-29 补齐） | 单条安全字段，不返回 key_hash；未知 id 404 |
 | POST | /v1/keys/{id} | admin | 已实现（2026-11-29 补齐） | 更新 status/role/quota_month；非法值 400 |
 | DELETE | /v1/keys/{id} | admin | 已实现 | 置 status=disabled（不物理删除） |
+| GET | /v1/admin/overview | operator | 已实现（2026-12-05 治理面） | 跨租户只读总览：租户/密钥/任务/outbox/事件队列/证据链头 |
+| GET | /v1/admin/audit?tenant=&since=&limit= | operator | 已实现（2026-12-05 治理面） | 跨租户审计查询（时间倒序；tenant/since 可选，limit≤500） |
+| POST | /v1/admin/replay/{task_id} | operator | 已实现（2026-12-05 检测重放） | 同输入重跑比对 → `{status: reproduced\|diverged\|inconclusive}`；200/409/202，结果记 audit_log(method=REPLAY) |
 | POST | /v1/auth/login、/v1/auth/refresh | 无 | 已实现 | HS256 JWT，8 小时 |
 | GET | /healthz | 无 | 已实现 | 存活：通道/存储/缓存/现行资产/prod_checks；恒 200 |
 | GET | /readyz | 无 | 已实现（Phase B） | 就绪：store/cache/channels/资产/生产门禁；未就绪 503 |
@@ -76,7 +79,8 @@
 ## 5. 鉴权与配额
 
 - X-Api-Key: dgk_ + 32 hex；服务端只存 sha256，展示 key_prefix 前 8 位。
-- Authorization: Bearer <JWT>（sub=tenant_id，role=admin/viewer，8h）。
+- Authorization: Bearer <JWT>（sub=tenant_id，role=viewer/editor/operator/admin，8h）。
+- operator 只用于 `/v1/admin/*`（跨租户只读审计/总览 + 按需重放），不能改密钥；改密钥仍需 admin。
 - 角色序 viewer < editor < admin：viewer 只能读，editor 可检测，admin 可管密钥/看统计。
 - 配额：api_key.quota_month（默认 10000），超限 429 + Retry-After。
 - 限流：每 key 每分钟 60 次（可配），超限 429。

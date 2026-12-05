@@ -155,6 +155,12 @@ tag 需按内网仓库固定版本替换，禁 latest。
 - v2.2 新增：`dg_events_depth` / `dg_events_dead_depth` / `dg_events_retry_depth`（延迟重试队列）、`dg_event_cursor_age_seconds`（最近成功投递位点）、`dg_outbox_pending`（flag 未命中/未发布积压）、
   `dg_event_total{status}`（delivered/failed）、`dg_projection_age_seconds` / `dg_report_projection_rows`（列表读模型新鲜度）、
   `dg_log_leaves` / `dg_checkpoint_age_seconds`。
+- v2.3 新增：`dg_run_replay_match_total{result}`（治理面按需重放）。
+- 治理面（v2.3）：`GET /v1/admin/overview`、`GET /v1/admin/audit`、`POST /v1/admin/replay/{task_id}`
+  （operator 角色，跨租户只读 + 按需重放；改密钥仍需 admin）。
+- WORM（v2.3，默认关）：`store.worm=true` 时对象写一次（同内容幂等/异内容拒绝覆盖/拒绝删除）；
+  `store.minio.object_lock_days>0` 追加 COMPLIANCE 保留期，需桶先开 object-lock；
+  演练 `python scripts/check_worm.py`（未启用只 SKIP）。
 - 网关 `DG_METRICS_ENABLED=1` 时暴露 `/metrics`（dg_gateway_* 三类），直接短路、不进路由表。
 - 抓取方式：Prometheus 直接抓 `inference:8081/metrics`（集群内），**不要经公网网关**；
   多副本时各实例单独被抓取，由 Prometheus 聚合。
@@ -189,12 +195,15 @@ tag 需按内网仓库固定版本替换，禁 latest。
 - 本机已装 cv2 5.1.0：SIFT/G2NN/谱聚类/RANSAC/ZNCC 在 4 组 GT 上真实跑通（参数未标定，仅基线）。
 - 并发/压测仅 8 并发一次，未做 420 组网格扫描与长时间稳定性测试。
 - 本机无 MySQL/Redis/MinIO 的旧结论已作废：2026-12-05 已在 `D:\data` 实起 MySQL 8.0.43 / Redis 8.12 / SeaweedFS 4.56 S3，
-  V1–V7 应用到共享 `dg` 库；真库回归 `DG_TEST_MYSQL=1 python -m unittest inference.tests.test_mysql_live`（3 项 OK，事务内回滚）。
+  V1–V7 应用到共享 `dg` 库；真库回归 `DG_TEST_MYSQL=1 python -m unittest inference.tests.test_mysql_live`（5 项 OK，事务内回滚）。
   仍未验证：官方 MinIO Windows 二进制、跨主机副本一致性、Docker 镜像构建。
+  证据链/治理运维：`scripts/check_ledger.py`（快照审计）、`replay_run.py`（重放比对）、
+  `rotate_key.py`（密钥轮换，先 `--dry-run`）；`DG_TEST_MYSQL=1` 覆盖已扩到 5 项（含写者门/幂等）。
 - PDF 导出未启用（X-16），返回 501。
-- 事件总线：`dg:events` 无上限、无消费位点；Redis 清空后已 `published` 的 outbox 不会自动重发，
+- 事件总线：`dg:events` 默认无上限（可用 `store.redis.events_max` 设界）、有消费位点 `dg:events:cursor`；
+  Redis 清空后已 `published` 的 outbox 不会自动重发，
   用 `python scripts/replay_outbox.py --since <ISO> --dry-run/--limit N` 人工补发（重复由幂等表挡）；
-  默认保留策略（内存有界 vs at-least-once）仍是待定项（HANDOVER §3 P1-5）。
+  默认保留策略（内存有界 vs at-least-once）仍是待定项（HANDOVER §3 P1-4）。
 - 视频/音频/文本/深度伪造为基线实现（阈值未标定）；接口调用已落库（task/report/存证链 3 步），见 docs/MULTIMODAL.md。
 - 音频仅支持 WAV PCM（无 ffmpeg）；mp3/aac 需先转码。
 - 证据图签名访问默认开发态公开（app.public_evidence=1）；生产置 0。

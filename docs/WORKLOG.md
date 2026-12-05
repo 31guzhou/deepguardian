@@ -162,3 +162,24 @@
   产物回写本仓 `web/dist`；`verify_dist.mjs` PASS（index 397B / 16 assets / 相对路径），`verify_no_fake` 9/9 PASS。
 - **运行验证**：起网关（8080）后 `GET /verify` → **200**（SPA 回退到 index.html）；bundle 内含「证据包复验」与 `/verify` 路由。
 - **边界**：浏览器点击/真实 task_id 全流程未自动化（接口端到端已通）；app 仓库源码已被同步（其本体重建会再覆盖，属既定单源流程）。
+
+
+## 2026-12-05 17:15 · v2.3 五项架构缺口收口（写者门/快照审计/治理面/重放/WORM）
+
+- **背景**：用户要求把后架构体检出的 5 项缺口做完（证据链单实例、分层快照无读路径、检测重放未闭环、
+  WORM 只是文档、治理面缺 operator 与跨租户面）。开工先核实前提：`log_subtree` **已有写入代码**（原判断有误），
+  真实缺口是"只写不读、不可审计"；`audit_log` 也已有租户内 `/v1/logs`，真实缺口是跨租户与角色分离。
+- **提交**：`93e8e21`（写者门 GET_LOCK/检查点幂等/check_ledger/多公钥 bundle）、
+  `c14d213`（operator 角色 + /v1/admin/{overview,audit} + rotate_key + 网关 38 路由）、
+  `ae8dac5`（replay.py + CLI + /v1/admin/replay/{task_id} + dg_run_replay_match_total，网关 39 路由）、
+  `fb2a321`（WORM 写一次 + MinIO COMPLIANCE 保留期 + check_worm）。
+- **真库/真跑证据**：MySQL live 5 OK（跨连接抢写者门、同 tree_size 幂等）；`check_ledger.py` 对共享库 PASS
+  （1 检查点 / 32 叶，重算根与快照一致）；`replay_run.py` 对 2026-12-05 16:10 的真实 run（deep torch 后端）
+  → **reproduced**（语义字段全等）；`check_worm.py` 在 `store.worm=false` 下 SKIP。
+- **门禁**：inference **580 OK (skipped=10)**、bench 25、gateway **47/47**（39 路由）、gateway/audit/check_migrations/
+  check_schema/check_docs 全 0；新增 33 项单测。
+- **文档**：HANDOVER 重写为 v2.3（剩余项收敛为：外部发布/生产 sink、事件保留默认、重试分层、死信 CLI、KMS、LICENSE）；
+  BACKEND_V2 §6/§7/§8/§9/§12、API.md（3 条 admin 路由 + operator 说明）、TRUST（轮换/多公钥）、
+  DEPLOY（指标/治理面/WORM/真库 5 项）、CAPABILITIES（3 行 mounted）、README/ACCEPTANCE 计数同步。
+- **边界**：WORM 默认关且 SeaweedFS object-lock 未验证；replay 比对语义字段而非逐位复现；轮换脚本未在生产执行
+  （需先发布新指纹）；`keys/index.json` 首次轮换后才生成。

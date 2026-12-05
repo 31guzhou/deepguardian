@@ -1,7 +1,7 @@
 # DG 后端 v2 · 可验证取证内核（设计 + 实施状态）
 
-- 版本：v2.1（2026-12-05）
-- 状态：v2 全部落地；v2.1 P4（flag/迁移纪律）、P5（异步契约/投影重建）、P6（事件闭环/优雅停机）、P7（schema 前置/信任锚/迁移 apply）已完成，默认异步切换待前端轮询
+- 版本：v2.3（2026-12-05）
+- 状态：v2/v2.1/v2.2 已落地；v2.3 补证明平面写者门与快照审计、密钥轮换/多公钥、治理面（operator）、检测重放、WORM；默认异步切换仍待前端轮询
 - 代码基线：分支 `feat/lead-fix-p0`，从 `0b99ffd` 切出
 - 依据：RQ / Trillian / immudb / OpenCTI 的源码级核验（`var/research/source-analysis/`）
 
@@ -19,7 +19,7 @@
 分析平面   worker（CRAF 引擎 / 多通道 / 仲裁 + outbox relay + 看门狗）
 证明平面   sequencer（独立进程：批量 Merkle + 签名检查点）
 数据平面   MySQL（元数据/状态/日志） MinIO（WORM） Redis（队列/租约/事件流）
-治理平面   身份/租户/配额/审计/KMS
+治理平面   身份/租户/配额/审计/密钥轮换（operator 跨租户只读已实现；KMS 未做）
 ```
 
 进程：`gateway` / `api` / `worker` / `sequencer` + `dg_verify`（CLI，不常驻）。
@@ -72,6 +72,13 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
   `scripts/dg_verify.py bundle.json` 离线执行，`0=VERIFIED`、`2=FAILED`。
 - 证据包：`GET /v1/bundles/{task_id}` 自包含 manifest + leaf + proof + checkpoint + 公钥；不暴露内部路径与私钥。
 
+- 写者互斥（v2.3）：`checkpoint` 走 `repo.writer_lock()`（MySQL `GET_LOCK`，进程崩溃连接断开即释放，可安全接管）；
+  同一 `tree_size` 幂等不重复签名。
+- 分层快照（v2.3）：`log_subtree` 存该检查点的层节点；`ledger.snapshot()/snapshots()` 读路径 +
+  `scripts/check_ledger.py` 重算 Merkle 根/验签/比对快照（叶子或快照被改写即 FAIL）。
+- 密钥轮换（v2.3）：`keys/index.json` 记 active+retired 公钥（只含公钥）；bundle 的 `pubkeys` 全量自带；
+  `scripts/rotate_key.py` 归档旧钥、生成新钥并更新 `SHA256SUMS`。
+
 ## 7. API 面
 
 | 资源 | 状态 |
@@ -83,6 +90,7 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 | `POST /v1/detect/image/async`（202 + task_id） | 已实现（架构补齐） |
 | `GET /v1/reports`（投影列表） | 已实现（P2） |
 | `GET /v1/bundles/{task_id}` | 已实现（P1） |
+| `GET /v1/admin/overview` / `GET /v1/admin/audit` / `POST /v1/admin/replay/{task_id}` | 已实现（v2.3，operator 治理面） |
 | `POST /v1/bundles/{task_id}/verify` + `scripts/dg_verify.py` | 已实现（P1） |
 
 约定：`Idempotency-Key`、`X-Request-Id`、`X-DG-Ms`、15 个错误码。
@@ -90,8 +98,9 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 ## 8. 可观测与门禁
 
 - 指标沿用 `observe/metrics`（RED + 队列长度 + 后端可用性）；P2 已增 `dg_dead_letter_depth`、`dg_log_leaves`、`dg_checkpoint_age_seconds`。
-- 后续可增：`dg_proof_verify_total{result}`、`dg_run_replay_match_total`。
+- 已增（v2.3）：`dg_run_replay_match_total{result}`（治理面按需重放）。后续可增：`dg_proof_verify_total{result}`。
 - 每次合并门禁：compileall 0；`unittest discover -s inference/tests` 全绿；`scripts/audit_capabilities.py`；`scripts/check_docs.py`。
+- 证据链运维门禁（v2.3）：`scripts/check_ledger.py` 0（根/签名/快照）；`scripts/replay_run.py --task-id` 0/2。
 - 混沌验证（P1）：`kill -9` worker、Redis 只读、MySQL 断连、检查点回滚 → 不丢证据、不重复入链。
 
 ## 9. 迭代路线
@@ -105,7 +114,8 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 | v2.1-P4 | forward-only 策略 + 迁移门禁 + 弃用双坐标 + flag 契约 | **已完成**（`docs/FLAGS.md`，默认关） |
 | v2.1-P5 | 202/`Location`、同步弃用头、投影新鲜度、重建脚本 | **已完成**（默认异步待前端） |
 | v2.1-P6 | 事件信封 v1、V7 幂等、webhook 消费者、死信重放、优雅停机 | **已完成**（需配 `DG_WEBHOOK_URL`） |
-| v2.1-P7 | schema 启动前置、`--trusted-key` 信任锚、V3–V7 apply | **已完成**（迁移已应用；前端复验页未做） |
+| v2.1-P7 | schema 启动前置、`--trusted-key` 信任锚、V3–V7 apply | **已完成**（迁移已应用；前端复验页已构建） |
+| v2.3-A | 证明平面写者门/检查点幂等/快照审计、多公钥轮换、治理面 operator、检测重放、WORM | **已完成**（测试与真库演练见 §12） |
 
 ## 10. 明确不做
 
@@ -146,6 +156,11 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 | `a546f0e` | 交接（HANDOVER/WORKLOG）+ 部署/API 同步 | check_docs 0 |
 | `eb24133` | v2.2 P1 补齐：跨主机对象回退、事件积压指标、事件出站灰度（relay flag）+ 消费者在飞队列、ledger_seq 回填、脚本/compose 同步、真库回归（后续补刀：消费者多副本心跳门控） | 547 OK(skipped=8)；真库 3 OK；全门禁 0 |
 | `cce74ce` | v2.2 收尾：事件延迟重试/消费位点/保留开关、webhook 本地演练、DB 角色执行、信任锚入库、前端复验页代码 | 547 OK(skipped=8)；演练与探针通过 |
+| `d4336f2` / `1c14910` | v2.2 最终验收记录 / 复验页 `web/dist` 重建上线 | verify_all 13 块 0；`GET /verify` 200 |
+| `93e8e21` | 写者门（GET_LOCK）+ 检查点幂等 + `check_ledger.py` + 多公钥索引/bundle pubkeys | 556 OK(skipped=10)；真库 5 OK；check_ledger PASS |
+| `c14d213` | 治理面：operator 角色 + `/v1/admin/{overview,audit}` + `rotate_key.py` + 网关 38 路由 | 566 OK；gateway 47/47 |
+| `ae8dac5` | 检测重放：`replay.py` + CLI + `/v1/admin/replay/{task_id}` + `dg_run_replay_match_total` | 580 OK；真库 run reproduced |
+| `fb2a321` | WORM：写一次语义 + MinIO COMPLIANCE 保留期 + `check_worm.py` | 580 OK(skipped=10)；漂移门禁 0 |
 
 ## 13. 演示
 
