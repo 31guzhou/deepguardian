@@ -169,6 +169,7 @@ tag 需按内网仓库固定版本替换，禁 latest。
 - 网关配置：`DG_WEB_DIST`（默认 `../../web/dist`）；目录缺 `index.html` 时静态层自动关闭，行为与接入前一致（API-only）。
 - 容器：`Dockerfile.gateway` 会 `COPY web/dist`，compose 里 `DG_WEB_DIST=/app/web/dist`；构建镜像前必须先在宿主产出 dist。
 - 校验：`node web/scripts/verify_dist.mjs`（verify_all 第 9 段）；网关静态层单测在 `gateway/test/static.test.js`。
+- 复验页：`http://<host>:8080/verify`（输入 task_id → 取 bundle → 在线复验 → 浏览器算公钥指纹）；本次 `web/dist` 已重建（`tsc -b` + `vite build`，`VITE_API_BASE_URL=same-origin`）。
 
 ## 6. 启动后自检
 

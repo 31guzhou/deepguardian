@@ -59,7 +59,7 @@ DB 角色分权执行、事件总线保留/消费位点、消费者多副本租�
 | webhook 端到端演练 | `scripts/webhook_sink.py`（stdlib + HMAC 校验）；真投递：首次成功、断流后 5s 重试成功 | `test_webhook_sink`（3 项）、WORKLOG |
 | 信任锚可独立获取 | `keys/dg_ed25519.pub.pem` + `keys/SHA256SUMS`（指纹 `4c29a1c1…`） | `dg_verify --trusted-key keys/dg_ed25519.pub.pem` → VERIFIED |
 | DB 角色分权（已执行） | `dg_app`（DML）/ `dg_ro`（只读）/ `dg_ops`（DDL）已在共享 `dg` 库创建 | 探针：app DML ok、DDL 拒；ro SELECT ok、DDL 拒；ops CREATE/DROP ok；口令在 `var/db_roles_created.txt`（gitignored） |
-| 前端复验页（代码） | `web/src/pages/p-verify` + `/verify` 路由 + `api.ts` 的 `getBundle/verifyBundle` | esbuild 语法解析通过；`web/dist` **未重建**（需 app 仓库 `build_web.ps1`） |
+| 前端复验页 | `web/src/pages/p-verify` + `/verify` 路由 + `api.ts` 的 `getBundle/verifyBundle`；已用 app 仓库 `tsc -b` + `vite build` 重建 `web/dist` | `verify_dist` PASS、`verify_no_fake` 9/9、`GET :8080/verify` → 200（SPA 回退）；浏览器点击未自动化 |
 
 ## 3. 还没做的（按优先级）
 
@@ -82,7 +82,7 @@ DB 角色分权执行、事件总线保留/消费位点、消费者多副本租�
 
 | # | 事项 | 说明 |
 |---|---|---|
-| 6 | 前端复验页落地 | 页面/路由/API 客户端已交付（`web/src/pages/p-verify`，路由 `/verify`），**dist 未重建**：需在 app 仓库跑 `web/scripts/build_web.ps1`（会把 `web/src` 覆盖过去再 vite build）。浏览器点击仍未验证 |
+| 6 | 前端复验页浏览器验收 | 页面已构建（`web/dist` 已重建，`/verify` 经网关 200），`tsc`/`vite`/`verify_dist`/`no-fake` 全过；剩余：浏览器点击验证 + 与后端真实 task_id 走一遍（后端接口已通） |
 | 7 | 开源包装 | LICENSE（**需负责人选许可证**，本轮不代选）、对外 README、样例数据 |
 
 ## 4. 硬约束 / 不能宣称
@@ -157,7 +157,7 @@ $env:DG_TEST_MYSQL = '1'
 ## 8. 下一步第一步（建议顺序）
 
 1. **P0-2/P0-3 运维动作**：接生产 webhook sink（本地演练已通）；把 `keys/SHA256SUMS` 的指纹发到官网/赛方材料。
-2. **前端主仓**：先跑 `build_web.ps1` 让 `/verify` 上线，再补轮询 → `async_default` 10% → 50% → 100%，观察 `dg_projection_age_seconds` 与 202→done 成功率，最后按 `remove_with=v2.3` 删同步路径。
+2. **前端主仓**：先做浏览器点击验收 `/verify`（dist 已重建），再补轮询 → `async_default` 10% → 50% → 100%，观察 `dg_projection_age_seconds` 与 202→done 成功率，最后按 `remove_with=v2.3` 删同步路径。
 3. **P1-5 现状**：总线丢失已有 `replay_outbox.py` 人工补发；剩余是"内存有界 vs at-least-once"的默认策略选择（做之前别设 list 上限）。
 4. **P1-4 事件保留默认**：定"内存有界 vs at-least-once"，再决定 `store.redis.events_max` 默认值或 ack 后再清 outbox。
 5. **P1-5 重试分层**：按下游状态码区分重试（4xx 直接死信），减少无意义重试。

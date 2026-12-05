@@ -154,3 +154,11 @@
 - **结果**：13 个执行块全部 `EXIT: 0`（含 live http e2e 35/35）；unittest 段 **Ran 547 tests**；无任何非 0 退出。
 - **清理**：第 6 段重写的 `bench/results/trad_baseline_real_cv2.csv` 已还原（环境噪声不当基线）；停掉 8081/8080/SeaweedFS，保留 MySQL/Redis 运行。
 - **注意**：按进程名清理 8081/8080 时，可能一并停掉了另一会话的 `inference.app`；需要时用 `scripts/start_all.ps1` 重启。
+
+## 2026-12-05 16:20 · 前端复验页真正上线（dist 重建）
+
+- **动作**：对比确认 app 仓库 `src/` 与本仓 `web/src` 只差新增的 `p-verify` 与改动的 `api.ts`/`router`（无其他文件会被 /MIR 误删）；
+  同步 `web/src` → app `src`，跑 `tsc -b`（exit 0）+ `vite build`（13.1s，`VITE_API_BASE_URL=same-origin`），
+  产物回写本仓 `web/dist`；`verify_dist.mjs` PASS（index 397B / 16 assets / 相对路径），`verify_no_fake` 9/9 PASS。
+- **运行验证**：起网关（8080）后 `GET /verify` → **200**（SPA 回退到 index.html）；bundle 内含「证据包复验」与 `/verify` 路由。
+- **边界**：浏览器点击/真实 task_id 全流程未自动化（接口端到端已通）；app 仓库源码已被同步（其本体重建会再覆盖，属既定单源流程）。

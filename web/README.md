@@ -42,6 +42,7 @@
 | 18 | `services/api.ts` + `router/index.tsx`（增量） | 同名路径 | — | 增量 | 新增 `getBundle` / `verifyBundle` 与 `/verify` 路由 |
 
 未交付片段文件：9 个页面全部是整页，无需 `*.patch.tsx`。
+> 2026-12-05（v2.2）：新增 `p-verify` 复验页与 `/verify` 路由；已在 app 仓库跑 `tsc -b`（exit 0）+ `vite build`（13.1s），产物回写本目录 `web/dist`，`verify_dist` PASS、`verify_no_fake` 9/9 PASS；`GET :8080/verify` 返回 200（SPA 回退）。浏览器点击未自动化。
 
 ## 2. 后端接口对照（均以 D:/DG/inference/api/*.py 现行实现为准）
 
