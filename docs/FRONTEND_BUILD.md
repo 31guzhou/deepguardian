@@ -109,11 +109,12 @@ tsc -b / eslint                         → 0 error / 0 warning
 | 异议状态机 | `src/entities/objection/model.ts` | 可判别联合 `pending/processing/completed`；`completed` 必须 reply+handled_at，否则返回 null；动作由状态推导 |
 | 口径推导 | `src/entities/capability/model.ts` | 能力 payload → `ClaimContext`；`claimVisibility(claim,ctx,dev)` 纯函数：可见/隐藏/抛错 |
 | 口径注册表 | `src/claims/registry.ts` | 5 个 claim 与 requires；`calibrated`/`cross-validation`/`c2pa-verification`/`real-dataset`/`sample-n>=200` |
-| 口径门控 | `src/claims/ClaimGate.tsx` | dev 不满足抛错；prod 隐藏并回调 `onBlocked`（上报缺口，后端 `/v1/client-error` 未实现前不宣称） |
+| 口径门控 | `src/claims/ClaimGate.tsx` | 两种用法：显式 `context` 走纯函数（dev 不满足抛错）；不传 `context` 自动读能力查询（加载中不渲染、失败渲染 fallback）。给了 `fallback` 即视为"改文案"，dev 不再抛错 |
+| 能力上下文 | `src/claims/useClaimContext.ts` | `useQuery(capabilityQuery())` → `claimContextFromCapabilities`；查询失败返回 `unavailable`，不默认放行、不炸页面 |
 
 ### 2A.2 与方案的偏差
 
-1. **`ClaimContext` 目前以 prop 传入，未接全局能力缓存**；W3 用 Query 拉 `/v1/agent/capabilities` 后由页面注入，W2 保持纯函数可测。
+1. ~~`ClaimContext` 目前以 prop 传入，未接全局能力缓存~~ **已解决（2026-12-05）**：`useClaimContext` 接 `/v1/agent/capabilities`；`ClaimGate` 不传 context 时自动取数。纯 `context` 用法保留给单测与强约束调用点。
 2. **`c2pa-verification` 恒 false**：后端只探测 C2PA 存在、未实现验签（`inference/evidence/provenance.py` 注释已声明）。这是"诚实"而非缺陷，验签实现后改 `claimContextFromCapabilities` 一处即可。
 3. **`real-dataset` 读 `independent.real_dataset`**：当前能力 payload 若不提供该字段则恒不满足（默认拒绝）。
 4. **`presentVerdict` 不读页面对象**：只吃四个布尔/数值，避免领域层依赖页面 DTO；页面适配在 W3。
@@ -121,10 +122,21 @@ tsc -b / eslint                         → 0 error / 0 warning
 ### 2A.3 门禁结果（本机）
 
 ```text
-npm test  → 29 passed（契约 7 + http 5 + report 5 + objection 4 + capability 5 + ClaimGate 2 + ErrorBoundary 1）
+npm test  → 48 passed（契约 7 + http 5 + report 5 + objection 4 + capability 5 + ClaimGate 14 + ErrorBoundary 1 + 页面 3 + queries 4）
 tsc -b    → 0 error
 eslint    → 0 error / 0 warning
 ```
+
+### 2A.4 ClaimGate 接线（2026-12-05）
+
+| 页面/组件 | 接线方式 | 降级行为 |
+|---|---|---|
+| 关于页 `widgets/about-us/metrics` | `claim="accuracy"` 套住 0.906 F1 卡片 | fallback 显示 `—` + "阈值未完成生产标定，F1 数字不展示" |
+| 技术优势页 `widgets/tech-adv/evaluation` | `claim="accuracy"` 只套平台自测/可复现脚本行；论文协议行不挂门 | fallback `<tr>` 说明未标定；不隐藏论文口径 |
+| 技术优势页 `differentiation` / 关于页 `what-we-do` / 定价页 `private-deploy` | **不挂门**：原文是"不作承诺"的免责声明，不是强断言；挂门反而会隐藏免责声明 | — |
+| 单测 | 5 个 claim 各一条"未满足不可见 / 满足可见"，另加 fallback 与 real-dataset 交叉用例 | 共 14 条 |
+
+未接 `claim_blocked` 上报：调用点留了 `onBlocked` 回调，但后端 `/v1/client-error` 不存在，接一个打空的回调没有验证价值；等后端接口落地再接。
 
 ## 2B. W3 状态层（部分已实施）
 
@@ -325,7 +337,7 @@ CI 等价脚本 `web/scripts/ci_gates.ps1` 已跑通；GitHub Actions 未接入�
 
 | 优先级 | 项 | 说明 |
 |---|---|---|
-| P0 | ClaimGate 接线 | 组件与单测已就绪但**没有任何页面使用**；先把报告/技术/定价页的强断言套上，补 `real-dataset` 用例，再接 `claim_blocked` 上报（后端 `/v1/client-error` 未实现，先回调打点） |
+| P0 | ClaimGate 接线 | **已接关于页/技术优势页的 F1 断言**（2A.4）；报告页继续走 `presentVerdict` caveat；定价页只有免责声明，无强断言可挂。仍缺 `claim_blocked` 上报（后端 `/v1/client-error` 未实现） |
 | P0 | `features/` 能力层 | v2 设计的用户动作层未创建；页面仍直接持有请求/上传逻辑 |
 | P0 | 其余页面 Query 化 | 仅报告/异议页用 Query；用户中心/API 管理/司法/自由检测仍 `useEffect+useState`；`services/api.ts` DTO 未退役 |
 | P1 | GitHub Actions | 需要 `workflow` scope 的 token（或 GitHub UI 手工建），YAML 见 `docs/CI.md` |
