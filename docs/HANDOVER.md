@@ -13,7 +13,7 @@ Redis 租约队列 + 心跳 + 看门狗 + 死信；Merkle 日志 + Ed25519 检�
 迁移 forward-only + 三版本纪律；公钥信任锚；跨主机异步对象回退；事件积压指标；启动/验收脚本与 compose 同步。
 V1–V7 已应用到共享 `dg` 库（迁移前备份 `var/db_backup_pre_v3/restore.sql`）。
 
-**验收（本机实跑）**：inference **535 OK (skipped=8)**、bench 25 OK (skipped=3)、gateway 46/46、
+**验收（本机实跑）**：inference **537 OK (skipped=8)**、bench 25 OK (skipped=3)、gateway 46/46、
 compile/audit/check_migrations/check_docs/check_schema 全 0、`demo_proof.py` 0、relay/sequencer `--once` 0、
 `dg_verify --trusted-key` VERIFIED（fingerprint `4c29a1c1…`）、`DG_TEST_MYSQL=1` 真库 3 项 OK。
 
@@ -47,7 +47,7 @@ DB 角色分权执行、事件总线保留/消费位点、消费者多副本租�
 | 灰度 flag | `inference/flags.py`、`docs/FLAGS.md` | `test_flags`（6 项）、`test_api_async_flag`（3 项） |
 | **跨主机异步** | `pipeline._object_get`：本机缺失回退 `dg-upload/<task_id>/<basename>`；`run_batch` 也双写桶 | `test_object_fallback`（4 项） |
 | 事件信封 + 消费者 + 死信 | `events.py`、`consumer.py`、V7、`replay_events.py` | `test_consumer`（7 项） |
-| 消费者在飞队列 + 出站灰度 | `BRPOPLPUSH` → `dg:events:wip` + 启动 `reclaim_events`（崩溃最多重投一次）；relay 侧 `event_consumer` flag：未命中留在 outbox（不丢） | 同上、`test_p0_core` |
+| 消费者在飞队列 + 出站灰度 | `BRPOPLPUSH` → `dg:events:wip` + 启动 `reclaim_events`（崩溃最多重投一次）；`dg:events:consumer:<id>` 心跳让多副本不互抢 wip；relay 侧 `event_consumer` flag：未命中留在 outbox（不丢） | 同上、`test_p0_core` |
 | 事件可观测 | `dg_events_depth` / `dg_events_dead_depth` / `dg_outbox_pending` / `dg_event_total{status}` | `/metrics` |
 | 优雅停机 | `worker.run_forever(stop_event)` + SIGTERM/SIGINT | `test_worker_shutdown` |
 | 迁移纪律 + 门禁 | `MIGRATION_POLICY.md`、`check_migrations.py`、`baseline --through` | 迁移门禁 4 项 + runner 3 项 |
@@ -71,7 +71,7 @@ DB 角色分权执行、事件总线保留/消费位点、消费者多副本租�
 | # | 事项 | 为什么还没做 / 决策点 |
 |---|---|---|
 | 5 | **事件总线保留与消费位点** | `dg:events` 是无上限 Redis list，消费者停摆会持续占内存；反过来设上限就会丢最旧事件。更彻底的做法是"消费者 ack 后才让 outbox 认为已消费"（跨表 join `event_delivery`），那是改投递语义，需产品/运维先定：**保 at-least-once 还是保内存有界**。当前极限：Redis 清空 → 已标 `published` 的 outbox 不会重发 |
-| 6 | **消费者多副本 + 延迟重试** | 现在单进程：`dg:events:wip` 是**崩溃恢复**集合，不是跨进程租约（两个消费者同时 pop 同一条会各自投递，幂等表能挡效果但浪费）。多副本需 zset 租约/心跳（照 worker 的 wip 模式）+ 独立延迟队列表；改动量与收益需先评估 |
+| 6 | **消费者长退避重试队列**（低优先） | 多副本已安全：Redis list pop 原子（同一条只给一个副本）；启动回收用 `dg:events:consumer:<id>` TTL 心跳，见到活着的同伴就不抢 wip。剩余：失败重试是进程内 3 次、退避 0.1/0.2s（占用当前消费槽 ≤0.3s），没有"几小时后重试"的延迟队列——长时间下游故障走死信 + `replay_events.py` 人工重放。要做需新增 `dg:events:retry` zset（score=下次尝试时间） |
 
 ### P2 · 产品/比赛
 
@@ -107,7 +107,7 @@ $py = 'D:\DG\.venv\Scripts\python.exe'
 $env:DG_NODE = 'D:\tools\node\node.exe'
 
 & $py -m compileall -q inference scripts bench                      # 0
-& $py -m unittest discover -s inference/tests -t .                  # 535 OK (skipped=8)
+& $py -m unittest discover -s inference/tests -t .                  # 537 OK (skipped=8)
 & $py -m unittest discover -s bench/tests -t .                      # 25 OK (skipped=3)
 & $py scripts/audit_capabilities.py                                 # 0
 & $py scripts/check_migrations.py                                   # 0
@@ -150,11 +150,12 @@ $env:DG_TEST_MYSQL = '1'
 1. **P0-2/P0-3 运维动作**：配真实 webhook sink 跑一条事件 + 死信重放；发布公钥指纹（当前复验仍靠 bundle 内公钥）。
 2. **前端主仓**：轮询 → `async_default` 10% → 50% → 100%，观察 `dg_projection_age_seconds` 与 202→done 成功率，最后按 `remove_with=v2.3` 删同步路径。
 3. **若要做 P1-5**：先定"内存有界 vs at-least-once"，再动 relay/outbox（建议消费者 ack 后才清 outbox 待发标记）。
-4. **P1-6 多副本消费者**：照 worker 的 `dg:wip` zset 租约模式做 `dg:events:wip`（score=租约到期）+ 延迟重试队列。
+4. **若要做 P1-6**：加 `dg:events:retry` zset（score=下次尝试时间）+ 消费者按到期取，替代进程内退避。
+5. **P1-5 事件保留/位点**：先定"内存有界 vs at-least-once"，再动 relay/outbox（建议消费者 ack 后才清 outbox 待发标记）。
 
 ## 9. 交接检查清单
 
-- [ ] 在 `D:\work\dg-fix-p0` 上跑完 §5 全部门禁（535/25/46/audit/check_migrations/check_schema/check_docs）。
+- [ ] 在 `D:\work\dg-fix-p0` 上跑完 §5 全部门禁（537/25/46/audit/check_migrations/check_schema/check_docs）。
 - [ ] `git status` 干净；HEAD 是 `a546f0e` 或其后的 v2.2 提交。
 - [ ] 备份文件 `var/db_backup_pre_v3/restore.sql` 可读（别删）。
 - [ ] 确认共享 `dg` 库 `schema_migrations` 含 V1–V7（`check_schema` 0）。

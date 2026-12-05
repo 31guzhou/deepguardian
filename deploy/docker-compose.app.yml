@@ -83,7 +83,7 @@ services:
     env_file: [../.env]
     environment:
       DG_ENV: ${DG_ENV:-prod}
-      DG_INSTANCES: "1"     # 单进程设计（dg:events:wip 是崩溃恢复，不是并发租约）
+      DG_INSTANCES: "1"     # 可加副本（list pop 原子 + 心跳防抢 wip）；重试是进程内 0.1/0.2s 退避
     depends_on:
       mysql:
         condition: service_healthy

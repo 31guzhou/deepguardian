@@ -1,13 +1,16 @@
-"""事件消费者（v2.1 P6-2 / v2.2 flag+在飞队列）：dg:events → webhook，至少一次 + 幂等表 + 死信。
+"""事件消费者（v2.1 P6-2 / v2.2 在飞队列+多副本安全）：dg:events → webhook，至少一次 + 幂等表 + 死信。
 
 约定：
 - 出队即进 `dg:events:wip`（BRPOPLPUSH）；投递成功/已处理才 ack。进程崩溃后启动时
   `reclaim_events` 把 wip 放回队首，因此最坏重复一次，业务侧按 event_id 幂等。
+- 多副本：Redis list pop 本身原子（同一条不会给两个副本）；启动回收用
+  `dg:events:consumer:<id>` TTL 心跳判定——见到活着的同伴就不抢 wip，避免抢走别人的在飞事件。
 - 先 `event_delivery` claim，再 POST；成功后标 delivered。同一 event_id 重投递直接跳过。
 - 灰度在 relay 侧按 `event_consumer` flag 决定是否出站：未命中的租户事件留在 outbox（不丢，放量后补发），
   消费者不做过滤；`event_consumer` 未配置时为全量（保持 v2.1 行为）。
 - 签名：`X-DG-Signature: sha256=<hmac(secret, body)>`；secret 来自 `DG_WEBHOOK_SECRET`。
-- 投递失败进程内重试（默认 3 次，指数退避），仍失败进 `dg:events:dead`，可用 replay 脚本重放。
+- 投递失败进程内重试（默认 3 次，指数退避 0.1/0.2s），仍失败进 `dg:events:dead`，可用 replay 脚本重放；
+  没有长退避延迟队列（重试只占当前消费槽 ≤0.3s）。
 
 用法：
     python -m inference.consumer --once
@@ -16,11 +19,13 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import hmac
 import json
 import os
 import signal
+import socket
 import threading
 import time
 from urllib import request
@@ -29,11 +34,13 @@ from .dgcommon.logging import get_logger
 from .events import event_id_of
 from .observe.metrics import METRICS
 
-__all__ = ["CONSUMER", "deliver", "consume_once", "reclaim", "main"]
+__all__ = ["CONSUMER", "deliver", "consume_once", "reclaim", "begin", "main"]
 
 _log = get_logger("consumer")
 CONSUMER = "webhook"
 _STOP = threading.Event()
+_HEARTBEAT_S = 10
+_ID = "%s:%d" % (socket.gethostname(), os.getpid())
 
 
 def _webhook(cfg):
@@ -68,6 +75,25 @@ def reclaim(cache) -> int:
     if moved:
         _log.warning("reclaimed %d in-flight event(s) from previous run", len(moved))
     return len(moved)
+
+
+def begin(cache, consumer_id=_ID) -> int:
+    """多副本安全启动：只有没有其他存活着才回收 wip（否则会抢走同伴在飞事件）。
+
+    存活用 `dg:events:consumer:<id>` TTL 心跳判定；返回看到的同伴数。
+    延迟重试仍是进程内 3 次退避（0.1/0.2s），不占长驻队列——见 HANDOVER §3。
+    """
+    try:
+        peers = [c for c in cache.consumer_alive() if c != consumer_id]
+    except Exception as exc:  # noqa: BLE001 - 探测失败按"有同伴"处理，宁可不回收
+        _log.warning("consumer presence check failed: %s", exc)
+        return 1
+    if not peers:
+        reclaim(cache)
+    else:
+        _log.info("consumer peers alive (%d); skip wip reclaim", len(peers))
+    cache.consumer_heartbeat(consumer_id, _HEARTBEAT_S * 3)
+    return len(peers)
 
 
 def consume_once(repo, cache, cfg, timeout=1, attempts=3, deliver_fn=None, sleeper=time.sleep):
@@ -112,17 +138,22 @@ def consume_once(repo, cache, cfg, timeout=1, attempts=3, deliver_fn=None, sleep
 
 def run_forever(cfg, repo, cache, timeout=2, stop_event=None):
     stop = stop_event or _STOP
-    reclaim(cache)
-    _log.info("consumer started")
-    while not stop.is_set():
-        try:
-            summary = consume_once(repo, cache, cfg, timeout=timeout)
-        except Exception as exc:  # noqa: BLE001 - 单条异常不杀进程
-            _log.exception("consume failed: %s", exc)
-            time.sleep(0.5)
-            continue
-        if not summary.get("consumed"):
-            time.sleep(0.2)
+    begin(cache)
+    _log.info("consumer started (id=%s)", _ID)
+    try:
+        while not stop.is_set():
+            try:
+                cache.consumer_heartbeat(_ID, _HEARTBEAT_S * 3)
+                summary = consume_once(repo, cache, cfg, timeout=timeout)
+            except Exception as exc:  # noqa: BLE001 - 单条异常不杀进程
+                _log.exception("consume failed: %s", exc)
+                time.sleep(0.5)
+                continue
+            if not summary.get("consumed"):
+                time.sleep(0.2)
+    finally:
+        with contextlib.suppress(Exception):
+            cache.consumer_leave(_ID)
 
 
 def main(argv=None) -> int:
@@ -143,10 +174,14 @@ def main(argv=None) -> int:
         print("ERROR: 未配置 webhook（DG_WEBHOOK_URL 或 app.webhook_url）；消费者拒绝启动")
         return 2
     repo, cache = get_repo(cfg), get_cache(cfg)
-    reclaim(cache)
 
     if args.once:
-        summary = consume_once(repo, cache, cfg, timeout=args.timeout, attempts=args.attempts)
+        begin(cache)
+        try:
+            summary = consume_once(repo, cache, cfg, timeout=args.timeout, attempts=args.attempts)
+        finally:
+            with contextlib.suppress(Exception):
+                cache.consumer_leave(_ID)
         print(summary)
         return 0 if summary.get("failed", 0) == 0 else 1
 

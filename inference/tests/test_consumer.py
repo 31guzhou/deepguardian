@@ -5,7 +5,7 @@ import os
 import unittest
 from unittest import mock
 
-from inference.consumer import CONSUMER, consume_once, reclaim
+from inference.consumer import CONSUMER, begin, consume_once, reclaim
 from inference.dgcommon.config import load_config
 from inference.events import EVENT_VERSION, event_envelope, event_id_of
 from inference.store.redis_store import MemoryCache
@@ -104,6 +104,23 @@ class ConsumerTest(unittest.TestCase):
         self.assertEqual(1, reclaim(self.cache))
         out = consume_once(self.repo, self.cache, self.cfg, deliver_fn=lambda *a: (True, ""))
         self.assertEqual(1, out["skipped"])
+
+    def test_begin_skips_reclaim_when_peer_alive(self):
+        _publish(self.cache)
+        self.assertIsNotNone(self.cache.pop_event(timeout=0))  # 在飞未 ack
+        self.cache.consumer_heartbeat("peer:1")
+        self.assertEqual(1, begin(self.cache, consumer_id="me:2"))
+        self.assertIsNone(self.cache.pop_event(timeout=0))  # 没被抢回队列
+
+    def test_begin_reclaims_when_alone(self):
+        env = _publish(self.cache)
+        self.assertIsNotNone(self.cache.pop_event(timeout=0))
+        self.assertEqual(0, begin(self.cache, consumer_id="me:2"))
+        back = self.cache.pop_event(timeout=0)
+        self.assertIsNotNone(back)
+        self.assertEqual(env["event_id"], back["payload"]["event_id"])
+        self.cache.consumer_leave("me:2")
+        self.assertEqual([], self.cache.consumer_alive())
 
 
 if __name__ == "__main__":

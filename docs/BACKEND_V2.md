@@ -144,7 +144,7 @@ dg:q:dead      list   死信（task_id/reason/at/attempts）
 | `c2d7a24` | v2.1 演进纪律：三版本策略、迁移门禁、弃用双坐标 | 497 OK；check_migrations 0 |
 | `3e10dee` | v2.1 执行：flags/异步契约/投影重建/事件闭环/优雅停机/信任锚；V3–V7 apply | 523 OK；check_schema 0；demo 0 |
 | `a546f0e` | 交接（HANDOVER/WORKLOG）+ 部署/API 同步 | check_docs 0 |
-| `eb24133` | v2.2 P1 补齐：跨主机对象回退、事件积压指标、事件出站灰度（relay flag）+ 消费者在飞队列、ledger_seq 回填、脚本/compose 同步、真库回归 | 535 OK(skipped=8)；真库 3 OK；全门禁 0 |
+| `eb24133` | v2.2 P1 补齐：跨主机对象回退、事件积压指标、事件出站灰度（relay flag）+ 消费者在飞队列、ledger_seq 回填、脚本/compose 同步、真库回归（后续补刀：消费者多副本心跳门控） | 537 OK(skipped=8)；真库 3 OK；全门禁 0 |
 
 ## 13. 演示
 

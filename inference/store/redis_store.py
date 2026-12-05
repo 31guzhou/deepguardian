@@ -12,6 +12,7 @@
     dg:events                   事件队列（outbox relay LPUSH / 消费者 BRPOPLPUSH 出队）
     dg:events:wip               在飞事件（投递成功 ack；进程崩溃后启动时 reclaim 回队）
     dg:events:dead              事件死信（原事件体 + reason/at，可 replay）
+    dg:events:consumer:{id}     消费者存活心跳（TTL 30s；多副本重启靠它避免抢 wip）
 redis 延迟 import；不可用时 get_cache 回退 MemoryCache，detail 标"redis 不可用（待核查）"，不阻塞主流程。
 """
 from __future__ import annotations
@@ -148,6 +149,21 @@ class Cache:
                 break
             out.append(raw)
         return out
+
+    def consumer_heartbeat(self, consumer_id, ttl=30):
+        """消费者存活心跳（TTL 键）；多副本重启时据此决定是否回收 wip。"""
+        return bool(self.client().set(self._k("events:consumer:%s" % consumer_id), "1",
+                                      ex=max(5, int(ttl))))
+
+    def consumer_alive(self):
+        prefix = self._k("events:consumer:")
+        out = []
+        for key in self.client().scan_iter(match=prefix + "*", count=100):
+            out.append(str(key)[len(prefix):])
+        return out
+
+    def consumer_leave(self, consumer_id):
+        return self.client().delete(self._k("events:consumer:%s" % consumer_id))
 
     def requeue_event(self, body):
         """死信重放：把原始事件体放回队列左端。"""
@@ -347,6 +363,20 @@ class MemoryCache(Cache):
             self._events_wip = []
             self._events[:0] = moved
             return moved
+
+    def consumer_heartbeat(self, consumer_id, ttl=30):
+        self._set("events:consumer:%s" % consumer_id, "1", ttl=max(5, int(ttl)))
+        return True
+
+    def consumer_alive(self):
+        prefix = self._k("events:consumer:")
+        with self._lock:
+            return [key[len(prefix):] for key, (expires, _v) in list(self._data.items())
+                    if key.startswith(prefix) and (expires is None or expires > time.time())]
+
+    def consumer_leave(self, consumer_id):
+        with self._lock:
+            self._data.pop(self._k("events:consumer:%s" % consumer_id), None)
 
     def requeue_event(self, body):
         with self._lock:

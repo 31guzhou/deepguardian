@@ -33,7 +33,7 @@
 3. **公钥信任**：`--trusted-key` 与发布流程已交付（`docs/TRUST.md`），生产需实际发布指纹。
 4. **前端复验页**：未做（前端主仓）。
 5. **总线保留/消费位点**：`dg:events` 无上限且 Redis 清空后已 `published` 的 outbox 不重发；要不要"内存有界"须先定语义（见 `HANDOVER §3` P1-5）。
-6. **消费者多副本**：`dg:events:wip` 只做崩溃恢复，不做跨进程租约；多副本会重复投递（效果由幂等表挡住）。
+6. **消费者长退避**：多副本已安全（list pop 原子 + `dg:events:consumer:<id>` 心跳防抢 wip）；失败重试仍是进程内 3 次 0.1/0.2s，没有延迟队列，长故障靠死信 + replay。
 7. **迁移**：V3–V7 已在共享 `dg` 库应用（应用前备份 `var/db_backup_pre_v3/restore.sql`）；新环境按 `docs/MIGRATION_POLICY.md` 执行。
 
 ## 4. 口径建议
