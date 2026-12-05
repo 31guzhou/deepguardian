@@ -1,49 +1,9 @@
 /**
- * LLM 相关类型定义
+ * 智能咨询消息类型（LLM 调用已收口到 services/llm.ts → 同源 /v1/consult，
+ * 不再有前端直连 provider 的 config/response/chunk 类型）。
  */
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
-}
-
-export interface LLMConfig {
-  apiKey: string;
-  baseURL: string;
-  model: string;
-  temperature?: number;
-  maxTokens?: number;
-  stream?: boolean;
-}
-
-export interface LLMResponse {
-  id: string;
-  object: string;
-  created: number;
-  model: string;
-  choices: {
-    index: number;
-    message: ChatMessage;
-    finish_reason: string;
-  }[];
-  usage?: {
-    prompt_tokens: number;
-    completion_tokens: number;
-    total_tokens: number;
-  };
-}
-
-export interface StreamChunk {
-  id: string;
-  object: string;
-  created: number;
-  model: string;
-  choices: {
-    index: number;
-    delta: {
-      role?: string;
-      content?: string;
-    };
-    finish_reason: string | null;
-  }[];
 }

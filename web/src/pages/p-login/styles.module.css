@@ -2,7 +2,7 @@
 
 /* 页面包装器样式 - 来自body标签 */
 .pageWrapper {
-  background: linear-gradient(to bottom right, #F8FAFC, #F1F5F9);
+  background: linear-gradient(to bottom right, var(--dg-c-f8fafc), var(--dg-c-f1f5f9));
   min-height: 100vh;
   display: flex;
   align-items: center;
@@ -38,19 +38,19 @@
 
 /* 渐变背景 */
 .gradientBg {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--dg-c-667eea) 0%, var(--dg-c-764ba2) 100%);
 }
 
 /* 表单输入框焦点样式 */
 .formInputFocus:focus {
   outline: none;
-  border-color: #3B82F6;
+  border-color: var(--dg-c-3b82f6);
   box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
 }
 
 /* 主要按钮样式 */
 .btnPrimary {
-  background: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%);
+  background: linear-gradient(135deg, var(--dg-c-3b82f6) 0%, var(--dg-c-1d4ed8) 100%);
   transition: all 0.3s ease;
 }
 
@@ -68,20 +68,20 @@
 
 /* 链接悬停效果 */
 .linkHover:hover {
-  color: #3B82F6;
+  color: var(--dg-c-3b82f6);
   transition: color 0.2s ease;
 }
 
 /* 错误信息样式 */
 .errorMessage {
-  color: #EF4444;
+  color: var(--dg-c-ef4444);
   font-size: 0.875rem;
   margin-top: 0.25rem;
 }
 
 /* 成功信息样式 */
 .successMessage {
-  color: #10B981;
+  color: var(--dg-c-10b981);
   font-size: 0.875rem;
   margin-top: 0.25rem;
 }

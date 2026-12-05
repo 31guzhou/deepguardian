@@ -2,8 +2,8 @@
 
 /* 页面包装器 - 应用body样式 */
 .pageWrapper {
-  background-color: #F8FAFC;
-  color: #1F2937;
+  background-color: var(--dg-c-f8fafc);
+  color: var(--dg-c-1f2937);
 }
 
 /* 动画定义 */
@@ -25,13 +25,13 @@
 
 /* 导航链接悬停效果 */
 .navLink:hover {
-  color: #3B82F6;
+  color: var(--dg-c-3b82f6);
   transition: color 0.2s ease;
 }
 
 /* 按钮样式 */
 .btnPrimary {
-  background: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%);
+  background: linear-gradient(135deg, var(--dg-c-3b82f6) 0%, var(--dg-c-1d4ed8) 100%);
   transition: all 0.3s ease;
 }
 
@@ -41,7 +41,7 @@
 }
 
 .btnSecondary {
-  background: linear-gradient(135deg, #8B5CF6 0%, #7C3AED 100%);
+  background: linear-gradient(135deg, var(--dg-c-8b5cf6) 0%, var(--dg-c-7c3aed) 100%);
   transition: all 0.3s ease;
 }
 
@@ -51,7 +51,7 @@
 }
 
 .btnDanger {
-  background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%);
+  background: linear-gradient(135deg, var(--dg-c-ef4444) 0%, var(--dg-c-dc2626) 100%);
   transition: all 0.3s ease;
 }
 
@@ -62,17 +62,17 @@
 
 /* 上传区域样式 */
 .uploadArea {
-  border: 2px dashed #CBD5E1;
+  border: 2px dashed var(--dg-c-cbd5e1);
   transition: all 0.3s ease;
 }
 
 .uploadArea:hover {
-  border-color: #3B82F6;
+  border-color: var(--dg-c-3b82f6);
   background-color: rgba(59, 130, 246, 0.05);
 }
 
 .uploadArea.dragover {
-  border-color: #3B82F6;
+  border-color: var(--dg-c-3b82f6);
   background-color: rgba(59, 130, 246, 0.1);
 }
 
@@ -85,28 +85,28 @@
 }
 
 .statusPending {
-  background-color: #FEF3C7;
-  color: #92400E;
+  background-color: var(--dg-c-fef3c7);
+  color: var(--dg-c-92400e);
 }
 
 .statusProcessing {
-  background-color: #DBEAFE;
-  color: #1E40AF;
+  background-color: var(--dg-c-dbeafe);
+  color: var(--dg-c-1e40af);
 }
 
 .statusCompleted {
-  background-color: #D1FAE5;
-  color: #065F46;
+  background-color: var(--dg-c-d1fae5);
+  color: var(--dg-c-065f46);
 }
 
 .statusFailed {
-  background-color: #FEE2E2;
-  color: #991B1B;
+  background-color: var(--dg-c-fee2e2);
+  color: var(--dg-c-991b1b);
 }
 
 .statusWarning {
-  background-color: #FEF3C7;
-  color: #92400E;
+  background-color: var(--dg-c-fef3c7);
+  color: var(--dg-c-92400e);
 }
 
 /* 模态框样式 */

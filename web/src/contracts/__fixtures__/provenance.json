@@ -1,0 +1,13 @@
+{
+  "provenance": {
+    "version": "provenance-v1",
+    "file": { "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "bytes": 23456, "ext": "jpg" },
+    "fingerprint": { "phash64": "fedcba9876543210", "algo": "dct64-median" },
+    "metadata": { "c2pa_present": false, "exif_present": true, "ai_generator_hints": [] }
+  },
+  "same_sha256": [],
+  "near_duplicate": [
+    { "task_id": "tsk_20261201_old0001", "sha256": "2222222222222222222222222222222222222222222222222222222222222222", "hamming": 4, "created_at": "2026-12-01T00:00:00Z" }
+  ],
+  "note": "来源线索与内容指纹：C2PA 仅探测存在未验签；近似比对仅限本租户近期任务，不等于传播链，不构成真伪结论"
+}

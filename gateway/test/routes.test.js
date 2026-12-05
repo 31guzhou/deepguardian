@@ -9,9 +9,9 @@ const routes = require('../src/routes');
 
 const VALID_KINDS = new Set(['proxy', 'proxy_internal', 'static_evidence', 'health', 'ready', 'not_implemented']);
 
-// 38 条期望表：4.2 表格按方法展开 21 条 + deepfake 1 条 + 4.4/4.11 现行兼容路由 5 条 + /readyz 1 条
-// + 异议闭环 3 条（列表/详情/处理）+ 内容溯源 1 条 + 证据包 2 条（P1）+ 报告列表 1 条（P2）+ 异步单图 1 条
-// + 治理面 2 条（operator 跨租户只读：总览/审计）
+// 40 条期望表：4.2 表格按方法展开 21 条 + deepfake 1 条 + 4.4/4.11 现行兼容路由 5 条 + /readyz 1 条
+// + 异议闭环 3 条（列表/详情/处理）+ 内容溯源 1 条 + 客户端错误上报 1 条
+// + 证据包 2 条（P1）+ 报告列表 1 条（P2）+ 异步单图 1 条 + 治理面 3 条（operator 总览/审计/重放）
 const EXPECTED = [
   'POST /upload',
   'GET /uploads/:file',
@@ -37,6 +37,7 @@ const EXPECTED = [
   'GET /v1/objection/:id',
   'POST /v1/objection/:id',
   'POST /v1/trace',
+  'POST /v1/client-error',
   'GET /v1/stats',
   'GET /v1/logs',
   'GET /v1/keys',
@@ -54,9 +55,9 @@ const EXPECTED = [
   'GET /readyz'
 ];
 
-test('路由表恰好 39 条且与方案 4.2 期望表逐条一致', () => {
+test('路由表恰好 40 条且与方案 4.2 期望表逐条一致', () => {
   const table = routes.routeTable();
-  assert.equal(table.length, 39);
+  assert.equal(table.length, 40);
   const actual = table.map((item) => item.method + ' ' + item.pattern).sort();
   assert.deepEqual(actual, EXPECTED.slice().sort());
 });
@@ -158,3 +159,4 @@ test('isApiPath 只覆盖 /v1 前缀', () => {
   assert.equal(routes.isApiPath('/upload'), false);
   assert.equal(routes.isApiPath('/healthz'), false);
 });
+

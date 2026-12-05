@@ -1,0 +1,123 @@
+{
+  "report_id": "rpt_full_1",
+  "task_id": "tsk_full_1",
+  "verdict": "suspicious",
+  "confidence": 0.72,
+  "is_tampered": true,
+  "tampered_ratio": 0.083,
+  "report_sha256": "b4d5f4f0cbb2a0d6c9c2f0b0b5d8c0e1f2a3b4c5d6e7f8091a2b3c4d5e6f7081",
+  "created_at": "2026-12-05T02:00:00Z",
+  "chain_json": [
+    {
+      "step": "detect",
+      "at": "2026-12-05T02:00:00Z",
+      "sha256": "aa11bb22cc33dd44ee55ff6677889900aabbccddeeff00112233445566778899",
+      "model_ver": { "trade": "v2", "deep": "v1" },
+      "device": "cuda",
+      "backend": "cv2",
+      "s1": 0.612,
+      "s2": 0.377,
+      "w": 0.48,
+      "stage": "arbitrate",
+      "branch": "both"
+    },
+    {
+      "step": "report",
+      "at": "2026-12-05T02:00:01Z",
+      "report_sha256": "b4d5f4f0cbb2a0d6c9c2f0b0b5d8c0e1f2a3b4c5d6e7f8091a2b3c4d5e6f7081"
+    }
+  ],
+  "report": {
+    "task_id": "tsk_full_1",
+    "report_id": "rpt_full_1",
+    "content_type": "image",
+    "scene": "judicial",
+    "status": "succeeded",
+    "result": "suspicious",
+    "verdict": "suspicious",
+    "confidence": 0.72,
+    "is_tampered": true,
+    "tampered_ratio": 0.083,
+    "max_score": 0.941,
+    "filename": "sample_full.jpg",
+    "file_bytes": 204800,
+    "file_sha256": "aa11bb22cc33dd44ee55ff6677889900aabbccddeeff00112233445566778899",
+    "image": { "w": 384, "h": 256 },
+    "agents": ["trad", "deep", "arbiter"],
+    "degraded": false,
+    "degraded_reason": null,
+    "created_at": "2026-12-05T02:00:00Z",
+    "report_sha256": "b4d5f4f0cbb2a0d6c9c2f0b0b5d8c0e1f2a3b4c5d6e7f8091a2b3c4d5e6f7081",
+    "request_id": "req_full_1",
+    "metrics": {
+      "calibrated": false,
+      "device": "cuda",
+      "backend": "cv2",
+      "method": "chfm+dense",
+      "cross_modal_applied": false,
+      "s1": 0.612,
+      "s2": 0.377,
+      "divergence": 0.235,
+      "w": 0.48,
+      "stage": "arbitrate",
+      "branch": "both",
+      "need_review": true,
+      "pair_count": 18,
+      "cluster_count": 3,
+      "cluster_area_ratio": 0.083,
+      "pixel_cov_deep": 0.121,
+      "peak": 0.91,
+      "decision": "suspicious",
+      "craf_mode": "unified",
+      "craf_sources": ["dense", "sparse"],
+      "notes": ["阈值未完成生产标定"]
+    },
+    "rationale": [
+      { "code": "R-WEIGHT", "text": "匹配对 18 个，权重取 0.42（区间 0.15-0.80）", "inputs": {} },
+      { "code": "R-DEEP", "text": "深度通道软掩膜覆盖 12.1%", "inputs": { "pixel_cov_deep": 0.121 } }
+    ],
+    "evidence": {
+      "images": {
+        "original": { "url": "/evidence/tsk_full_1/original.png", "w": 384, "h": 256, "sha256": "aa11bb22cc33dd44" },
+        "deep_heatmap": { "url": "/evidence/tsk_full_1/deep_heatmap.png", "w": 384, "h": 256, "bytes": 51200 }
+      },
+      "boxes": [{ "x": 0.31, "y": 0.22, "w": 0.18, "h": 0.25, "score": 0.91, "area": 0.045 }],
+      "timings": { "pre_ms": 12, "deep_ms": 148, "trad_ms": 903, "arb_ms": 3, "evi_ms": 61, "total_ms": 1165 }
+    },
+    "craf": {
+      "mode": "unified",
+      "plan": { "kernels": ["chfm", "patchmatch"], "dense": true, "upscale": false, "blocks": 6 },
+      "quality": { "score": 0.62 },
+      "sources": ["dense", "sparse", "block"],
+      "source_scores": { "dense": 0.58, "sparse": 0.31, "block": 0.22 },
+      "kernels": [{ "kernel_id": "chfm", "status": "ok", "pair_count": 18, "cluster_count": 3 }],
+      "evidence_graph": {
+        "nodes": [
+          { "id": "q1", "kind": "quality", "label": "质量 Q=0.62", "value": { "q": 0.62 }, "source": "quality" },
+          { "id": "r1", "kind": "routing", "label": "路由 dense+sparse", "value": {}, "source": "router" },
+          { "id": "e1", "kind": "evidence", "label": "CHFM 匹配对 18", "value": { "pairs": 18 }, "source": "dense" },
+          { "id": "v1", "kind": "verdict", "label": "待复核", "value": {}, "source": "arbiter" }
+        ],
+        "edges": [
+          { "from": "q1", "to": "r1", "why": "质量足够，进入稠密+稀疏双通路" },
+          { "from": "r1", "to": "e1", "why": "路由命中 CHFM" },
+          { "from": "e1", "to": "v1", "why": "证据分并入仲裁" }
+        ]
+      }
+    },
+    "provenance": {
+      "version": 1,
+      "note": "元数据可被改写，仅作线索",
+      "file": { "sha256": "aa11bb22cc33dd44ee55ff6677889900aabbccddeeff00112233445566778899", "bytes": 204800, "ext": "jpg" },
+      "fingerprint": { "phash64": "f0e1d2c3b4a5968778695a4b3c2d1e0f", "algo": "phash" },
+      "metadata": {
+        "c2pa_present": false,
+        "exif_present": true,
+        "camera_make": "ExampleCam",
+        "camera_model": "X100",
+        "software": "ExampleEditor 3.1",
+        "ai_generator_hints": ["diffusion-family"]
+      }
+    }
+  }
+}

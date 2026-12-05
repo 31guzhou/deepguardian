@@ -1,6 +1,6 @@
 # DG 后端交接（2026-12-05 17:45 +08:00，v2.3）
 
-> 阅读顺序：本文件 → [WORKLOG.md](WORKLOG.md) → [CRAF_PROGRESS.md](CRAF_PROGRESS.md) T28 →
+> 阅读顺序：本文件 → [BACKEND_WORKLOG.md](BACKEND_WORKLOG.md) → [CRAF_PROGRESS.md](CRAF_PROGRESS.md) T28 →
 > [ARCHITECTURE_DELTA.md](ARCHITECTURE_DELTA.md) → [MIGRATION_POLICY.md](MIGRATION_POLICY.md)。
 > 本文只写**可核对的事实**；带"待"字的都是未完成。
 
@@ -23,6 +23,8 @@ compile/audit/check_migrations/check_docs/check_schema 全 0、`demo_proof.py` 0
 
 **没做**（详见 §3）：前端轮询与 `async_default` 放量（前端主仓）、webhook 生产 sink 配置与长观察、
 公钥指纹对外发布动作、事件保留默认策略、重试分层、死信 CLI 重放、LICENSE 选择。
+
+> **2026-12-05 合并记录**：本分支已把主线前端 v2（`main` 37 提交）合入；冲突处理与双树并行约定见 [AGENTS.md §4](../AGENTS.md)，过程见 [BACKEND_WORKLOG.md](BACKEND_WORKLOG.md) 17:47 条。主线保持 `main`，合并动作：main 未前进时 `git -C D:\DG merge --ff-only feat/lead-fix-p0`。
 
 ## 1. 仓库与基线
 
@@ -64,7 +66,7 @@ compile/audit/check_migrations/check_docs/check_schema 全 0、`demo_proof.py` 0
 | 真库回归 | `inference/tests/test_mysql_live.py`（`DG_TEST_MYSQL=1`，事务内强制回滚） | **5 项** OK（迁移账本/回滚/投影/写者门/幂等） |
 | 启动/验收/部署 | `start_all.ps1`、`verify_all.ps1`、compose 补 sequencer/consumer | 全门禁 0 |
 | 事件延迟重试 + 位点 + 保留开关 | `dg:events:retry`（5/10/20s，上限 300s，3 轮后死信）、`dg:events:cursor`、`store.redis.events_max`（默认 0=无界） | `test_consumer`（12 项） |
-| webhook 端到端演练 | `scripts/webhook_sink.py`（stdlib + HMAC 校验）；真投递：首次成功、断流后 5s 重试成功 | `test_webhook_sink`（3 项）、WORKLOG |
+| webhook 端到端演练 | `scripts/webhook_sink.py`（stdlib + HMAC 校验）；真投递：首次成功、断流后 5s 重试成功 | `test_webhook_sink`（3 项）、BACKEND_WORKLOG |
 | 信任锚可独立获取 | `keys/dg_ed25519.pub.pem` + `keys/SHA256SUMS`（指纹 `4c29a1c1…`） | `dg_verify --trusted-key keys/dg_ed25519.pub.pem` → VERIFIED |
 | **治理面** | `api/admin.py`（`GET /v1/admin/audit`、`GET /v1/admin/overview`）+ `ROLE_ORDER` 加 operator + 网关 3 条路由 | `test_admin_api`（7 项） |
 | DB 角色分权（已执行） | `dg_app`/`dg_ro`/`dg_ops` 已在共享 `dg` 库创建 | 探针全过；口令在 `var/db_roles_created.txt`（gitignored） |
@@ -133,7 +135,7 @@ $env:DG_NODE = 'D:\tools\node\node.exe'
 & $py scripts/check_migrations.py                                   # 0
 & $py scripts/check_schema.py                                       # 0（7 迁移 / 14 表）
 & $py scripts/check_docs.py                                         # 0（需 DG_NODE）
-& 'D:\tools\node\node.exe' --test gateway/test/                     # 47/47（39 条路由）
+& 'D:\tools\node\node.exe' --test gateway/test/                     # 47/47（40 条路由）
 & powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全段 0（重写 VERIFICATION.md）
 & $py scripts/demo_proof.py                                         # 0（VERIFIED + 篡改 FAILED）
 & $py -m inference.relay --once                                     # 0

@@ -32,9 +32,9 @@ REST 与内网接口、Express 网关（含零依赖等价实现）、MySQL/Redi
 | 文本 `POST /v1/detect/text` | 基线 | 字符 n-gram 远端重复段（复制粘贴型） |
 | AIGC 判据族 `POST /v1/detect/aigc` | 实验（只产证据） | G1–G5 五判据，按材料类型（natural/document）筛选；全部 `fuse_weight=null`，**只上报、不进融合、不给结论** |
 | 任务/报告/异议/统计/密钥 | 已实现 | `/v1/task(s)`、`/v1/report`（json/html）、`/v1/objection`（受理/列表/详情/处置）、`/v1/trace`、`/v1/stats`、`/v1/keys`、`/v1/logs` |
-| 网关 | 已实现 | 36 条路由 + 零依赖 `server.js` 等价运行器；限流/体积/路径穿越/身份头白名单；未装 express 时自动回落 |
+| 网关 | 已实现 | 40 条路由 + 零依赖 `server.js` 等价运行器；限流/体积/路径穿越/身份头白名单；未装 express 时自动回落 |
 | 存储 | 双实现 | MySQL 7 表 / Redis 6 键 + Memory 兜底；本机已用 MySQL 8.0.43 + Redis 8.12 实跑（Windows 原生二进制）；对象桶经 S3 兼容网关（SeaweedFS）双写，MinIO 客户端按 S3 协议工作 |
-| 前端 | 已构建 dist + 同源托管 | 17 条路由 / 5 个证据可视化组件；检测、报告、API 管理页已接真；**营销与表单页仍有本地伪造流程，见第 11 节** |
+| 前端 | 仓库内构建（v2 架构） | 17 条路由 / 页面全部 ≤250 行 / widgets+entities+claims 分层；`web/` 自带 package.json+vite+ESLint+Vitest+Playwright，**dist 不入库**（先 `npm ci && npm run build`）；营销与表单页仍有本地伪造流程，见第 11 节 |
 
 ## 2. 架构与数据流
 
@@ -66,19 +66,21 @@ CRAF 的模块划分、参数来源表与实现偏差见 [docs/CRAF_DESIGN.md](d
 
 ```text
 config/        config.yaml（文档值/自定值/待标定值分开标注）、scenes.yaml（4 场景）
-docs/          CONTRACT / API / DEPLOY / HANDOVER / WORKLOG / MULTIMODAL / PARAMS_E01 / ACCEPTANCE /
-               VERIFICATION / CAPABILITIES / CRAF_DESIGN / CRAF_PROGRESS / TECH_V2_UNIFIED / FUSION_V2 /
-               AIGC_PREDICATES / BACKEND_V2 / ARCHITECTURE_DELTA / MIGRATION_POLICY / FLAGS / TRUST
+docs/          CONTRACT / API / DEPLOY / HANDOVER / WORKLOG / BACKEND_WORKLOG / MULTIMODAL / PARAMS_E01 /
+               ACCEPTANCE / VERIFICATION / CAPABILITIES / CRAF_DESIGN / CRAF_PROGRESS / TECH_V2_UNIFIED /
+               FUSION_V2 / AIGC_PREDICATES / BACKEND_V2 / ARCHITECTURE_DELTA / MIGRATION_POLICY / FLAGS /
+               TRUST / FRONTEND / FRONTEND_V2 / FRONTEND_BUILD / FRONTEND_SUMMARY / FRONTEND_COMPONENTS / CI
 deploy/        docker-compose.yml（MySQL 8 / Redis 7 / MinIO + 建桶；本机无 Docker，改用原生二进制）
 inference/     Flask 推理服务、仲裁、证据、存储、鉴权、指标、单测
 inference/channels/      深度/传统(K1-K4)/稠密(K5)/块级(K6+Q)/生成判据(G1-G5) 五个通道
 inference/orchestrator/  pipeline + CRAF 装配(craf.py) + 路由(routing.py) + 多模态路由 + 回调
-gateway/       36 条路由的网关（index.js 自动选择真 Express 或零依赖实现）
+gateway/       40 条路由的网关（index.js 自动选择真 Express 或零依赖实现）
 bench/         通道评测 / 内核评测 / 消融 / 合成集 / 决策表 / 结果（append-only CSV）
-web/           前端目标文件副本（src/ + 已构建 dist/ + 假数据校验脚本；自身不含构建配置）
+web/           前端（package.json + vite/tsconfig + ESLint 边界 + Vitest + 体积预算；dist 为构建产物，不再入库）
 scripts/       smoke / http_e2e / env_check / init_db / migrate_db / measure_trad_baseline / verify_all / start_all /
                check_migrations / check_schema / rebuild_projection / replay_events / replay_outbox / replay_run /
-check_ledger / check_worm / rotate_key / webhook_sink / publish_pubkey
+               check_ledger / check_worm / rotate_key / webhook_sink / publish_pubkey / db_roles.sql / dg_verify /
+               demo_proof / fetch_independent_models
 var/           运行时数据（upload/evidence/objects），已 gitignore
 ```
 
@@ -120,8 +122,9 @@ $env:DG_LEGACY_ROOT="D:/all/2-DG/ImageTampering/ImageTampering"
 ### 4.4 启动（两个进程即可；前端同源）
 
 ```powershell
-# 0) 建 venv 并装依赖（含真实 torch cu128 wheel + cv2），前端 dist 已随仓库提供
+# 0) 建 venv 并装依赖（含真实 torch cu128 wheel + cv2）；前端先构建（dist 不再入库）
 python -m venv .venv; .venv\Scripts\pip install -r inference/requirements.txt
+cd web; npm ci; npm run build; cd ..
 
 # 1) 推理服务 :8081（DG/.env 里 DG_DEEP_BACKEND=torch、DG_DEVICE=cuda）
 .venv\Scripts\python -m inference.app
@@ -210,7 +213,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 | bench unittest | 25 tests, OK (skipped=3) |
 | smoke | 40/40（stub 后端；六件套/仲裁/报告链/四模态落库） |
 | HTTP e2e（经网关） | 35/35（含 readyz/metrics、P0-0 旁路回归、音频落库链、50 文件批量、20 次 /upload、CRAF 三源/evidence_graph 与 legacy 契约） |
-| gateway `node --test` | 47/47（39 条路由）；含同源托管静态层 8 项 |
+| gateway `node --test` | 47/47（40 条路由）；含同源托管静态层 8 项 |
 | 前端 no-fake | 9/9 计数为 0；仅覆盖 9 个固定模式（见第 11 节盲区） |
 | 真实 cv2 传统通道 | 4 图跑通（E01 参数族），trad_only macro F1=0.0981，**未标定、无统计效力** |
 | 真实 GPU 双模型前向 | 预热 1597 ms、单图深度前向 48 ms、warm 端到端 386 ms；8 并发 P50 2383 / P95 2748 ms（单卡串行） |
@@ -218,6 +221,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 | `verify_all.ps1` | 14 段 EXIT 0，原始输出见 [docs/VERIFICATION.md](docs/VERIFICATION.md)；（第 12 段在 8081 未监听时会跳过，第 10 段在 DB 未备份好时返回 2） |
 | 迁移门禁 | `check_migrations.py` exit 0；`test_migration_policy` 4 tests（forward-only / `-- dg:contract`） |
 
+> 2026-12-05 合入主线前端 v2（37 提交）后网关 40 条路由（新增 `/v1/client-error`），前端改仓库内构建、dist 不入库；
 > 2026-12-05 v2.3 新增 33 项单测（证据链写者门/快照审计 5、多公钥 2、真库 2、治理面 7、密钥轮换 4、检测重放 6、WORM 7），
 > 并全量重跑 inference（580）与 bench（25）；网关 39 条路由（新增治理面 3 条）。
 >
@@ -272,7 +276,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 - [docs/CRAF_DESIGN.md](docs/CRAF_DESIGN.md) —— 统一取证引擎工程规格（模块/签名/参数来源/§11 实现偏差）
 - [docs/CRAF_PROGRESS.md](docs/CRAF_PROGRESS.md) —— 实施进度台账与已知缺陷编号（B1–B9）
 - [docs/HANDOVER.md](docs/HANDOVER.md) —— 后端交接：现状、未做 P0–P2、回滚、下一步
-- [docs/WORKLOG.md](docs/WORKLOG.md) —— 后端工作日志（append-only）
+- [docs/BACKEND_WORKLOG.md](docs/BACKEND_WORKLOG.md) —— 后端工作日志（append-only）
 - [docs/BACKEND_V2.md](docs/BACKEND_V2.md) —— 后端 v2/v2.1 设计与实施状态
 - [docs/ARCHITECTURE_DELTA.md](docs/ARCHITECTURE_DELTA.md) —— 目标架构 vs 现状对照
 - [docs/MIGRATION_POLICY.md](docs/MIGRATION_POLICY.md) —— forward-only / 三版本删列 / 弃用双坐标
@@ -283,6 +287,12 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 - [docs/FUSION_V2.md](docs/FUSION_V2.md) —— 融合层升级（p 值合成 / copula / D-S / 决策表 / 定理），默认关闭
 - [inference/store/migrations/README.md](inference/store/migrations/README.md) —— schema 迁移顺序与回滚
 - [docs/MULTIMODAL.md](docs/MULTIMODAL.md) —— 四模态方法与边界
+- [docs/FRONTEND.md](docs/FRONTEND.md) —— 前端目标态架构设计（分层/状态/契约/测试/迁移，**设计稿未实施**）
+- [docs/FRONTEND_V2.md](docs/FRONTEND_V2.md) —— 前端架构 v2 重构方案（不变量/契约生成/口径门控/六波迁移，**W0–W5 已实施、W6 部分**）
+- [docs/FRONTEND_BUILD.md](docs/FRONTEND_BUILD.md) —— 前端实施设计文档（W0 基线/实测数字/偏差/门禁，**随代码同步**）
+- [docs/FRONTEND_SUMMARY.md](docs/FRONTEND_SUMMARY.md) —— 前端 v2 一页摘要（做了什么/数字/缺口）
+- [docs/WORKLOG.md](docs/WORKLOG.md) —— 2026-12-05 工作日志（时间线/决策/踩坑/验证）
+- [docs/CI.md](docs/CI.md) —— 前端 CI 等价方案（workflow YAML + 本地脚本；未接 GitHub Actions 的原因）
 - [docs/PARAMS_E01.md](docs/PARAMS_E01.md) —— E01 参数取证与落地状态
 - [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) —— P0–P8 判据逐条结论
 - [docs/VERIFICATION.md](docs/VERIFICATION.md) —— 验收原始输出（脚本自动生成）
@@ -323,7 +333,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 | 15 | `/v1/tasks` 无服务端分页，“共 N 条”取首 50 行 → >50 条静默截断 | `inference/api/v1.py:250, 268`；`p-user_center/index.tsx:75, 366` |
 | 16 | 前端无 `not_applicable` 的 stage 中文映射（四模态页面显示英文）；`CapabilityEntry` 缺 `maturity` | `web/src/components/MetricPanel.tsx:10-16`；`api.ts:259-266` |
 | 17 | `uploadXHR` 无 `timeout`、无 abort；进度回调只在司法页 batch 分支传入 | `api.ts:460-489`；`p-judicial_detect/index.tsx:278` |
-| 18 | 判定色语义：`isReal = result !== 'fake'` → `suspicious/undetermined` 也套绿色对勾 | `p-free_detect/index.tsx:311, 841-864` |
+| 18 | ~~判定色语义：`isReal = result !== 'fake'` → `suspicious/undetermined` 也套绿色对勾~~ **已修复（W3）**：自由检测页改走 `presentVerdict`，suspicious 琥珀、undetermined 灰 | `p-free_detect/index.tsx`；`entities/report/model.ts` |
 | 19 | 注册/忘记密码**本地假成功**（不请求接口），忘记密码页还宣称“重新签发会话令牌”；两页均在页内自述未接入 | `p-register/index.tsx:267-273, 526`；`p-forgot_password/index.tsx:39, 224, 449` |
 | 20 | 登录/注册/忘记密码三套口令规则互不一致，且各页 RULES 又各写一版 | `p-login:100-102`；`p-register:128-133, 42-43`；`p-forgot:92, 119-121` |
 | 21 | 任务状态命名错位：后端 `pending/running/done/failed`，司法页自定义 `processing/completed` 并本地映射 | `p-judicial_detect/index.tsx:23, 92-97` |
@@ -332,7 +342,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1   # 全量回归
 | 24 | `spectral` 是**单向判据**：真图 q95≈0，任何阈值都会把真图判阳；只能作排序证据 | `inference/channels/generated/spectral.py:11-16, 69-70` |
 | 25 | `recon_error` 在文档域方向反了（池化 AUC 0.300）；仅在自然图域可用 | `AIGC_PREDICATES.md §8`；`recon_error.py:1-14` |
 | 26 | deepfake 每个脸 `_forensics()` 跑两遍（选 best 一次、出 boxes 一次） | `inference/agents/deepfake.py:159-164, 173-175` |
-| 27 | `D:\DG\web` 无 package.json/vite 配置，构建靠外部工作区脚本 `robocopy /MIR` 单向覆盖，换机即不可用 | `web/scripts/build_web.ps1:4-11` |
+| 27 | ~~`D:\DG\web` 无 package.json/vite 配置，构建靠外部工作区脚本 `robocopy /MIR` 单向覆盖，换机即不可用~~ **已修复（W0）**：`web/package.json` + lock，构建在仓库内 `tsc -b && vite build` | `web/scripts/build_web.ps1` |
 | 28 | 网关指标实现两套口径：零依赖版只统计转发/静态命中，Express 版统计除 `/metrics` 外全部响应 | `gateway/src/server.js:198`；`express_app.js:245-249` |
 | 29 | 内容溯源只做元数据线索与感知哈希：C2PA 仅探测存在、**未验签**；EXIF/XMP 可被剥离或伪造，不得据此判真伪 | `inference/evidence/provenance.py:1-16` |
 | 30 | 异议列表按租户逐行 join（先取异议再查 report/task），上限 500；量大时需 SQL JOIN + 索引 | `inference/store/repo.py:252-268` |

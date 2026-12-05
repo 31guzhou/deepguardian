@@ -49,10 +49,11 @@
 | T29 | v2.3 治理面（operator 角色/跨租户审计与总览） | 已完成 | `inference/api/admin.py`、`inference/auth/guard.py`（ROLE_ORDER）、`inference/store/repo.py`（跨租户查询）、`gateway/src/routes.js`、`inference/tests/test_admin_api.py` | 566 OK(skipped=10)；gateway 47/47（39 路由）；editor 403/匿名 401 | 未做：KMS、跨租户写操作（有意不做） |
 | T30 | v2.3 检测重放（同输入重跑比对） | 已完成 | `inference/replay.py`、`scripts/replay_run.py`、`POST /v1/admin/replay/{task_id}`、`dg_run_replay_match_total`、`inference/tests/test_replay.py` | 580 OK；真库真实 run（deep torch）reproduced；报告被改写→diverged | 未做：逐位复现（report_sha256 含时间戳，不参与比对） |
 | T31 | v2.3 WORM（写一次 + MinIO 保留期 + 演练） | 已完成 | `inference/store/objects.py`、`config/config.yaml`（`store.worm`/`object_lock_days`）、`scripts/check_worm.py`、`inference/tests/test_objects_worm.py` | 580 OK；worm 开启四步探针 PASS，默认关 SKIP | 未做：SeaweedFS object-lock 验证（需真 MinIO/S3） |
+| T32 | 合入主线前端 v2（37 提交） | 已完成 | 冲突解：`README.md`、`docs/WORKLOG.md`（重名拆分→`docs/BACKEND_WORKLOG.md`）、`gateway/test/{proxy,routes}.test.js`（路由 39→40）、`web/{index.html,src/router/index.tsx,src/services/api.ts}`、`web/dist`（按主线策略删库内产物）；`gateway/src/routes.js` 取并集（+`/v1/client-error`） | 合并后实跑：inference **580 OK(skipped=10)**、bench 25 OK(skipped=3)、gateway **47/47（40 路由）**、compile/audit/check_migrations/check_schema/check_docs 全 0、`tsc -b` + `vite build` + vitest 55 通过 + eslint 0；`check_docs` PASS | 已复跑真实服务 `verify_all`（14 段 + 第 12 段 http e2e 35/35 全 EXIT 0）；未做：主线合并动作（由另一侧执行，见 AGENTS §4）；`HANDOFF.md`/`NOTES.md` 与本树 `HANDOVER.md` 并存（各管一侧） |
 
 ## 3. 最近验证基线（改动后必须重新跑并更新本行）
 
-> 2026-12-05 v2.3：inference **580** OK（skipped=10）/ bench 25 / gateway **47/47**（39 路由）/ compile/audit/check_migrations/check_docs/check_schema 全 0；
+> 2026-12-05 合入主线前端 v2 后：inference **580** OK（skipped=10）/ bench 25 / gateway **47/47**（40 路由）/ compile/audit/check_migrations/check_docs/check_schema 全 0；`web` 改仓库内构建（`tsc -b && vite build`，dist 不入库），vitest 55 通过、eslint 0、no-fake 9/9；合并冲突按"文档重名拆分/路由取并集"处理。/ compile/audit/check_migrations/check_docs/check_schema 全 0；
 > 写者门 + 检查点幂等、`check_ledger` 共享库 PASS、operator 治理面（审计/总览）、检测重放（真库 run reproduced）、
 > WORM 四步探针（默认关时 SKIP）、多公钥 bundle/轮换脚本、`replay_run`/`check_worm`/`rotate_key` 新脚本。
 > 2026-12-05 v2.2 收尾：inference **547** OK（skipped=8）；事件延迟重试（dg:events:retry 5/10/20s→死信）、消费位点（dg:events:cursor）、保留开关 store.redis.events_max（默认无界）；webhook 端到端演练（本地 sink + HMAC，首投与 5s 重试均成功）；DB 角色 dg_app/dg_ro/dg_ops 已执行并探针验证；信任锚入库（keys/ + SHA256SUMS）；前端复验页代码交付（dist 待重建）。
@@ -62,7 +63,7 @@
 > 事件出站灰度（relay 侧 `event_consumer`，未命中留 outbox 不丢）+ 消费者 `dg:events:wip` 崩溃回队 + 多副本心跳门控、投影 `ledger_seq` 回填、
 > `start_all` 接 check_schema/sequencer/consumer、`verify_all` 12 段（+schema 就绪 +迁移 lint）、compose 补 sequencer/consumer（profile=events）。
 > 2026-12-05 v2.1 执行（P4-2/P5/P6/P7）：inference **523** OK（skipped=5）/
-> 交接文档：`docs/HANDOVER.md`（现状/未做/回滚/下一步）；工作日志：`docs/WORKLOG.md`（append-only）。
+> 交接文档：`docs/HANDOVER.md`（现状/未做/回滚/下一步）；工作日志：`docs/BACKEND_WORKLOG.md`（append-only）。
 > `check_schema.py` 0（迁移 7 个 / 表 14 张）/ relay、sequencer `--once` 0 / `demo_proof.py` 0 /
 > `dg_verify --trusted-key` VERIFIED；V3–V7 已在共享 `dg` 库应用（迁移前备份 `var/db_backup_pre_v3/restore.sql`）。
 > 新增：flags（async_default 默认关）、事件信封 v1、webhook 消费者（幂等表/死信/重放）、worker SIGTERM 优雅停机、

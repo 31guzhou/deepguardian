@@ -2,8 +2,8 @@
 
 /* 页面包装器样式 - 来自body标签 */
 .pageWrapper {
-  background-color: #F8FAFC;
-  color: #1F2937;
+  background-color: var(--dg-c-f8fafc);
+  color: var(--dg-c-1f2937);
 }
 
 /* 动画定义 */
@@ -34,7 +34,7 @@
 
 /* 自定义样式类 */
 .gradientBg {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--dg-c-667eea) 0%, var(--dg-c-764ba2) 100%);
 }
 
 .glassEffect {
@@ -49,12 +49,12 @@
 }
 
 .navLink:hover {
-  color: #3B82F6;
+  color: var(--dg-c-3b82f6);
   transition: color 0.2s ease;
 }
 
 .btnPrimary {
-  background: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%);
+  background: linear-gradient(135deg, var(--dg-c-3b82f6) 0%, var(--dg-c-1d4ed8) 100%);
   transition: all 0.3s ease;
 }
 
@@ -64,7 +64,7 @@
 }
 
 .btnSecondary {
-  background: linear-gradient(135deg, #8B5CF6 0%, #7C3AED 100%);
+  background: linear-gradient(135deg, var(--dg-c-8b5cf6) 0%, var(--dg-c-7c3aed) 100%);
   transition: all 0.3s ease;
 }
 
@@ -74,24 +74,24 @@
 }
 
 .confidenceHigh {
-  background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+  background: linear-gradient(135deg, var(--dg-c-10b981) 0%, var(--dg-c-059669) 100%);
 }
 
 .confidenceMedium {
-  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+  background: linear-gradient(135deg, var(--dg-c-f59e0b) 0%, var(--dg-c-d97706) 100%);
 }
 
 .confidenceLow {
-  background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%);
+  background: linear-gradient(135deg, var(--dg-c-ef4444) 0%, var(--dg-c-dc2626) 100%);
 }
 
 .progressBar {
-  background: linear-gradient(90deg, #10B981 0%, #059669 100%);
+  background: linear-gradient(90deg, var(--dg-c-10b981) 0%, var(--dg-c-059669) 100%);
   transition: width 1s ease-in-out;
 }
 
 .evidenceChainItem {
-  border-left: 3px solid #3B82F6;
+  border-left: 3px solid var(--dg-c-3b82f6);
   padding-left: 1rem;
   margin-bottom: 1rem;
 }

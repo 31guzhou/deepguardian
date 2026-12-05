@@ -191,7 +191,7 @@ video/audio/text/deepfake 四个接口从 501 改为基线实现（代码 `infer
   `GET /v1/task/{id}`、`GET /v1/report/{id}?format=json|html` 可取回；直接调 `agents.analyze` 不落库（无 persisted 字段）；
 - 全部阈值/帧抽样参数未标定（X-14），输出仅为证据强度，**不得写成准确率**；
 - smoke 40/40 覆盖四模态接口链路 + 落库/报告取回；http_e2e 35/35 覆盖 audio 经网关落库链 + CRAF 响应字段/legacy 契约；
-  网关 36 条路由（audio/text/deepfake 改 proxy_internal，deepfake 新增，readyz 新增；异议闭环 3 条与溯源 1 条于 2026-12-05 补齐；证据包 2 条与报告列表 1 条于 P1/P2 补齐；异步单图 1 条于架构补齐）；
+  网关 40 条路由（audio/text/deepfake 改 proxy_internal，deepfake 新增，readyz 新增；异议闭环 3 条与溯源 1 条于 2026-12-05 补齐；证据包 2 条与报告列表 1 条于 P1/P2 补齐；异步单图 1 条于架构补齐；治理面 3 条（总览/审计/重放）与客户端错误 1 条于 v2.3/前端 v2 合入补齐）；
 - 前端四页已接线（no-fake 9/9、esbuild 语法 0 失败），但未 tsc/vite build、未浏览器点击验证；
 - 未做：报告证据图模板（非图像无六件套）、外部数据集标定；MinIO 两桶已于 2026-12-05 接线（S3 协议实跑，服务端本机为 SeaweedFS，见 docs/DEPLOY.md §1.1）。
 

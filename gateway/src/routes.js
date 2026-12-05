@@ -48,6 +48,7 @@ const ROUTES = Object.freeze([
   route('POST', '/v1/objection/:id', '/v1/objection/:id', 'proxy'),
   // ---- 内容溯源（来源线索 + 内容指纹 + 本租户跨提交比对）----
   route('POST', '/v1/trace', '/v1/trace', 'proxy'),
+  route('POST', '/v1/client-error', '/v1/client-error', 'proxy'),
   route('GET', '/v1/stats', '/v1/stats', 'proxy'),
   route('GET', '/v1/logs', '/v1/logs', 'proxy'),
 

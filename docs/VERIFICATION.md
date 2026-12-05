@@ -1,6 +1,6 @@
 # DG verification record (auto-generated)
 
-Generated at: 2026-12-05 17:22:43
+Generated at: 2026-12-05 18:00:12
 Python: D:\work\dg-fix-p0\.venv\Scripts\python.exe
 Node: C:\\Users\\admin\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\bin\\node.exe
 
@@ -40,26 +40,26 @@ D:\work\dg-fix-p0\.venv\Lib\site-packages\torch\serialization.py:1745: Deprecati
 vior.    
   tar.extract("tensors", path=tmpdir)    
 C:\Users\admin\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\Lib\unittest\case.py:589: ResourceWarning: unc    
-losed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\dg-test-5m7aw4y_\\uploads/seg_a.png'>    
+losed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\dg-test-_xyh2yx5\\uploads/seg_a.png'>    
   if method() is not None:    
 ResourceWarning: Enable tracemalloc to get the object allocation traceback    
 load pretrain success    
 ----------use sobel-------------    
 ----------use constrain-------------    
 load pretrain success    
-2026-12-05 17:22:54,136 WARNING dg.callback callback failed url=https://example.com/hook error=boom    
+2026-12-05 18:00:21,804 WARNING dg.callback callback failed url=https://example.com/hook error=boom    
 ...........................................................................................    
 Loading weights:   0%|          | 0/215 [00:00<?, ?it/s]    
-Loading weights: 100%|██████████| 215/215 [00:00<00:00, 30644.49it/s]    
-2026-12-05 17:22:58,813 WARNING dg.consumer reclaimed 1 in-flight event(s) from previous run    
-2026-12-05 17:22:58,829 WARNING dg.consumer reclaimed 1 in-flight event(s) from previous run    
-2026-12-05 17:22:58,847 INFO dg.consumer consumer peers alive (1); skip wip reclaim    
-2026-12-05 17:22:58,883 WARNING dg.consumer event 87dd9e03266b40ce9809816540e4f09c failed -> dead: down    
-2026-12-05 17:22:58,999 WARNING dg.consumer event 496eb9f33b1742b685a926a149306008 failed -> dead: down    
-2026-12-05 17:22:59,017 WARNING dg.consumer event 65f4d35d5d634c348a1cc08d0759e8ca failed -> dead: boom    
-2026-12-05 17:22:59,035 WARNING dg.consumer event 0b6bd3079d6044a78cfc825e41863480 failed -> retry round 1 in 1s: down    
-OK: av_sync 已标定（n=60, p 端点=[0.033, 1.000], 指纹=6ec26fe8f695）→ C:\Users\admin\AppData\Local\Temp\dg-xm-b8ap987e\calib\av_sync.json    
-目录：C:\Users\admin\AppData\Local\Temp\dg-xm-b8ap987e\calib（min_n=50）    
+Loading weights: 100%|██████████| 215/215 [00:00<00:00, 48605.37it/s]    
+2026-12-05 18:00:24,670 WARNING dg.consumer reclaimed 1 in-flight event(s) from previous run    
+2026-12-05 18:00:24,687 WARNING dg.consumer reclaimed 1 in-flight event(s) from previous run    
+2026-12-05 18:00:24,703 INFO dg.consumer consumer peers alive (1); skip wip reclaim    
+2026-12-05 18:00:24,741 WARNING dg.consumer event 49b2388e255c4415af14eaf5fef20888 failed -> dead: down    
+2026-12-05 18:00:24,912 WARNING dg.consumer event c860585d14cc4f52bced97e13a780dd5 failed -> dead: down    
+2026-12-05 18:00:24,935 WARNING dg.consumer event b3c71ca837fa4885a5981bdc01ef6206 failed -> dead: boom    
+2026-12-05 18:00:24,956 WARNING dg.consumer event ad0a18513f3b486bb86c2ecd0f6399d6 failed -> retry round 1 in 1s: down    
+OK: av_sync 已标定（n=60, p 端点=[0.033, 1.000], 指纹=6ec26fe8f695）→ C:\Users\admin\AppData\Local\Temp\dg-xm-ts6up8us\calib\av_sync.json    
+目录：C:\Users\admin\AppData\Local\Temp\dg-xm-ts6up8us\calib（min_n=50）    
   image_channel  未标定          n=0        
   video_frames   未标定          n=0        
   face_vit       未标定          n=0        
@@ -69,41 +69,40 @@ OK: av_sync 已标定（n=60, p 端点=[0.033, 1.000], 指纹=6ec26fe8f695）→
   video_temporal 未标定          n=0        
   text_dup       未标定          n=0        
 说明：未标定的源在跨模态仲裁里只能 report_only；报告中不得写成已标定。    
-2026-12-05 17:23:05,638 INFO dg.sequencer checkpoint tree_size=2 root=c1671b95c4accea3    
+2026-12-05 18:00:31,676 INFO dg.sequencer checkpoint tree_size=2 root=c1671b95c4accea3    
 applied V1 (0 statements)    
 applied V2 (1 statements)    
 applied V10 (1 statements)    
-2026-12-05 17:23:05,868 WARNING dg.pipeline gpu_lock unavailable (fail-closed -> deep degraded): redis connection refused    
-2026-12-05 17:23:05,895 WARNING dg.pipeline gpu_lock unavailable (skip cross-process lock): redis connection refused    
-2026-12-05 17:23:05,941 WARNING dg.quota quota_incr unavailable (fail-open): redis connection refused    
-2026-12-05 17:23:06,039 WARNING dg.app app.instances=2 但 require_shared_store=false：限流/配额/队列为进程内状态，多副本会按副本数放大预算    
+2026-12-05 18:00:31,904 WARNING dg.pipeline gpu_lock unavailable (fail-closed -> deep degraded): redis connection refused    
+2026-12-05 18:00:31,931 WARNING dg.pipeline gpu_lock unavailable (skip cross-process lock): redis connection refused    
+2026-12-05 18:00:31,978 WARNING dg.quota quota_incr unavailable (fail-open): redis connection refused    
+2026-12-05 18:00:32,079 WARNING dg.app app.instances=2 但 require_shared_store=false：限流/配额/队列为进程内状态，多副本会按副本数放大预算    
 .......................................................s...........s...............................................s...    
 .......................................................................................................................    
 ...............    
 Loading weights:   0%|          | 0/215 [00:00<?, ?it/s]    
-Loading weights: 100%|██████████| 215/215 [00:00<00:00, 21499.51it/s]    
+Loading weights: 100%|██████████| 215/215 [00:00<00:00, 17184.20it/s]    
 ..    
 Loading weights:   0%|          | 0/200 [00:00<?, ?it/s]    
-Loading weights:  20%|█▉        | 39/200 [00:00<00:00, 377.72it/s]    
-Loading weights:  38%|███▊      | 77/200 [00:00<00:00, 314.75it/s]    
-Loading weights:  55%|█████▌    | 110/200 [00:00<00:00, 315.48it/s]    
-Loading weights: 100%|██████████| 200/200 [00:00<00:00, 540.97it/s]    
-2026-12-05 17:23:08,615 WARNING dg.relay publish run.finished failed: bus down    
-2026-12-05 17:23:08,616 WARNING dg.worker task dead 46a3e412-c9b5-4d82-acaa-ad9a83a326bd code=invalid_image attempts=1    
-2026-12-05 17:23:08,616 WARNING dg.worker reclaim abandoned task b75e98cb-a9df-45ea-8b31-c23f20094bbe status=pending    
-2026-12-05 17:23:08,616 WARNING dg.worker task retry b75e98cb-a9df-45ea-8b31-c23f20094bbe code=lease_expired attempts=1/3    
-2026-12-05 17:23:08,669 WARNING dg.pipeline gpu_lock busy (30.0s 超时)，深度通道降级    
+Loading weights:  24%|██▎       | 47/200 [00:00<00:00, 446.69it/s]    
+Loading weights:  46%|████▌     | 92/200 [00:00<00:00, 422.80it/s]    
+Loading weights: 100%|██████████| 200/200 [00:00<00:00, 737.48it/s]    
+2026-12-05 18:00:34,426 WARNING dg.relay publish run.finished failed: bus down    
+2026-12-05 18:00:34,427 WARNING dg.worker task dead 900334ce-1bb2-4c2a-9f11-3aaa7b18d0ad code=invalid_image attempts=1    
+2026-12-05 18:00:34,427 WARNING dg.worker reclaim abandoned task 6628855b-f898-425d-8899-e8b07ad132ac status=pending    
+2026-12-05 18:00:34,427 WARNING dg.worker task retry 6628855b-f898-425d-8899-e8b07ad132ac code=lease_expired attempts=1/3    
+2026-12-05 18:00:34,481 WARNING dg.pipeline gpu_lock busy (30.0s 超时)，深度通道降级    
 .........sssss.........................................................................................................    
 ................................s........D:\work\dg-fix-p0\inference\tests\test_tenant_isolation.py:142: ResourceWarnin    
-g: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\dg-test-40uvn54u\\evidence\\a78ae45c    
--b568-4145-8716-b537e2e2f445\\deep_mask.png'>    
+g: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\dg-test-vk9lo_lx\\evidence\\3a43da12    
+-14ee-4509-ae77-9234ad0455e5\\deep_mask.png'>    
   self.assertEqual(self.client.get(url, headers={"X-Api-Key": self.key_a}).status_code, 200)    
 ResourceWarning: Enable tracemalloc to get the object allocation traceback    
-2026-12-05 17:23:11,928 INFO dg.worker worker started (concurrency=1)    
-2026-12-05 17:23:11,928 INFO dg.worker worker stopped (graceful)    
+2026-12-05 18:00:37,600 INFO dg.worker worker started (concurrency=1)    
+2026-12-05 18:00:37,600 INFO dg.worker worker stopped (graceful)    
 ........s.....................................    
 ----------------------------------------------------------------------    
-Ran 580 tests in 25.290s    
+Ran 580 tests in 22.703s    
     
 OK (skipped=10)
 
@@ -115,7 +114,7 @@ OK (skipped=10)
 
     
 python.exe : .......sss..............D:\work\dg-fix-p0\bench\tests\test_synth_gen.py:39: ResourceWarning: unclosed file    
- <_io.TextIOWrapper name='C:\\Users\\admin\\AppData\\Local\\Temp\\dg-synth-dzjhj0ml\\qa\\manifest.json' mode='r' encodi    
+ <_io.TextIOWrapper name='C:\\Users\\admin\\AppData\\Local\\Temp\\dg-synth-z6jqjfc1\\qa\\manifest.json' mode='r' encodi    
 ng='utf-8'>    
 At D:\work\dg-fix-p0\scripts\verify_all.ps1:27 char:10    
 +   $out = & $cmd @argList 2>&1 | Out-String    
@@ -126,16 +125,16 @@ At D:\work\dg-fix-p0\scripts\verify_all.ps1:27 char:10
   a = json.load(open(a_sum["manifest"], encoding="utf-8"))    
 ResourceWarning: Enable tracemalloc to get the object allocation traceback    
 D:\work\dg-fix-p0\bench\tests\test_synth_gen.py:40: ResourceWarning: unclosed file <_io.TextIOWrapper name='C:\\Users\\    
-admin\\AppData\\Local\\Temp\\dg-synth-dzjhj0ml\\qa\\manifest.json' mode='r' encoding='utf-8'>    
+admin\\AppData\\Local\\Temp\\dg-synth-z6jqjfc1\\qa\\manifest.json' mode='r' encoding='utf-8'>    
   b = json.load(open(b_sum["manifest"], encoding="utf-8"))    
 ResourceWarning: Enable tracemalloc to get the object allocation traceback    
 .    
 ----------------------------------------------------------------------    
-Ran 25 tests in 21.552s    
+Ran 25 tests in 23.277s    
     
 OK (skipped=3)    
 待核查：测试    
-已写出 C:\Users\admin\AppData\Local\Temp\dg-stage-k79biyug\scan.json（status=待核查，rows=[]，无指标数值）
+已写出 C:\Users\admin\AppData\Local\Temp\dg-stage-saawu_dn\scan.json（status=待核查，rows=[]，无指标数值）
 
 ## 3 contract smoke (stub backend)
 
@@ -180,7 +179,7 @@ At D:\work\dg-fix-p0\scripts\verify_all.ps1:27 char:10
     + FullyQualifiedErrorId : NativeCommandError    
      
 Loading weights:   0%|          | 0/215 [00:00<?, ?it/s]    
-Loading weights: 100%|██████████| 215/215 [00:00<00:00, 39489.20it/s]    
+Loading weights: 100%|██████████| 215/215 [00:00<00:00, 42994.92it/s]    
 PASS 音频 WAV 200 且有方法名    
 PASS 音频结果已落库（report/chain）    
 PASS 音频报告可取回    
@@ -188,10 +187,9 @@ PASS 文本重复段检出
 PASS 文本结果已落库    
     
 Loading weights:   0%|          | 0/200 [00:00<?, ?it/s]    
-Loading weights:  10%|█         | 20/200 [00:00<00:00, 198.31it/s]    
-Loading weights:  21%|██        | 42/200 [00:00<00:00, 207.34it/s]    
-Loading weights:  32%|███▎      | 65/200 [00:00<00:00, 210.28it/s]    
-Loading weights: 100%|██████████| 200/200 [00:00<00:00, 492.42it/s]    
+Loading weights:  19%|█▉        | 38/200 [00:00<00:00, 363.34it/s]    
+Loading weights:  38%|███▊      | 75/200 [00:00<00:00, 363.28it/s]    
+Loading weights: 100%|██████████| 200/200 [00:00<00:00, 758.99it/s]    
 PASS deepfake 200 且标未标定    
 PASS deepfake 结果已落库    
 PASS 51 文件 422    
@@ -214,53 +212,53 @@ PASS 批量 202 + 2 个 task
     EXIT: 0
 
     
-✔ 路由表恰好 39 条且与方案 4.2 期望表逐条一致 (3.3567ms)    
-✔ 每条路由字段完整，kind 仅取 5 种合法值 (0.3425ms)    
-✔ match 解析 /v1/task/:id 并映射为 /internal/task/:id (0.3781ms)    
-✔ match 解析 /v1/report/:id（format 查询串不影响匹配） (0.2503ms)    
-✔ match 解析 /evidence/:task/:file 两段参数（静态证据代理） (0.2808ms)    
-✔ 参数值做 URI 编码，避免注入路径分隔符 (0.1127ms)    
-✔ 四模态检测全部转 internal（2026-11-29 起 audio/text 不再恒 501） (0.3128ms)    
-✔ 未知 /v1/* 路径为 404 not_found (0.3375ms)    
-✔ 方法不匹配时同样 404（不返回 405，符号表无 method_not_allowed） (0.2522ms)    
-✔ match 支持大小写方法名、重复斜杠与尾斜杠归一 (0.1484ms)    
-✔ 路由表只读，外部无法篡改 (1.4242ms)    
-✔ isApiPath 只覆盖 /v1 前缀 (0.0956ms)    
-✔ buildError 统一错误体：code=HTTP 状态、message 符号名、request_id、data=null (0.3853ms)    
-✔ sendError 输出 JSON 错误体并带 X-Request-Id (0.221ms)    
-✔ checkContentLength：超过上限 413，等于上限与缺失/非法不拦 (0.1428ms)    
-✔ guardPath 拦截 .. / %2e%2e / 反斜杠 / NUL 字节（400 path_traversal） (0.1428ms)    
-✔ guardPath 放行合法路径并做规范化（合并斜杠/去尾斜杠/保留查询串外的路径） (0.1197ms)    
-✔ 令牌桶：burst=20 放行 20 次，第 21 次拒绝并给出 retry_after (0.1821ms)    
-✔ 令牌桶：按 DG_RATE_PER_MIN 匀速补充（60/min -> 每秒 1 个） (0.0852ms)    
-✔ 令牌桶：不同 key 互相独立，补充不超过容量上限 (0.0713ms)    
-✔ clientKey 优先 api key 并只保留哈希前缀（不落明文） (0.6455ms)    
-✔ readBody：正常读完返回 Buffer (2.1704ms)    
-✔ readBody：超过上限立即返回 413（不把超大体收进内存） (0.4713ms)    
-✔ 身份头不在转发白名单 (0.1171ms)    
-✔ pickForwardHeaders 丢弃客户端伪造的身份头 (0.1963ms)    
-✔ 内部令牌只由网关注入，客户端同名头被覆盖 (0.0929ms)    
-✔ 转发头白名单仍是 5 项且不含配额捷径 (0.0519ms)    
-✔ /v1/detect/* 仍全部走 internal（Phase B 后路由数 39，新增异步单图/报告列表/证据包/治理面） (0.4429ms)    
-✔ 治理面路由走直通代理（operator 鉴权在 Flask） (0.1988ms)    
-✔ dev 默认配置通过门禁 (0.119ms)    
-✔ 非法 DG_ENV 直接失败（G-01） (0.0788ms)    
-✔ prod 默认开发令牌失败（G-02） (0.0478ms)    
-✔ prod 未显式设置内部令牌失败（G-02） (0.0844ms)    
-✔ prod 未显式设置推理地址失败（G-03） (0.0528ms)    
-✔ 多实例限流按副本数折算（ceil(limit/instances)） (0.073ms)    
-✔ prod 安全配置通过 (0.0721ms)    
-✔ render 输出 # HELP / # TYPE / 标签与计数 (0.248ms)    
-✔ 标签值转义且不含 tenant/api_key 维度 (0.0776ms)    
-✔ reset 清空计数 (0.0929ms)    
-✔ GET / 返回 dist/index.html (21.5632ms)    
-✔ hash 资源带 immutable 长缓存 (1.3865ms)    
-✔ 前端路由（无扩展名）回 SPA 入口 (1.9685ms)    
-✔ 缺失的带扩展名文件不掩盖 404 (1.0426ms)    
-✔ /v1 业务路径不被静态层接管（仍是 not_found） (0.8099ms)    
-✔ 非 GET/HEAD 不托管静态 (0.7037ms)    
-✔ 保留前缀判定：/healthz、/evidence/ 不进静态层 (0.1113ms)    
-✔ dist 目录不存在时静态层关闭 (0.1166ms)    
+✔ 路由表恰好 40 条且与方案 4.2 期望表逐条一致 (2.1812ms)    
+✔ 每条路由字段完整，kind 仅取 5 种合法值 (0.4351ms)    
+✔ match 解析 /v1/task/:id 并映射为 /internal/task/:id (0.5699ms)    
+✔ match 解析 /v1/report/:id（format 查询串不影响匹配） (0.3783ms)    
+✔ match 解析 /evidence/:task/:file 两段参数（静态证据代理） (0.333ms)    
+✔ 参数值做 URI 编码，避免注入路径分隔符 (0.1392ms)    
+✔ 四模态检测全部转 internal（2026-11-29 起 audio/text 不再恒 501） (0.3971ms)    
+✔ 未知 /v1/* 路径为 404 not_found (0.3739ms)    
+✔ 方法不匹配时同样 404（不返回 405，符号表无 method_not_allowed） (0.2991ms)    
+✔ match 支持大小写方法名、重复斜杠与尾斜杠归一 (0.1437ms)    
+✔ 路由表只读，外部无法篡改 (0.2452ms)    
+✔ isApiPath 只覆盖 /v1 前缀 (0.0833ms)    
+✔ buildError 统一错误体：code=HTTP 状态、message 符号名、request_id、data=null (0.42ms)    
+✔ sendError 输出 JSON 错误体并带 X-Request-Id (0.2502ms)    
+✔ checkContentLength：超过上限 413，等于上限与缺失/非法不拦 (0.1455ms)    
+✔ guardPath 拦截 .. / %2e%2e / 反斜杠 / NUL 字节（400 path_traversal） (0.1716ms)    
+✔ guardPath 放行合法路径并做规范化（合并斜杠/去尾斜杠/保留查询串外的路径） (0.1213ms)    
+✔ 令牌桶：burst=20 放行 20 次，第 21 次拒绝并给出 retry_after (0.199ms)    
+✔ 令牌桶：按 DG_RATE_PER_MIN 匀速补充（60/min -> 每秒 1 个） (0.0887ms)    
+✔ 令牌桶：不同 key 互相独立，补充不超过容量上限 (0.0706ms)    
+✔ clientKey 优先 api key 并只保留哈希前缀（不落明文） (0.5227ms)    
+✔ readBody：正常读完返回 Buffer (1.6491ms)    
+✔ readBody：超过上限立即返回 413（不把超大体收进内存） (0.4403ms)    
+✔ 身份头不在转发白名单 (0.1285ms)    
+✔ pickForwardHeaders 丢弃客户端伪造的身份头 (0.1628ms)    
+✔ 内部令牌只由网关注入，客户端同名头被覆盖 (0.0798ms)    
+✔ 转发头白名单仍是 5 项且不含配额捷径 (0.0496ms)    
+✔ /v1/detect/* 仍全部走 internal（Phase B 后路由数 40，新增异步单图/报告列表/证据包/治理面/客户端错误） (0.1221ms)    
+✔ 治理面路由走直通代理（operator 鉴权在 Flask） (0.18ms)    
+✔ dev 默认配置通过门禁 (0.1046ms)    
+✔ 非法 DG_ENV 直接失败（G-01） (0.1026ms)    
+✔ prod 默认开发令牌失败（G-02） (0.0567ms)    
+✔ prod 未显式设置内部令牌失败（G-02） (0.0693ms)    
+✔ prod 未显式设置推理地址失败（G-03） (0.1754ms)    
+✔ 多实例限流按副本数折算（ceil(limit/instances)） (0.1045ms)    
+✔ prod 安全配置通过 (0.0676ms)    
+✔ render 输出 # HELP / # TYPE / 标签与计数 (0.7752ms)    
+✔ 标签值转义且不含 tenant/api_key 维度 (0.0968ms)    
+✔ reset 清空计数 (0.0446ms)    
+✔ GET / 返回 dist/index.html (15.7348ms)    
+✔ hash 资源带 immutable 长缓存 (1.5126ms)    
+✔ 前端路由（无扩展名）回 SPA 入口 (1.1861ms)    
+✔ 缺失的带扩展名文件不掩盖 404 (1.0392ms)    
+✔ /v1 业务路径不被静态层接管（仍是 not_found） (0.8165ms)    
+✔ 非 GET/HEAD 不托管静态 (0.7314ms)    
+✔ 保留前缀判定：/healthz、/evidence/ 不进静态层 (0.1236ms)    
+✔ dist 目录不存在时静态层关闭 (0.1518ms)    
 ℹ tests 47    
 ℹ suites 0    
 ℹ pass 47    
@@ -268,7 +266,7 @@ PASS 批量 202 + 2 个 task
 ℹ cancelled 0    
 ℹ skipped 0    
 ℹ todo 0    
-ℹ duration_ms 188.3913
+ℹ duration_ms 127.6647
 
 ## 5 frontend no-fake-data check
 
@@ -278,7 +276,7 @@ PASS 批量 202 + 2 个 task
 
     
 verify_no_fake: 扫描 D:\work\dg-fix-p0\web\src    
-扫描文件数: 38（.ts/.tsx/.js/.jsx）    
+扫描文件数: 205（.ts/.tsx/.js/.jsx）    
     
 计数明细：    
   [PASS] Math.random            = 0  —— 检测/证据/进度路径必须为 0（真假、置信度、进度均由接口返回）    
@@ -312,10 +310,10 @@ verify_no_fake: 扫描 D:\work\dg-fix-p0\web\src
 
     
 traditional backend: {"backend": "cv2", "available": true, "backend_setting": "auto", "cv2": true, "allow_stub": false, "enabled": true, "timing_keys": ["sift", "match", "tendency", "spectral", "ransac", "zncc"], "detail"    
-Tp_D_CRN_M_N_pla00035_pla00033_10997.jpg f1= 0.08855901951451689 iou= 0.046331024822970975 pairs= 13 clusters= 1 area= 0.6468 ms= 521.7    
-Tp_D_CRN_S_N_nat00033_cha00086_11502.jpg f1= 0.0 iou= 0.0 pairs= 4 clusters= 0 area= 0.0 ms= 432.2    
-Tp_S_NNN_S_O_pla00077_pla00077_11212.jpg f1= 0.0024344837462408706 iou= 0.0012187253566563912 pairs= 18 clusters= 2 area= 0.0932 ms= 525.9    
-Tp_S_NRN_S_N_pla00005_pla00005_10937.jpg f1= 0.0 iou= 0.0 pairs= 10 clusters= 1 area= 0.0095 ms= 555.1    
+Tp_D_CRN_M_N_pla00035_pla00033_10997.jpg f1= 0.08855901951451689 iou= 0.046331024822970975 pairs= 13 clusters= 1 area= 0.6468 ms= 489.8    
+Tp_D_CRN_S_N_nat00033_cha00086_11502.jpg f1= 0.0 iou= 0.0 pairs= 4 clusters= 0 area= 0.0 ms= 401.0    
+Tp_S_NNN_S_O_pla00077_pla00077_11212.jpg f1= 0.0024344837462408706 iou= 0.0012187253566563912 pairs= 18 clusters= 2 area= 0.0932 ms= 502.0    
+Tp_S_NRN_S_N_pla00005_pla00005_10937.jpg f1= 0.0 iou= 0.0 pairs= 10 clusters= 1 area= 0.0095 ms= 509.2    
 written D:\work\dg-fix-p0\bench\results\trad_baseline_real_cv2.csv 4 rows    
 macro_f1 0.022748 n 4
 
@@ -351,9 +349,10 @@ registry_doc       OK
     EXIT: 0
 
     
-index.html bytes=397    
-entry=assets/index-B3HGOXz9.js    
-assets files=16    
+csp=on    
+index.html bytes=705    
+entry=assets/index-D7PhG-qj.js    
+assets files=39    
 same-origin=yes (相对路径 /v1)    
 结果：PASS（web/dist 可同源托管）
 
@@ -373,7 +372,7 @@ same-origin=yes (相对路径 /v1)
     EXIT: 0
 
     
-ledger: heads=9 checked=[32, 67, 100, 133, 167, 203, 238, 270, 308] problems=0 warnings=0    
+ledger: heads=10 checked=[32, 67, 100, 133, 167, 203, 238, 270, 308, 343] problems=0 warnings=0    
 PASS check_ledger
 
 ## 10c WORM drill (SKIP when store.worm=false)
@@ -438,7 +437,7 @@ PASS /v1/objection 经网关 201
 PASS 50 文件批量 202 且 task_ids=50    
 PASS /upload 连续 20 次全部 200    
 PASS 8 并发全部 200（服务端实际后端）    
-CONCURRENCY_LATENCY wall_ms=2880 p50=1918 p95=2691 (后端以服务端 /healthz 为准，非固定 stub)    
+CONCURRENCY_LATENCY wall_ms=3698 p50=2418 p95=3577 (后端以服务端 /healthz 为准，非固定 stub)    
     
 ==== 35/35 HTTP checks passed ====
 

@@ -1,7 +1,7 @@
 
 .pageWrapper {
-  background-color: #F8FAFC;
-  color: #1F2937;
+  background-color: var(--dg-c-f8fafc);
+  color: var(--dg-c-1f2937);
 }
 
 .navLink {
@@ -9,7 +9,7 @@
 }
 
 .btnPrimary {
-  background: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%);
+  background: linear-gradient(135deg, var(--dg-c-3b82f6) 0%, var(--dg-c-1d4ed8) 100%);
   transition: all 0.3s ease;
 }
 
@@ -19,7 +19,7 @@
 }
 
 .chatContainer {
-  background: linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%);
+  background: linear-gradient(135deg, var(--dg-c-f8fafc) 0%, var(--dg-c-f1f5f9) 100%);
 }
 
 .messageBubble {
@@ -27,13 +27,13 @@
 }
 
 .userMessage {
-  background: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%);
+  background: linear-gradient(135deg, var(--dg-c-3b82f6) 0%, var(--dg-c-1d4ed8) 100%);
 }
 
 .aiMessage {
   background: white;
-  border: 1px solid #E2E8F0;
-  color: #1F2937;
+  border: 1px solid var(--dg-c-e2e8f0);
+  color: var(--dg-c-1f2937);
 }
 
 /* Markdown 内容样式 */
@@ -51,7 +51,7 @@
   margin-top: 1rem;
   margin-bottom: 0.5rem;
   font-weight: 600;
-  color: #1F2937;
+  color: var(--dg-c-1f2937);
 }
 
 .markdownContent h1 { font-size: 1.5rem; }
@@ -85,7 +85,7 @@
   border-radius: 0.25rem;
   font-size: 0.875rem;
   font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-  color: #DC2626;
+  color: var(--dg-c-dc2626);
 }
 
 .markdownContent pre {
@@ -100,31 +100,31 @@
 .markdownContent pre code {
   background-color: transparent;
   padding: 0;
-  color: #1F2937;
+  color: var(--dg-c-1f2937);
   font-size: 0.875rem;
 }
 
 .markdownContent a {
-  color: #3B82F6;
+  color: var(--dg-c-3b82f6);
   text-decoration: underline;
   transition: color 0.2s ease;
 }
 
 .markdownContent a:hover {
-  color: #1D4ED8;
+  color: var(--dg-c-1d4ed8);
 }
 
 .markdownContent blockquote {
-  border-left: 3px solid #3B82F6;
+  border-left: 3px solid var(--dg-c-3b82f6);
   padding-left: 0.75rem;
   margin: 0.75rem 0;
-  color: #6B7280;
+  color: var(--dg-c-6b7280);
   font-style: italic;
 }
 
 .markdownContent strong {
   font-weight: 600;
-  color: #111827;
+  color: var(--dg-c-111827);
 }
 
 .markdownContent em {
@@ -133,7 +133,7 @@
 
 .markdownContent hr {
   border: none;
-  border-top: 1px solid #E5E7EB;
+  border-top: 1px solid var(--dg-c-e5e7eb);
   margin: 1rem 0;
 }
 
@@ -145,7 +145,7 @@
 
 .markdownContent th,
 .markdownContent td {
-  border: 1px solid #E5E7EB;
+  border: 1px solid var(--dg-c-e5e7eb);
   padding: 0.5rem;
   text-align: left;
 }
@@ -164,8 +164,8 @@
 
 /* 附件预览区样式 */
 .attachmentPreview {
-  background: linear-gradient(135deg, #F0F9FF 0%, #E0F2FE 100%);
-  border: 1px solid #BAE6FD;
+  background: linear-gradient(135deg, var(--dg-c-f0f9ff) 0%, var(--dg-c-e0f2fe) 100%);
+  border: 1px solid var(--dg-c-bae6fd);
 }
 
 .previewImage {
@@ -184,7 +184,7 @@
   content: '';
   position: absolute;
   inset: -4px;
-  border: 2px dashed #3B82F6;
+  border: 2px dashed var(--dg-c-3b82f6);
   border-radius: 0.5rem;
   background: rgba(59, 130, 246, 0.05);
   pointer-events: none;
@@ -192,7 +192,7 @@
 }
 
 .dropZoneInput {
-  border-color: #3B82F6 !important;
+  border-color: var(--dg-c-3b82f6) !important;
   background: rgba(59, 130, 246, 0.02);
 }
 

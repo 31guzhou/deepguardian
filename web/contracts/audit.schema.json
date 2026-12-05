@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "audit.schema.json",
+  "title": "AuditRow",
+  "description": "GET /v1/logs 的审计行（repo.audit_log 字段）",
+  "type": "object",
+  "required": ["method", "path", "status_code", "created_at"],
+  "additionalProperties": true,
+  "properties": {
+    "id": { "type": ["number", "null"] },
+    "tenant_id": { "type": ["string", "null"] },
+    "api_key_id": { "type": ["string", "null"] },
+    "method": { "type": "string" },
+    "path": { "type": "string" },
+    "status_code": { "type": "number" },
+    "ip": { "type": ["string", "null"] },
+    "ms": { "type": ["number", "null"] },
+    "request_id": { "type": "string" },
+    "created_at": { "type": "string" }
+  }
+}

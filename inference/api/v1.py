@@ -77,6 +77,20 @@ def _ext(name: str) -> str:
     return str(name or "").rsplit(".", 1)[-1].lower() if "." in str(name or "") else ""
 
 
+@v1_bp.route("/client-error", methods=["POST"])
+def client_error():
+    """前端口径阻断/客户端错误上报（V2 I4/I8）：只记日志，不建任务、不存证。
+
+    匿名可调（网关仅做限流）；载荷只取固定字段，避免把任意用户输入写进日志。
+    """
+    payload = request.get_json(silent=True) or {}
+    kind = str(payload.get("kind") or "")[:64]
+    claim = str(payload.get("claim") or "")[:64]
+    path = str(payload.get("path") or "")[:200]
+    _log.warning("client_error kind=%s claim=%s path=%s", kind, claim, path)
+    return _json_ok(None, status=202)
+
+
 def _read_upload(name: str = "file") -> tuple:
     files = request.files.getlist("files") or request.files.getlist("file")
     if not files:

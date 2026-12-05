@@ -1,0 +1,11 @@
+{
+  "objection_id": "obj_20261205_demo0001",
+  "report_id": "rpt_20261205_demo0001",
+  "contact_method": "email",
+  "contact_info": "user@example.com",
+  "reason": "示例：对判定结果有异议，申请人工复核。",
+  "status": "processing",
+  "reply": null,
+  "created_at": "2026-12-05T02:10:00Z",
+  "handled_at": "2026-12-05T02:20:00Z"
+}

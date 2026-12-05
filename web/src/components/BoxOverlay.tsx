@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState } from 'react';
 
 /** 归一化（0-1）边界框，字段与后端 evidence.boxes 一致。 */
 export interface Box {
@@ -29,14 +29,14 @@ const BoxOverlay: React.FC<BoxOverlayProps> = ({ boxes, onSelect }) => {
       className="absolute inset-0 w-full h-full"
       viewBox="0 0 1 1"
       preserveAspectRatio="none"
-      style={{ position: "absolute", inset: 0 }}
+      style={{ position: 'absolute', inset: 0 }}
     >
       {boxes.map((box, index) => {
         const isActive = active === index;
         return (
           <g
             key={`box-${index}`}
-            style={{ cursor: "pointer" }}
+            style={{ cursor: 'pointer' }}
             onClick={() => {
               setActive(index);
               if (onSelect) onSelect(index, box);
@@ -47,21 +47,21 @@ const BoxOverlay: React.FC<BoxOverlayProps> = ({ boxes, onSelect }) => {
               y={box.y}
               width={box.w}
               height={box.h}
-              fill={isActive ? "rgba(245, 158, 11, 0.15)" : "transparent"}
-              stroke={isActive ? "#f59e0b" : "#ef4444"}
+              fill={isActive ? 'rgba(245, 158, 11, 0.15)' : 'transparent'}
+              stroke={isActive ? 'var(--dg-c-f59e0b)' : 'var(--dg-c-ef4444)'}
               strokeWidth={2}
               vectorEffect="non-scaling-stroke"
             />
             <text
               x={box.x}
               y={Math.max(box.y - 0.012, 0.03)}
-              fill="#ffffff"
+              fill="var(--dg-c-ffffff)"
               fontSize={0.035}
-              stroke="#000000"
+              stroke="var(--dg-c-000000)"
               strokeWidth={0.002}
               paintOrder="stroke"
             >
-              {typeof box.score === "number" ? box.score.toFixed(2) : "-"}
+              {typeof box.score === 'number' ? box.score.toFixed(2) : '-'}
             </text>
           </g>
         );
