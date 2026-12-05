@@ -3,7 +3,8 @@
 - X-Api-Key：prefix=key[:8] -> repo.find_key -> sha256 校验 -> status=active；
 - Authorization: Bearer：verify_jwt(HS256)，tenant_id=payload.sub、api_key_id=None（跳过配额）；
 - 两者都没有且 require_key=True -> DGError("unauthorized")（401）；key 错误同样 401；
-- require_role：viewer < editor < admin，越权 DGError("forbidden")（403）。
+- require_role：viewer < editor < operator < admin，越权 DGError("forbidden")（403）；
+  operator 是治理面角色（跨租户审计/总览），改本租户密钥仍要 admin。
 """
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ from .keys import verify_key
 
 __all__ = ["ROLE_ORDER", "AuthContext", "authenticate", "require_role"]
 
-ROLE_ORDER: Dict[str, int] = {"viewer": 1, "editor": 2, "admin": 3}
+ROLE_ORDER: Dict[str, int] = {"viewer": 1, "editor": 2, "operator": 3, "admin": 4}
 
 
 @dataclass

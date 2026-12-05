@@ -101,8 +101,8 @@ def create_key():
     require_role(ctx, "admin")
     body = request.get_json(silent=True) or {}
     role = str(body.get("role") or "editor")
-    if role not in ("viewer", "editor", "admin"):
-        raise DGError("invalid_request", "role 只能是 viewer/editor/admin")
+    if role not in ("viewer", "editor", "operator", "admin"):
+        raise DGError("invalid_request", "role 只能是 viewer/editor/operator/admin")
     quota = int(body.get("quota_month") or deps.cfg().get("api.quota_default", 10000))
     row, plaintext = deps.repo().create_key(ctx.tenant_id, role=role, quota=quota)
     return _ok(
@@ -158,8 +158,8 @@ def update_key_route(api_key_id: str):
         fields["status"] = status
     if "role" in body:
         role = str(body.get("role") or "")
-        if role not in ("viewer", "editor", "admin"):
-            raise DGError("invalid_request", "role 只能是 viewer/editor/admin")
+        if role not in ("viewer", "editor", "operator", "admin"):
+            raise DGError("invalid_request", "role 只能是 viewer/editor/operator/admin")
         fields["role"] = role
     if "quota_month" in body:
         try:

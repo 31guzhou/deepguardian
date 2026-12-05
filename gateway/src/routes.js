@@ -7,7 +7,8 @@
  *  - kind 取值只有 5 种：proxy（直通 Flask 同名路径）、proxy_internal（转 Flask /internal/*，
  *    由 proxy.js 追加 X-Internal-Token）、static_evidence（证据图静态代理）、health（网关自聚合）、
  *    not_implemented（恒定 501）。
- *  - 28 条 = 方案 4.2 表格 15 行按方法展开（21 条）+ deepfake 1 条 + 4.4/4.11 现行兼容路由 5 条 + /readyz 1 条。
+ *  - 38 条 = 方案 4.2 表格 15 行按方法展开（21 条）+ deepfake 1 条 + 4.4/4.11 现行兼容路由 5 条 + /readyz 1 条
+ *    + v2 阶段新增：异步单图 1 + 报告列表 1 + 证据包/复验 2 + 治理面 2 + stats/logs/objections/trace 等既有展开。
  */
 
 const ROUTE_KINDS = Object.freeze(['proxy', 'proxy_internal', 'static_evidence', 'health', 'ready', 'not_implemented']);
@@ -67,6 +68,10 @@ const ROUTES = Object.freeze([
   // ---- 证据包与离线复验（P1）----
   route('GET', '/v1/bundles/:task', '/v1/bundles/:task', 'proxy'),
   route('POST', '/v1/bundles/:task/verify', '/v1/bundles/:task/verify', 'proxy'),
+
+  // ---- 治理面（operator 角色；跨租户只读）----
+  route('GET', '/v1/admin/overview', '/v1/admin/overview', 'proxy'),
+  route('GET', '/v1/admin/audit', '/v1/admin/audit', 'proxy'),
 
   // ---- 证据图（方案 4.2 第 15 行）：方案目标是对象存储/本地卷，当前统一代理到 Flask /evidence ----
   route('GET', '/evidence/:task/:file', '/evidence/:task/:file', 'static_evidence'),

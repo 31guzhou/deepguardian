@@ -425,6 +425,33 @@ class Repo(ABC):
         return self._all("audit_log", {"tenant_id": str(tenant_id)}, order="created_at", desc=True,
                          limit=_limit(limit, default=100))
 
+    def list_audit_all(self, tenant_id=None, since=None, limit=100):
+        """治理面跨租户审计查询（operator）；since 之后、时间倒序。"""
+        where = {"tenant_id": str(tenant_id)} if tenant_id else {}
+        rows = self._all("audit_log", where, order="created_at", desc=True)
+        since_dt = _aware(parse_iso(since)) if since else None
+        if since_dt is not None:
+            kept = []
+            for row in rows:
+                at = _aware(parse_iso(row.get("created_at")))
+                if at is not None and at >= since_dt:
+                    kept.append(row)
+            rows = kept
+        return rows[:_limit(limit, default=100)]
+
+    def list_tenants(self, limit=200):
+        return self._all("tenant", {}, order="created_at", desc=False, limit=_limit(limit, default=200, cap=1000))
+
+    def list_all_keys(self, limit=500):
+        return self._all("api_key", {}, order="created_at", desc=True, limit=_limit(limit, default=500, cap=2000))
+
+    def task_status_counts(self):
+        counts = {}
+        for row in self._all("task", {}, order=None):
+            status = str(row.get("status") or "unknown")
+            counts[status] = counts.get(status, 0) + 1
+        return counts
+
     def stats(self, tenant_id, days=30): return stats_from_rows(self._all("task", {"tenant_id": str(tenant_id)}), days)
 
 
