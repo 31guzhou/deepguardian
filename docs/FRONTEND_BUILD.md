@@ -302,7 +302,19 @@ eslint    → 0 error / 0 warning
 | Tabs 替换 | `src/widgets/free-detect/tab-bar.tsx` | 6 个 tab 改 Radix Tabs（键盘左右切换/aria 由原语负责），样式与选中态不变 |
 | 组件文档 | `docs/FRONTEND_COMPONENTS.md` | 原语、通用 widget、页面级 widget 命名与使用约束 |
 
-未完成：token 语义化做到"判词/次级文字 token 按对比度校正 + 新组件用 token"，存量页面仍有硬编码色值（如 `#14181d`）未全量替换；字体/图标未子集化（~1.1 MB）；组件文档是 Markdown 而非应用内页面；`@ts-nocheck` 已清零、`no-explicit-any` 已开启（见 §1.3）。
+### 2W6-补. 图标去整包（2026-12-05）
+
+全站只用了 10 个图标，却引入了整包 `@fortawesome/fontawesome-free`（构建产出 6 个字体文件、~1.1 MB）。改为 `shared/ui/icon.tsx` 的 10 条内联 SVG 路径：
+
+| 指标 | 前 | 后 |
+|---|---|---|
+| CSS gzip | 29.4 KB | **7.6 KB** |
+| 产出字体文件 | 6 个（woff2/ttf，~1.15 MB） | **0** |
+| 构建 assets | 42 | 27 |
+
+依赖已从 `package.json` / `package-lock.json` 移除（`npm uninstall`，644 packages）；`result-card`/`history-table` 的 `fa-*` 类替换为 `<Icon>`。E2E 11/11、axe 4 页 0 critical 复跑通过。
+
+未完成：token 语义化做到"判词/次级文字 token 按对比度校正 + 新组件用 token"，存量页面仍有硬编码色值（如 `#14181d`）未全量替换；图标已去整包（见 §2W6-补），字体（dgsans/dgserif ~0.7 MB）仍未子集化；组件文档是 Markdown 而非应用内页面；`@ts-nocheck` 已清零、`no-explicit-any` 已开启（见 §1.3）。
 
 ## 2K. W4b 批次 3（4 页已拆，并行执行）
 
@@ -334,7 +346,7 @@ eslint    → 0 error / 0 warning
 | 最大页面 242 行（17/17 ≤250） | `p-api_manage` 为当前最大 | W4b 完成；`check_page_size` 清单为空 |
 | 页面内自建 loading/缓存 | 多个页面 `useState` | W3b 换 Query |
 | ~~单入口 chunk 无路由拆分~~ | 已由 W4a 路由懒加载解决 | ✅ |
-| 字体/图标 ~1.1 MB | `src/assets/fonts`、fontawesome | W6 子集化/按需 |
+| 字体 ~0.7 MB | `src/assets/fonts` | 已去掉 Font Awesome；dgsans/dgserif 仍未子集化 |
 | CSP 需 `unsafe-inline` | 大量 inline style | W6 token 化 |
 
 ## 4. 验收门禁（当前可跑）
@@ -368,6 +380,6 @@ CI 等价脚本 `web/scripts/ci_gates.ps1` 已跑通；GitHub Actions 未接入�
 | P1 | GitHub Actions | 需要 `workflow` scope 的 token（或 GitHub UI 手工建），YAML 见 `docs/CI.md` |
 | P1 | 真实后端 E2E | 当前 11 条 Playwright 全用 `page.route` stub；未对真实网关跑 |
 | P1 | 观测 | Web Vitals（INP/CLS）采集上报、`/v1/client-error` 后端接口 |
-| P2 | W6 余项 | token 全量语义化（存量硬编码色值）、字体/图标子集化（~1.1 MB）、组件文档搬进应用内页面 |
+| P2 | W6 余项 | token 全量语义化（存量硬编码色值）、字体子集化（~0.7 MB，图标已去整包）、组件文档搬进应用内页面 |
 | P2 | 视觉回归 | Playwright 截图快照（需基线，当前未做） |
 | P2 | 契约真源 | 后端导出 OpenAPI 后切换自动生成，删除人工 schema 副本 |

@@ -4,6 +4,7 @@ import ImageLayer from '../../components/ImageLayer';
 import MetricPanel from '../../components/MetricPanel';
 import EvidenceGrid from '../../components/EvidenceGrid';
 import { presentVerdict } from '../../entities/report/model';
+import { Icon, type IconName } from '../../shared/ui/icon';
 
 interface ResultCardProps {
   detectionData: DetectionData;
@@ -32,7 +33,7 @@ export default function ResultCard({ detectionData, resultCardClassName, onClose
   });
   const tone = presentation.tone;
   const toneBg = tone === 'green' ? 'bg-[#e9f2ef]' : tone === 'amber' ? 'bg-[#fbf3e3]' : tone === 'red' ? 'bg-[#f8ebe8]' : 'bg-[#f1f2f4]';
-  const toneIcon = tone === 'green' ? 'fa-check text-[#1d6152]' : tone === 'amber' ? 'fa-exclamation-circle text-[#b07d1a]' : tone === 'red' ? 'fa-exclamation-triangle text-[#ad3529]' : 'fa-minus text-[#6d757e]';
+  const toneIcon: IconName = tone === 'green' ? 'check' : tone === 'amber' ? 'alert-circle' : tone === 'red' ? 'alert-triangle' : 'minus';
   const toneText = tone === 'green' ? 'text-[#1d6152]' : tone === 'amber' ? 'text-[#b07d1a]' : tone === 'red' ? 'text-[#ad3529]' : 'text-[#6d757e]';
   const evidenceImages: Record<string, EvidenceImage> = detectionData.evidence?.images || {};
   const evidenceBoxes: Box[] = detectionData.evidence?.boxes || [];
@@ -56,7 +57,7 @@ export default function ResultCard({ detectionData, resultCardClassName, onClose
         <div className={`${resultCardClassName} rounded-[2px] p-6 mb-6`}>
           <div className="flex items-center space-x-4 mb-4">
             <div className={`w-16 h-16 ${toneBg} rounded-full flex items-center justify-center`}>
-              <i className={`fas ${toneIcon} text-2xl`}></i>
+              <Icon name={toneIcon} className={`${toneText} text-2xl`} />
             </div>
             <div>
               <h4 className="text-xl font-bold text-[#14181d]">{presentation.label || '—'}</h4>

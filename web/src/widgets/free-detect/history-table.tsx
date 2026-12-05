@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Icon, type IconName } from '../../shared/ui/icon';
 import type { RecentTask } from './types';
 
 interface HistoryTableProps {
@@ -10,9 +11,9 @@ const contentTypeLabel = (ct: string): string =>
   ({ image: '图片', deepfake: '深度伪造', audio: '音频', video: '视频', text: '文本' } as Record<string, string>)[ct] ||
   ct ||
   '未知';
-const contentTypeIcon = (ct: string): string =>
-  ({ image: 'fa-image', deepfake: 'fa-user-shield', audio: 'fa-microphone', video: 'fa-video', text: 'fa-file-alt' } as Record<string, string>)[ct] ||
-  'fa-file';
+const contentTypeIcon = (ct: string): IconName =>
+  ({ image: 'image', deepfake: 'user-shield', audio: 'microphone', video: 'video', text: 'text' } as Record<string, IconName>)[ct] ||
+  'file';
 
 /** 检测历史（数据来自 GET /v1/tasks，加载与错误文案由页面给出）。 */
 export default function HistoryTable({ tasks, error }: HistoryTableProps) {
@@ -40,7 +41,7 @@ export default function HistoryTable({ tasks, error }: HistoryTableProps) {
                 <tr key={task.id} className="border-b border-[#ddd8d0] text-[#14181d]:bg-[#ece8e1]/50 transition-colors">
                   <td className="py-3 px-4">
                     <div className="flex items-center space-x-2">
-                      <i className={`fas ${contentTypeIcon(task.contentType)} text-[#14181d]`}></i>
+                      <Icon name={contentTypeIcon(task.contentType)} className="text-[#14181d]" />
                       <span>{contentTypeLabel(task.contentType)}</span>
                     </div>
                   </td>
